@@ -459,6 +459,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     shutil.rmtree(out, ignore_errors=True)
     (out / "assets").mkdir(parents=True)
+    (out / ".nojekyll").write_text("")  # also marks the directory as made by this script
     (out / "downloads").mkdir()
     work = out / ".work"
     work.mkdir()
@@ -487,7 +488,6 @@ def main(argv: list[str] | None = None) -> int:
     shutil.copy(ROOT / "PLAN.md", out / "PLAN.md")
     shutil.copy(ROOT / "site" / "style.css", out / "assets" / "style.css")
     shutil.copy(ROOT / "site" / "viz.js", out / "assets" / "viz.js")
-    (out / ".nojekyll").write_text("")
 
     chrome = None if args.no_pdf else find_chrome()
     if not args.no_pdf and chrome is None:
