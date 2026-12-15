@@ -5,6 +5,8 @@ Note:
   This file satisfies the layout rules of SPEC.md, section 4. Its sentences have
   not been parsed, because no VSE parser exists yet.
 
+Profile "InferenceEvaluation" for "InferencePlatform".
+
 Measurement "ServingWindow":
   Use a monotonic clock at each client.
   Warmup duration is 5 minutes.
@@ -57,7 +59,8 @@ Baseline "ServingReleaseA":
 
 Evaluation "FixedCapacity":
   Disable the autoscaler during each fixed-pool comparison.
-  Compare balanced 2/2 to 4/4 and 4/4 to 8/8 worker pools.
+  Compare 2 workers per pool with 4 workers per pool.
+  Compare 4 workers per pool with 8 workers per pool.
   Apply the serving, cost, network and stability gates at each point.
 
 Evaluation "AdaptiveCapacity":

@@ -141,7 +141,6 @@ Scenario "BatchInterference":
   Preserve 15 InteractiveTenant requests/second.
   Increase BatchTenant from 5 to 10 requests/second.
   Keep token lengths, topology and capacity fixed.
-  Compare InteractiveTenant TTFT p99 on successful requests.
   Preserve absolute class attainment requirements.
 
 Contract "InteractiveServing":
@@ -205,7 +204,7 @@ Invariant "PlacementSafety":
     belong to an allowed placement domain.
 
 Invariant "ResourceConservation":
-  No GPU may belong to two exclusive allocations.
+  No GPU may belong to more than one exclusive allocation.
 
 Liveness "RequestCompletion":
   Every admitted request eventually completes
@@ -245,12 +244,14 @@ Policy "PrefillAutoscaler":
     to available serving capacity.
 
 Contract "ScalingEfficiency":
-  When the worker count of both pools doubles,
+  As the worker count of both pools doubles,
     sustainable capacity must increase
     by at least 70 percent.
 
   Evaluate under "ProductionMix".
   Preserve all serving contracts.
+
+Reference "ServingReleaseA".
 
 Regression "ServingReleaseB":
   Compare the candidate with "ServingReleaseA".
@@ -270,7 +271,7 @@ Regression "ServingReleaseB":
 
 Scenario "PrefillBurst":
   Start with the production pools and the ProductionMix class probabilities.
-  After warmup, offer 20 requests/second for 5 minutes.
+  Offer 20 requests/second for 5 minutes.
   Offer 30 requests/second for 2 minutes.
   Return to 20 requests/second for 23 minutes.
   Preserve output lengths, serving contracts and deadlines.

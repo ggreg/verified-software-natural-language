@@ -47,7 +47,7 @@ Purpose: make the starting point reproducible and test the central hypothesis be
 Deliverables:
 
 - Repository scaffold: Python project, test runner, continuous integration, formatter.
-- Conformance corpus, harvested from the 41 listings in `SPEC.html`. Each file is tagged `accept`, `reject` with its expected diagnostic class, or `provisional` with the milestone that will decide it.
+- Conformance corpus, harvested from the 41 listings in `SPEC.html` (35 in VSE, 6 in other notations). Each file is tagged `accept`, `reject` with its expected diagnostic class, or `provisional` with the milestone that will decide it.
 - The layout checker for SPEC.md section 4 as a tested module, so the check reported in SPEC.md section 1 can be rerun.
 - Golden-calculation table: every recomputed value in SPEC.md section 14, with its inputs and formula.
 - Reading test. Ten requirements from the examples, each with a short trace. At least three reviewers judge pass/fail independently. Include the two boundary cases in `SPEC.html` chapter 00 (989 of 1,000; gaps of 20, 60 and 40 milliseconds).
@@ -59,7 +59,7 @@ Exit evidence:
 - Reading-test report: agreement per requirement, and every disagreement traced to a specific word or rule.
 - Owner decisions on Q1 to Q8 in SPEC.md section 15 recorded.
 
-A reading-test disagreement is a defect in the language, not in the reviewer. Fix the rule in SPEC.md before M1 freezes it.
+A reading-test disagreement is a defect in the language, not in the reviewer. Rules marked Frozen in SPEC.md can still change at this stage, by a recorded decision, before M1 builds on them.
 
 ### M1 — Language core
 
@@ -72,7 +72,7 @@ Deliverables:
 - Sentence forms S1 to S6 and S16 (6.3), force assignment (6.2), function-word rules (6.1).
 - Quantities, units and dimensional checking (section 7).
 - Semantic model with source spans, dependency links, canonical serialization and content hash, published as a versioned JSON schema (section 8).
-- Module format, with `core`, `performance` and `inference` modules (section 9).
+- Module format, with `core`, `performance`, `systems` and `inference` modules (section 9).
 - Diagnostics in all seven classes, each with a plain-English message and a suggested rewrite (section 13).
 - Canonical formatter.
 - Command line: `vse check`, `vse format`, `vse model`.
@@ -82,7 +82,7 @@ Exit evidence:
 - Every `accept` file yields exactly one model. Uniqueness is tested by a parser mode that enumerates all parses, not assumed from the grammar.
 - Every `reject` file yields its recorded diagnostic class.
 - Formatting is idempotent and preserves the model hash, checked by property tests over generated documents.
-- `examples/inference-platform.vse` compiles with S1 to S6 sentences modeled and every other sentence reported as `Unsupported`, never dropped silently.
+- `examples/inference-platform.vse` compiles with S1 to S6 and S16 sentences modeled and every other sentence reported as `Unsupported`, never dropped silently.
 
 ### M2 — Analytical derivation
 
@@ -130,7 +130,7 @@ Purpose: one invariant family, checked by a formal backend, from the same file.
 
 Deliverables:
 
-- Sentence forms S10 to S14 and the `Flow`, `On`, `Repeat`, `Termination`, `Concurrency` and `Invariant` blocks.
+- Sentence forms S10 to S14 and the `Flow`, `On`, `Repeat`, `Termination`, `Concurrency`, `Policy`, `Invariant` and `Liveness` blocks.
 - Written transition semantics (SPEC.md section 8), reviewed before code generation.
 - Backend that emits a Quint model from the semantic model.
 - Counterexample rendering: a backend trace shown as numbered plain-English steps tied to source sentences.
@@ -151,8 +151,8 @@ Deliverables, in this order:
 
 1. **Trace monitor.** A pure function from an event log to measures and verdicts: TTFT, ITL, TPOT, joint attainment, percentiles, with the population and window rules of `SPEC.html` §4. No load generator needed.
 2. **Statistical gate.** Paired-run bootstrap and the three-way decision rule (SPEC.md section 12).
-3. **Evaluation profile support.** `Measurement`, `Experiment`, `Baseline`, `Binding` blocks, and form S15.
-4. **Stub gateway and worker.** A streaming service on CPU with configurable latency, admission limit and injected faults. `services` vocabulary module.
+3. **Evaluation profile support.** `Profile`, `Measurement`, `Experiment`, `Evaluation`, `Baseline` and `Binding`, the `Regression` block and `Reference`, and form S15.
+4. **Stub gateway and worker.** A streaming service on CPU with configurable latency, admission limit and injected faults.
 5. **Open-loop load generator adapter** that reports missed submissions.
 6. **Capacity search** with refinement and independent confirmation.
 7. **Evidence store.** Immutable result records with digests.
@@ -190,7 +190,7 @@ PLAN.md              this plan
 examples/            reference specification and profile
 conformance/         accept/, reject/, provisional/, golden.json     (M0)
 src/vse/             compiler, modules, backends                     (M1 onward)
-modules/             core, performance, inference, services          (M1, M5)
+modules/             core, performance, systems, inference           (M1)
 tests/
 docs/                user guide                                      (M3)
 ```
@@ -216,4 +216,4 @@ docs/                user guide                                      (M3)
 5. Write `conformance/golden.json` from SPEC.md section 14.
 6. Prepare the ten reading-test items and run the test with three reviewers.
 7. Run the authoring trial by hand and write up what the agent got wrong.
-8. Revise SPEC.md sections 5 and 6 from the findings, then start M1.
+8. Revise SPEC.md sections 5 and 6 from the findings, each change as a recorded decision, then start M1.

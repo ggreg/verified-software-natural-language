@@ -8,7 +8,7 @@ This project is developed continuously by AI agents. The owner reviews outcomes,
 2. **Board.** Track it on <https://github.com/users/ggreg/projects/7>. Use `scripts/board.sh <url> <backlog|ready|in-progress|in-review|done>`. Add pull requests to the board too.
 3. **Branch.** Branch from an up-to-date `main`. Never commit to `main` directly.
 4. **Change.** Keep one pull request to one issue where practical. Update documentation in the same pull request as the change it describes (see below).
-5. **Pull request.** Open it with `Closes #N`. Wait for continuous integration.
+5. **Pull request.** Open it with `Closes #N`. Wait for continuous integration when the repository has checks.
 6. **Review.** Have a fresh sub-agent review the pull request. Give it the diff and the issue, not your conclusions. Fix every confirmed finding, or record in the pull request why it was not fixed.
 7. **Merge.** Squash-merge without waiting for the owner once CI is green and the review findings are resolved. Delete the branch. Set the issue to `done` on the board.
 
@@ -29,8 +29,6 @@ This project is developed continuously by AI agents. The owner reviews outcomes,
 | How agents work here | this file |
 
 `SPEC.html` is the original design proposal. It is not edited. Corrections to it are recorded in SPEC.md section 14.
-
-The published spec (website, PDF, EPUB) is generated from `SPEC.md`. Never edit generated output.
 
 ## Writing style
 
