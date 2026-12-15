@@ -42,9 +42,27 @@ def test_list_separator_needs_a_space():
     assert texts("[2,400]") == ["[", "2,400", "]"]
 
 
-def test_comma_followed_by_other_than_three_digits_is_a_separator():
-    assert texts("1,2") == ["1", ",", "2"]
-    assert texts("1,2345") == ["1", ",", "2345"]
+def test_comma_before_a_digit_must_be_a_thousands_separator():
+    for text in ["X is 1,2.", "X is 1,2345.", "X is 1_000,000.", "X is 1,000_000.", "P99,000."]:
+        with pytest.raises(layout.LayoutError):
+            layout.parse(text)
+
+
+def test_only_ascii_letters_and_digits():
+    fails("Layer count is ٨٠.", "unexpected character")
+    fails("Layer count is １２.", "unexpected character")
+    fails("Café count is 2.", "unexpected character")
+
+
+def test_period_must_be_followed_by_a_space():
+    fails("Version is 1.2.3.", "period must be followed by a space")
+    fails("P99.5 latency is 3 seconds.", "period must be followed by a space")
+
+
+def test_first_word_of_an_item_is_capitalized():
+    fails("layer count is 80.", "capitalized")
+    fails('pool "P":\n  Contains 2 workers.', "capitalized")
+    assert layout.count(layout.parse('"IndexStore" has 2 replicas. 2 replicas exist.')) == 2
 
 
 def test_percent_sign_attaches_to_the_number():
@@ -67,10 +85,29 @@ def test_hyphenated_quantity_is_rejected():
 
 def test_number_glued_to_unit_is_rejected():
     fails("TTFT must be at most 500ms.", "followed by a space")
+    fails("X is 99%5.", "followed by a space")
+    fails('X is 5"ms".', "followed by a space")
 
 
-def test_tab_is_rejected():
+def test_tab_is_rejected_everywhere():
     fails("\tLayer count is 80.", "tab")
+    fails("A is 1.\n\t\nB is 2.", "tab")
+    fails('Name is "x\ty".', "tab")
+    fails("Note:\n\tfree text\n", "tab")
+
+
+def test_other_whitespace_is_rejected():
+    fails("A is 1.\n\u00a0\nB is 2.", "unexpected character")
+    fails("A is 1.\rB is 2.", "unexpected character")
+
+
+def test_crlf_line_endings_are_accepted():
+    assert layout.count(layout.parse('Pool "P":\r\n  Contains 2 workers.\r\n')) == 2
+
+
+def test_empty_document_has_no_items():
+    assert layout.parse("") == []
+    assert layout.parse("\n\n") == []
 
 
 def test_unterminated_string_is_rejected():
@@ -122,6 +159,18 @@ def test_missing_period_is_reported_at_the_blank_line():
 
 def test_missing_terminator_at_end_of_file():
     fails("Layer count is 80", "has no terminator")
+    assert fails("Layer count is 80\n", "has no terminator").line == 1
+
+
+def test_blank_lines_between_block_items_are_allowed():
+    items = layout.parse('Pool "P":\n\n  Contains 2 workers.\n\n  Tensor parallelism is 4.\n')
+    assert len(items[0].children) == 2
+
+
+def test_deep_nesting_does_not_overflow():
+    depth = 3000
+    text = "".join(" " * i + f'Pool "P{i}":\n' for i in range(depth)) + " " * depth + "X is 1.\n"
+    assert layout.count(layout.parse(text)) == depth + 1
 
 
 def test_colon_must_end_its_line():
@@ -183,12 +232,18 @@ def test_empty_note_is_rejected():
     fails('Note:\nSystem "S".', "empty block")
 
 
+def test_note_at_end_of_file():
+    items = layout.parse('System "S".\nNote:\n  last words\n')
+    assert items[1].kind == "note" and items[1].text == "  last words"
+
+
 # The reference examples
 
 
 @pytest.mark.parametrize("path", sorted((ROOT / "examples").glob("*.vse")), ids=lambda p: p.name)
 def test_reference_examples_satisfy_the_layout_rules(path):
-    assert layout.count(layout.parse(path.read_text(encoding="utf-8"))) > 40
+    expected = {"inference-platform.vse": 175, "inference-platform.eval.vse": 48}
+    assert layout.count(layout.parse(path.read_text(encoding="utf-8"))) == expected[path.name]
 
 
 def test_examples_exist():
@@ -205,3 +260,14 @@ def test_cli_reports_success_and_failure(tmp_path, capsys):
     captured = capsys.readouterr()
     assert "ok, 1 items" in captured.out
     assert "bad.vse:1:8" in captured.err
+
+
+def test_cli_reports_unreadable_files_and_continues(tmp_path, capsys):
+    binary = tmp_path / "binary.vse"
+    binary.write_bytes(b"\xff\xfe")
+    good = tmp_path / "good.vse"
+    good.write_bytes(b'System "S".\r\n')
+    assert cli.main(["layout", str(tmp_path / "missing.vse"), str(binary), str(good)]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.count("cannot read") == 2
+    assert "good.vse: ok, 1 items" in captured.out

@@ -20,10 +20,15 @@ def main(argv: list[str] | None = None) -> int:
     failures = 0
     for path in args.files:
         try:
-            items = layout.parse(path.read_text(encoding="utf-8"))
+            # newline="" keeps line endings as written, so the file is checked as it is stored.
+            with path.open(encoding="utf-8", newline="") as source:
+                items = layout.parse(source.read())
         except layout.LayoutError as error:
             failures += 1
             print(f"{path}:{error}", file=sys.stderr)
+        except (OSError, UnicodeDecodeError) as error:
+            failures += 1
+            print(f"{path}: cannot read: {error}", file=sys.stderr)
         else:
             print(f"{path}: ok, {layout.count(items)} items")
     return 1 if failures else 0
