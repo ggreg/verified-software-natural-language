@@ -104,3 +104,10 @@ def test_golden_values_depend_on_their_inputs():
 
 def test_golden_ids_are_unique():
     assert len({v["id"] for v in GOLDEN}) == len(GOLDEN)
+
+
+def test_outcome_cases_are_well_formed():
+    cases = json.loads((CORPUS / "outcomes.json").read_text(encoding="utf-8"))["cases"]
+    outcomes = {"Pass", "Fail", "Inconclusive", "Invalid", "Undefined", "Unsupported"}
+    assert len({c["id"] for c in cases}) == len(cases)
+    assert all(c["outcome"] in outcomes and c["rule"] and c["situation"] for c in cases)

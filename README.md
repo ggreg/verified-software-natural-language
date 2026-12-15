@@ -28,7 +28,7 @@ The site build needs Chrome or Chromium for the PDF files. Pass `--no-pdf` to sk
 | [PLAN.md](PLAN.md) | Milestones, exit evidence, risks. |
 | [examples/](examples/) | Reference specification and evaluation profile for an LLM inference platform. |
 | [SPEC.html](SPEC.html) | The original design proposal: motivation, worked examples, figures. |
-| [conformance/](conformance/) | The corpus an implementation is tested against: the 41 listings of `SPEC.html`, reject cases with their diagnostic class, and golden calculations. |
+| [conformance/](conformance/) | The corpus an implementation is tested against: the 41 listings of `SPEC.html`, reject cases with their diagnostic class, golden calculations, and outcome cases. |
 | [docs/reading-test/](docs/reading-test/) | A kit for testing whether reviewers read requirements the same way. Not yet run. |
 | [src/vse/](src/vse/) | The compiler. Currently the layout checker. |
 | [site/](site/), [scripts/build_site.py](scripts/build_site.py) | Styles, interactive figures and the build that publishes `SPEC.md` as a website, PDF and EPUB. |

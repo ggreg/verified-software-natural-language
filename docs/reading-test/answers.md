@@ -8,7 +8,7 @@ Each answer is what SPEC.md says, with the rule that decides it. If reviewers ag
 |---|---|---|---|
 | 1 | Violated | SPEC.md 6.3, joint predicates. The misses are 6 + 3 + 4 − 2 = 11, so 989 of 1,000 qualify, and 99 percent needs 990. | Judging each condition separately. Alone, each passes: 99.4 percent complete, 99.1 percent meet the first-token limit, 99.0 percent meet the average. |
 | 2 | Satisfied | 6.1: "at most" permits equality. The mean of 20, 60 and 40 is exactly 40. | Reading "at most 40" as a limit on every gap, which the 60 millisecond gap would break. |
-| 3 | Cannot be decided | 6.1: "before" is strict precedence in the same execution. Section 12: equal timestamps at the clock's resolution do not establish an order, and the outcome is `Inconclusive`. | Accepting equal timestamps as "before", or treating them as a proven violation. |
+| 3 | Cannot be decided | 6.1: "before" is strict precedence in the same execution. Section 12, ordering rule: equal timestamps do not establish an order, and the outcome is `Inconclusive`. | Accepting equal timestamps as "before", or treating them as a proven violation. |
 | 4 | Violated | 6.1: "below" excludes equality. Eighteen of 20 instances, 90 percent, are below 80 percent. | Reading "below 80 percent" as "80 percent or less", which would give 100 percent. |
 | 5 | Satisfied | 6.1: "twice" after the initial attempt allows three attempts in total. The trace has three. | Reading "at most twice" as two attempts in total. |
 | 6 | Satisfied | 6.1: "within 30 seconds" is inclusive. | Treating exactly 30 seconds as late. |

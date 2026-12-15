@@ -29,7 +29,7 @@ Updated 2026-12-15. The project is in M0.
 | Authoring trial by hand | Not started (issue #7). |
 | Owner decisions on Q1 to Q8 | Open (issue #15). Work proceeds on the recommendations. |
 
-M0 cannot exit until the reading test has been run.
+M0 cannot exit until the reading test has been run and the owner has decided Q1 to Q8.
 
 ## 2. What changed from the original roadmap
 
@@ -68,6 +68,7 @@ Deliverables:
 - Conformance corpus, harvested from the 41 listings in `SPEC.html` (35 in VSE, 6 in other notations). Each file is tagged `accept`, `reject` with its expected diagnostic class, or `provisional` with the milestone that will decide it.
 - The layout checker for SPEC.md section 4 as a tested module, so the check reported in SPEC.md section 1 can be rerun.
 - Golden-calculation table: every recomputed value in SPEC.md section 14, with its inputs and formula.
+- Published specification: `scripts/build_site.py` renders `SPEC.md` as a website with interactive figures, PDF and EPUB, deployed on every push to `main`.
 - Reading test. Ten requirements from the examples, each with a short trace. At least three reviewers judge pass/fail independently. Include the two boundary cases in `SPEC.html` chapter 00 (989 of 1,000; gaps of 20, 60 and 40 milliseconds).
 - Authoring trial by hand. An agent, given SPEC.md as instructions and no compiler, takes one streaming requirement through two rounds of comments, including one contradictory comment and one stale comment.
 

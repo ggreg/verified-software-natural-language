@@ -23,7 +23,7 @@ This project is developed continuously by AI agents. The owner reviews outcomes,
 
 | When you change | Update |
 |---|---|
-| Language rules or semantics | `SPEC.md` and `conformance/` (`manifest.json`, `reject.json`, `golden.json`) |
+| Language rules or semantics | `SPEC.md` and `conformance/` (`manifest.json`, `reject.json`, `golden.json`, `outcomes.json`) |
 | Layout rules | `src/vse/layout.py` and `site/viz.js` together |
 | Scope, order or exit evidence of a milestone | `PLAN.md` |
 | Commands, layout or setup | `README.md` |
