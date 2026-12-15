@@ -148,7 +148,9 @@ def render_markdown(text: str, *, stacked: bool, absolute_links: bool, figures: 
                     rows[-1].append(inline(tokens[j + 1]))
             out.append(render_table(rows[0], labels, rows[1:], stacked))
             i = end + 1
-        elif token.type == "html_block" and (m := re.match(r"<!-- figure: (\w+) -->", token.content)):
+        elif token.type == "html_block" and (
+            m := re.match(r"<!-- figure: (\w+) -->", token.content)
+        ):
             out.append(render_figure(m.group(1), figures))
             i += 1
         else:
@@ -249,7 +251,9 @@ def site_page(title: str, rendered: Rendered, *, downloads: bool, stamp: str) ->
             ("SPEC.md", "Markdown"),
         ]
         links = "".join(f'<li><a class="button" href="{h}">{t}</a></li>' for h, t in items)
-        download_list = f'<ul class="downloads" aria-label="Download this specification">{links}</ul>'
+        download_list = (
+            f'<ul class="downloads" aria-label="Download this specification">{links}</ul>'
+        )
     body = rendered.body
     if download_list:
         body = body.replace("</h1>\n", "</h1>\n" + download_list, 1)

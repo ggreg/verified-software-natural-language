@@ -4,7 +4,7 @@
 /* ---------- Layout rules of SPEC.md section 4 (mirrors src/vse/layout.py) ---------- */
 
 const TOKEN =
-  /(?<STRING>"[^"\n]*")|(?<NUMBER>\d+(?:(?:_\d+)+|(?:,\d{3}(?!\d))+)?(?:\.\d+)?%?)|(?<WORD>[A-Za-z][A-Za-z0-9]*(?:['\-][A-Za-z0-9]+)*)|(?<PERIOD>\.)|(?<COLON>:)|(?<PUNCT>[,\[\]()/])|(?<WS>[ ]+)|(?<BAD>.)/gu;
+  /(?<STRING>"[^"\n]*")|(?<NUMBER>[0-9]+(?:(?:_[0-9]+)+|(?:,[0-9]{3}(?![0-9]))+)?(?:\.[0-9]+)?%?)|(?<WORD>[A-Za-z][A-Za-z0-9]*(?:['\-][A-Za-z0-9]+)*)|(?<PERIOD>\.)|(?<COLON>:)|(?<PUNCT>[,\[\]()/])|(?<WS>[ ]+)|(?<BAD>.)/gu;
 
 class LayoutError extends Error {
   constructor(line, column, message) {
@@ -19,6 +19,8 @@ function tokenizeLine(line, number) {
   const tokens = [];
   let previousEnd = -1;
   let previousKind = "";
+  let previousText = "";
+  if (line.includes("\t")) throw new LayoutError(number, line.indexOf("\t") + 1, "tab character; use spaces");
   for (const match of line.matchAll(TOKEN)) {
     const kind = Object.keys(match.groups).find((k) => match.groups[k] !== undefined);
     const text = match[0];
@@ -26,21 +28,28 @@ function tokenizeLine(line, number) {
     if (kind === "WS") continue;
     if (kind === "BAD") {
       if (text === '"') throw new LayoutError(number, column, "unterminated string");
-      if (text === "\t") throw new LayoutError(number, column, "tab character; use spaces");
       throw new LayoutError(number, column, `unexpected character '${text}'`);
     }
-    if (kind === "WORD" && previousKind === "NUMBER" && previousEnd === match.index) {
-      throw new LayoutError(number, column, "a number must be followed by a space before its unit");
+    if (previousEnd === match.index) {
+      if (previousKind === "NUMBER" && ["WORD", "NUMBER", "STRING"].includes(kind)) {
+        throw new LayoutError(number, column, "a number must be followed by a space before its unit");
+      }
+      if (previousKind === "PERIOD") throw new LayoutError(number, column, "a period must be followed by a space");
+      if (previousText === "," && kind === "NUMBER") {
+        throw new LayoutError(number, column, "a comma must be followed by a space, or by three digits");
+      }
     }
     tokens.push({ kind, text, line: number, column });
     previousEnd = match.index + text.length;
     previousKind = kind;
+    previousText = text;
   }
   return tokens;
 }
 
 function flatItems(text) {
-  const lines = text.split("\n");
+  const lines = text.replaceAll("\r\n", "\n").split("\n");
+  if (lines[lines.length - 1] === "") lines.pop();
   const items = [];
   let current = null;
   let index = 0;
@@ -48,7 +57,7 @@ function flatItems(text) {
     const line = lines[index];
     const number = index + 1;
     index += 1;
-    if (!line.trim()) {
+    if (!line.replaceAll(" ", "")) {
       if (current) {
         throw new LayoutError(number, 1, `blank line inside the item that starts on line ${current.line}`);
       }
@@ -59,6 +68,9 @@ function flatItems(text) {
       const token = tokens[position];
       if (!current) {
         const indent = position === 0 ? token.column - 1 : items[items.length - 1].indent;
+        if (token.kind === "WORD" && /^[a-z]/.test(token.text)) {
+          throw new LayoutError(token.line, token.column, "the first word of an item is capitalized");
+        }
         current = { kind: "sentence", line: token.line, indent, tokens: [], children: [], text: "" };
       }
       if (token.kind === "PERIOD") {
@@ -82,11 +94,12 @@ function flatItems(text) {
           const body = [];
           while (index < lines.length) {
             const raw = lines[index];
-            if (raw.trim() && raw.length - raw.replace(/^ +/, "").length <= header.indent) break;
+            if (raw.includes("\t")) throw new LayoutError(index + 1, raw.indexOf("\t") + 1, "tab character; use spaces");
+            if (raw.replaceAll(" ", "") && raw.length - raw.replace(/^ +/, "").length <= header.indent) break;
             body.push(raw);
             index += 1;
           }
-          while (body.length && !body[body.length - 1].trim()) body.pop();
+          while (body.length && !body[body.length - 1].replaceAll(" ", "")) body.pop();
           if (!body.length) throw new LayoutError(header.line, header.indent + 1, "empty block");
           header.text = body.join("\n");
         }
@@ -238,6 +251,20 @@ if (typeof document !== "undefined") {
     };
   };
 
+  /* Call draw(width) now and whenever the plot's width changes, so text keeps its size. */
+  const responsive = (plot, draw) => {
+    let last = 0;
+    const run = () => {
+      const width = Math.max(300, Math.round(plot.clientWidth || 640));
+      if (width === last) return;
+      last = width;
+      draw(width);
+    };
+    if ("ResizeObserver" in window) new ResizeObserver(run).observe(plot);
+    run();
+    return () => draw(last || 640);
+  };
+
   const figures = {};
 
   /* 1. Layout playground ------------------------------------------------ */
@@ -375,12 +402,12 @@ if (typeof document !== "undefined") {
 
   /* 3. One token stream ------------------------------------------------------ */
   figures.stream = (body) => {
-    const W = 640;
+    let W = 640;
     const H = 150;
     const left = 16;
     const right = 16;
     const axisY = 96;
-    const svg = h("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+    const svg = h("svg", { role: "img" });
     const plot = h("div", { class: "viz-plot" }, svg);
     const tip = tooltip(plot);
     const stats = [stat("TTFT"), stat("Token gaps (ITL)"), stat("TPOT, mean gap"), stat("End to end")];
@@ -401,8 +428,9 @@ if (typeof document !== "undefined") {
       const x = (ms) => left + ((W - left - right) * ms) / end;
       const now = progress * end;
       const kids = [];
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       kids.push(h("line", { x1: x(0), x2: x(end), y1: axisY, y2: axisY, stroke: "var(--axis)", "stroke-width": 1 }));
-      for (let ms = 0; ms <= end; ms += 100) {
+      for (let ms = 0; ms <= end; ms += W < 420 && end > 600 ? 200 : 100) {
         kids.push(h("line", { x1: x(ms), x2: x(ms), y1: axisY, y2: axisY + 5, stroke: "var(--axis)" }));
         kids.push(h("text", { x: x(ms), y: axisY + 20, "text-anchor": "middle" }, `${ms}`));
       }
@@ -420,9 +448,10 @@ if (typeof document !== "undefined") {
         const dot = h("circle", { cx: x(ms), cy: axisY - 6, r: 7, fill: "var(--series-1)", stroke: "var(--surface)", "stroke-width": 2 });
         kids.push(dot);
         tip(dot, () => [`${ms} ms`, i === 0 ? "first token" : `token ${i + 1}, gap ${ms - t[i - 1]} ms`]);
-        if (i > 0) kids.push(h("text", { x: (x(ms) + x(t[i - 1])) / 2, y: 62, "text-anchor": "middle" }, `${ms - t[i - 1]}`));
       });
-      if (now >= t[1]) kids.push(h("text", { x: x(t[0]), y: 46, class: "strong" }, "Gaps, ms"));
+      if (now >= t[3]) {
+        kids.push(h("text", { x: x(t[3]), y: 46, "text-anchor": "end", class: "strong" }, `Gaps ${t[1] - t[0]}, ${t[2] - t[1]}, ${t[3] - t[2]} ms`));
+      }
       if (progress < 1) {
         kids.push(h("line", { x1: x(now), x2: x(now), y1: 20, y2: axisY + 6, stroke: "var(--series-2)", "stroke-width": 2 }));
       }
@@ -479,7 +508,10 @@ if (typeof document !== "undefined") {
       request.el,
       gaps.el,
     );
-    draw();
+    responsive(plot, (width) => {
+      W = width;
+      draw();
+    });
   };
 
   /* 4. Requirement lifecycle ---------------------------------------------- */
@@ -545,13 +577,14 @@ if (typeof document !== "undefined") {
 
   /* 5. Three-way statistical decision ------------------------------------- */
   figures.gate = (body) => {
-    const W = 640;
+    let W = 640;
     const H = 120;
-    const pad = 20;
+    const pad = 24;
     const lo = -10;
     const hi = 25;
     const x = (v) => pad + ((W - 2 * pad) * (v - lo)) / (hi - lo);
-    const svg = h("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+    const svg = h("svg", { role: "img" });
+    const plot = h("div", { class: "viz-plot" }, svg);
     const bar = h("rect", { y: 44, height: 14, rx: 4, fill: "var(--series-1)", style: "transition: x .4s, width .4s" });
     const capL = h("text", { y: 36, "text-anchor": "middle", class: "strong" });
     const capU = h("text", { y: 36, "text-anchor": "middle", class: "strong" });
@@ -559,13 +592,18 @@ if (typeof document !== "undefined") {
       h("line", { x1: 0, x2: 0, y1: 22, y2: 78, stroke: "var(--ink)", "stroke-width": 2, "stroke-dasharray": "5 4" }),
       h("text", { x: 0, y: 16, "text-anchor": "middle", class: "strong" }, "allowed τ"),
     );
-    const axis = [h("line", { x1: x(lo), x2: x(hi), y1: 78, y2: 78, stroke: "var(--axis)" })];
-    for (let v = lo; v <= hi; v += 5) {
-      axis.push(h("line", { x1: x(v), x2: x(v), y1: 78, y2: 83, stroke: "var(--axis)" }));
-      axis.push(h("text", { x: x(v), y: 98, "text-anchor": "middle" }, `${v > 0 ? "+" : ""}${v}%`));
-    }
-    axis.push(h("text", { x: x(hi), y: 114, "text-anchor": "end" }, "degradation, positive is worse →"));
-    svg.append(...axis, bar, capL, capU, limit);
+    const axisGroup = h("g");
+    const drawAxis = () => {
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      const axis = [h("line", { x1: x(lo), x2: x(hi), y1: 78, y2: 78, stroke: "var(--axis)" })];
+      for (let v = lo; v <= hi; v += W < 480 ? 10 : 5) {
+        axis.push(h("line", { x1: x(v), x2: x(v), y1: 78, y2: 83, stroke: "var(--axis)" }));
+        axis.push(h("text", { x: x(v), y: 98, "text-anchor": "middle" }, `${v > 0 ? "+" : ""}${v}%`));
+      }
+      axis.push(h("text", { x: x(hi), y: 114, "text-anchor": "end" }, "degradation, positive is worse →"));
+      axisGroup.replaceChildren(...axis);
+    };
+    svg.append(axisGroup, bar, capL, capU, limit);
     const result = verdict();
     let update = () => {};
     const opts = { min: lo, max: hi, step: 0.1, unit: "%", digits: 1 };
@@ -605,8 +643,18 @@ if (typeof document !== "undefined") {
       else result.set("open", "Inconclusive", `τ = ${s(t)} lies inside [${s(l)}, ${s(u)}]. A release gate treats this as blocking.`);
       picks.mark(presetName);
     };
-    body.replaceChildren(picks.el, h("div", { class: "viz-controls" }, L.el, U.el, T.el), svg, result.el);
-    update("", "Interval crosses the limit");
+    body.replaceChildren(picks.el, h("div", { class: "viz-controls" }, L.el, U.el, T.el), plot, result.el);
+    let preset = "Interval crosses the limit";
+    const base = update;
+    update = (moved = "", presetName = "") => {
+      preset = presetName;
+      base(moved, presetName);
+    };
+    responsive(plot, (width) => {
+      W = width;
+      drawAxis();
+      base("", preset);
+    });
   };
 
   /* 6. Derived finding: fabric demand against budget ------------------------ */
