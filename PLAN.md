@@ -13,6 +13,24 @@ The project succeeds at M5 if all four hold:
 3. **Verified.** At least one behavioral requirement is checked by a formal backend, and at least one performance requirement is checked by measurement, both from the same specification file.
 4. **Honest.** Every result states its evidence kind, scope and assumptions. Nothing passes by omission.
 
+## Status
+
+Updated 2026-12-15. The project is in M0.
+
+| M0 deliverable | State |
+|---|---|
+| Repository scaffold, tests, continuous integration | Done |
+| Layout checker for SPEC.md section 4 | Done. `vse layout`, with tests per rule. |
+| Conformance corpus | Done. 41 listings, 26 reject cases, in `conformance/`. |
+| Golden-calculation table | Done. 68 values, recomputed by a test. |
+| Published spec: website with interactive figures, PDF, EPUB | Done. Added to M0 at the owner's request. |
+| Reading-test kit | Done. `docs/reading-test/`. |
+| Reading test with at least three reviewers | Not started. Needs people (issue #14). |
+| Authoring trial by hand | Not started (issue #7). |
+| Owner decisions on Q1 to Q8 | Open (issue #15). Work proceeds on the recommendations. |
+
+M0 cannot exit until the reading test has been run.
+
 ## 2. What changed from the original roadmap
 
 | Original (`SPEC.html` §13) | This plan | Why |

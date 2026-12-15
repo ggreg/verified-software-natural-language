@@ -32,7 +32,7 @@ from pathlib import Path
 from markdown_it import MarkdownIt
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE_URL = "https://ggreg.github.io/verified-software-natural-language/"
+SITE_URL = "https://greg.0x80.net/verified-software-natural-language/"
 REPO_URL = "https://github.com/ggreg/verified-software-natural-language"
 TITLE = "Verifiable Systems English"
 

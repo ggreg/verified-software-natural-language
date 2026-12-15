@@ -2,7 +2,7 @@
 
 VSE is a controlled subset of English for stating what a software system must do: structure, behavior under concurrency, performance, scalability and efficiency. A person describes intent, an AI agent drafts the requirement, reviewers comment in plain English, and a deterministic compiler decides what each accepted sentence means.
 
-**Read the specification: <https://ggreg.github.io/verified-software-natural-language/>** (website with interactive figures, PDF and EPUB downloads).
+**Read the specification: <https://greg.0x80.net/verified-software-natural-language/>** (website with interactive figures, PDF and EPUB downloads).
 
 Status: language definition in working draft. The layout rules (SPEC.md section 4) are implemented. No sentence parser exists yet.
 

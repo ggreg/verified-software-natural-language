@@ -383,6 +383,7 @@ Rules:
 - Only `Pass` counts as passing. A release gate treats every other outcome as blocking unless the requirement itself says otherwise.
 - A requirement names which evidence kinds can close it. A `Derived` or `Simulated` result can prioritize a measurement but cannot replace one the requirement demands. A `Derived` `Fail` (for example, demand above a declared budget) is a finding against the specification and is reported at compile time.
 - For a statistical requirement with allowed degradation τ and confidence interval [L, U], where positive means worse: `Pass` if U ≤ τ, `Fail` if L > τ, otherwise `Inconclusive`.
+- Evidence that meets the profile's declared resolution and still cannot decide is `Inconclusive`. Two events with equal timestamps at the declared clock resolution do not establish "before". Evidence below what the profile requires, such as a clock coarser than declared, is `Invalid`.
 - One valid violating execution refutes a universal claim. Executions without a violation establish the tested scope only.
 - Sampling, run counts, estimators and stopping rules are fixed in the profile before results are seen. Rerunning until a comparison passes is prohibited.
 - Every result records the requirement ID and revision, model hash, tool versions, profile revision, raw data location and digest, assumptions and known gaps.
