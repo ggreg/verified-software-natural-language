@@ -1,6 +1,7 @@
 """The website's layout playground (site/viz.js) must agree with vse.layout."""
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -41,6 +42,14 @@ CASES = [
     ":",
     'System "Inference.',
     "R is active. P owns R.\n  Nested is bad.",
+    "A is 1.\u2028B is 2.",
+    "A is 1.\rB is 2.",
+    "A is 1.\u00a0",
+    "It's a 'quote.",
+    "Back\\slash is 1.",
+    'Name is "😀" $.',
+    'Name is "😀"\tx.',
+    "Bell \x07 is 1.",
 ]
 
 SCRIPT = """
@@ -62,12 +71,14 @@ def python_result(text: str) -> dict:
     try:
         return {"count": layout.count(layout.parse(text))}
     except layout.LayoutError as error:
-        # JavaScript renders a quoted character with single quotes, as Python's repr does.
         return {"line": error.line, "column": error.column, "message": error.message}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_javascript_layout_rules_match_python():
+    if shutil.which("node") is None:
+        if os.environ.get("CI"):
+            pytest.fail("node is required in continuous integration")
+        pytest.skip("node is not installed")
     examples = [p.read_text(encoding="utf-8") for p in sorted((ROOT / "examples").glob("*.vse"))]
     cases = CASES + examples
     run = subprocess.run(

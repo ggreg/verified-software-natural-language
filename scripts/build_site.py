@@ -92,15 +92,21 @@ def slugify(text: str, used: set[str]) -> str:
 
 def rewrite_link(href: str, absolute: bool) -> str:
     """Point repository-relative links at the published pages or at GitHub."""
-    if re.match(r"^[a-z]+:|^#", href):
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", href):
         return href
+    if href.startswith("#"):
+        raise SystemExit(f"Links to headings are not supported yet: {href}")
     pages = {"SPEC.html": "proposal.html", "PLAN.md": "plan.html", "SPEC.md": "index.html"}
-    path, _, fragment = href.partition("#")
+    if href.startswith("/"):
+        raise SystemExit(f"Unsupported absolute link in Markdown: {href}")
+    path, _, fragment = href.removeprefix("./").partition("#")
+    suffix = f"#{fragment}" if fragment else ""
     if path in pages:
-        target = pages[path] + (f"#{fragment}" if fragment else "")
-        return SITE_URL + target if absolute else target
+        if fragment:
+            raise SystemExit(f"Links to headings are not supported yet: {href}")
+        return SITE_URL + pages[path] if absolute else pages[path]
     kind = "tree" if path.endswith("/") else "blob"
-    return f"{REPO_URL}/{kind}/main/{path}"
+    return f"{REPO_URL}/{kind}/main/{path}{suffix}"
 
 
 def render_markdown(text: str, *, stacked: bool, absolute_links: bool, figures: str) -> Rendered:
@@ -166,6 +172,13 @@ def render_markdown(text: str, *, stacked: bool, absolute_links: bool, figures: 
             i = j + 1
 
     body = "".join(out)
+    # Tables, figures and headings are only handled at the top level of the document.
+    nested_table = body.count("<table>") != body.count('<div class="table-wrap"><table>')
+    if "<!-- figure:" in body or nested_table or re.search(r"<h[1-6]>|<img ", body):
+        raise SystemExit(
+            "SPEC.md nests a table, heading or figure marker inside a list or quote, "
+            "or uses an image. The build does not support that."
+        )
     body = re.sub(
         r"<strong>(Frozen|Provisional|Deferred)</strong>",
         lambda m: f'<strong class="status status-{m.group(1).lower()}">{m.group(1)}</strong>',
@@ -224,6 +237,8 @@ def toc_html(toc: list[tuple[int, str, str]]) -> str:
     open_sub = False
     for level, ident, text in toc:
         link = f'<a href="#{ident}">{html.escape(text)}</a>'
+        if level == 3 and len(parts) == 1:
+            raise SystemExit(f"Heading '{text}' is a subsection with no section before it.")
         if level == 2:
             if open_sub:
                 parts.append("</ol></li>")
@@ -342,7 +357,7 @@ def write_pdf(chrome: str, source: Path, target: Path) -> None:
             f"--print-to-pdf={target}",
             source.resolve().as_uri(),
         ],
-        check=True,
+        check=False,
         capture_output=True,
         timeout=180,
     )
@@ -437,7 +452,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-pdf", action="store_true", help="skip PDF output (no Chrome needed)")
     args = parser.parse_args(argv)
 
-    out: Path = args.out
+    out: Path = args.out.resolve()
+    if out.exists() and any(out.iterdir()) and not (out / ".nojekyll").exists():
+        raise SystemExit(
+            f"{out} is not empty and was not made by this script. Refusing to delete it."
+        )
     shutil.rmtree(out, ignore_errors=True)
     (out / "assets").mkdir(parents=True)
     (out / "downloads").mkdir()

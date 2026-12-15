@@ -4,7 +4,7 @@
 /* ---------- Layout rules of SPEC.md section 4 (mirrors src/vse/layout.py) ---------- */
 
 const TOKEN =
-  /(?<STRING>"[^"\n]*")|(?<NUMBER>[0-9]+(?:(?:_[0-9]+)+|(?:,[0-9]{3}(?![0-9]))+)?(?:\.[0-9]+)?%?)|(?<WORD>[A-Za-z][A-Za-z0-9]*(?:['\-][A-Za-z0-9]+)*)|(?<PERIOD>\.)|(?<COLON>:)|(?<PUNCT>[,\[\]()/])|(?<WS>[ ]+)|(?<BAD>.)/gu;
+  /(?<STRING>"[^"\n]*")|(?<NUMBER>[0-9]+(?:(?:_[0-9]+)+|(?:,[0-9]{3}(?![0-9]))+)?(?:\.[0-9]+)?%?)|(?<WORD>[A-Za-z][A-Za-z0-9]*(?:['\-][A-Za-z0-9]+)*)|(?<PERIOD>\.)|(?<COLON>:)|(?<PUNCT>[,\[\]()/])|(?<WS>[ ]+)|(?<BAD>.)/gsu;
 
 class LayoutError extends Error {
   constructor(line, column, message) {
@@ -20,15 +20,18 @@ function tokenizeLine(line, number) {
   let previousEnd = -1;
   let previousKind = "";
   let previousText = "";
-  if (line.includes("\t")) throw new LayoutError(number, line.indexOf("\t") + 1, "tab character; use spaces");
+  if (line.includes("\t")) {
+    throw new LayoutError(number, [...line.slice(0, line.indexOf("\t"))].length + 1, "tab character; use spaces");
+  }
   for (const match of line.matchAll(TOKEN)) {
     const kind = Object.keys(match.groups).find((k) => match.groups[k] !== undefined);
     const text = match[0];
-    const column = match.index + 1;
+    const column = [...line.slice(0, match.index)].length + 1; // count code points, as Python does
     if (kind === "WS") continue;
     if (kind === "BAD") {
       if (text === '"') throw new LayoutError(number, column, "unterminated string");
-      throw new LayoutError(number, column, `unexpected character '${text}'`);
+      const code = text.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
+      throw new LayoutError(number, column, `unexpected character '${text}' (U+${code})`);
     }
     if (previousEnd === match.index) {
       if (previousKind === "NUMBER" && ["WORD", "NUMBER", "STRING"].includes(kind)) {
@@ -94,7 +97,9 @@ function flatItems(text) {
           const body = [];
           while (index < lines.length) {
             const raw = lines[index];
-            if (raw.includes("\t")) throw new LayoutError(index + 1, raw.indexOf("\t") + 1, "tab character; use spaces");
+            if (raw.includes("\t")) {
+              throw new LayoutError(index + 1, [...raw.slice(0, raw.indexOf("\t"))].length + 1, "tab character; use spaces");
+            }
             if (raw.replaceAll(" ", "") && raw.length - raw.replace(/^ +/, "").length <= header.indent) break;
             body.push(raw);
             index += 1;
@@ -178,7 +183,7 @@ if (typeof document !== "undefined") {
   /* A labeled range input. Returns {el, get, set}. */
   const slider = (label, { min, max, step = 1, value, unit = "", digits = 0 }, onChange) => {
     const out = h("output", {}, "");
-    const input = h("input", { type: "range", min, max, step, value });
+    const input = h("input", { type: "range", min, max, step, value, "aria-label": label });
     const show = () => {
       out.textContent = `${fmt(Number(input.value), digits)}${unit}`;
     };
@@ -234,6 +239,8 @@ if (typeof document !== "undefined") {
     plot.append(tip);
     return (mark, describe) => {
       mark.setAttribute("tabindex", "0");
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", describe().join(" "));
       const show = () => {
         const [value, label] = describe();
         tip.replaceChildren(h("b", {}, value), ` ${label}`);
@@ -412,7 +419,7 @@ if (typeof document !== "undefined") {
     const tip = tooltip(plot);
     const stats = [stat("TTFT"), stat("Token gaps (ITL)"), stat("TPOT, mean gap"), stat("End to end")];
     const request = verdict();
-    const gaps = verdict();
+    const gaps = h("p", { class: "fallback" });
     let progress = 1; // fraction of the stream that has played
     let frame = 0;
     let draw = () => {};
@@ -470,11 +477,10 @@ if (typeof document !== "undefined") {
         okRequest ? "Request qualifies" : "Request misses",
         `TTFT ${t[0]} ms against 500. TPOT ${fmt(tpot, 1)} ms against 40. Both must hold for the same request.`,
       );
-      gaps.set(
-        worst <= 100 ? "pass" : "fail",
-        worst <= 100 ? "Gaps within limit" : "Long gap",
-        `Longest gap ${worst} ms against the separate 100 ms limit on individual gaps.`,
-      );
+      gaps.textContent =
+        `Longest gap ${worst} ms. The separate contract limits the 99th percentile of gaps, pooled over all ` +
+        `requests, to 100 ms. One stream cannot decide it. This gap would count ` +
+        `${worst > 100 ? "above" : "at or below"} that limit.`;
     };
     const play = h("button", { type: "button" }, "▶ Play stream");
     play.addEventListener("click", () => {
@@ -506,7 +512,7 @@ if (typeof document !== "undefined") {
       plot,
       h("div", { class: "stats" }, stats.map((s) => s.el)),
       request.el,
-      gaps.el,
+      gaps,
     );
     responsive(plot, (width) => {
       W = width;
@@ -535,6 +541,7 @@ if (typeof document !== "undefined") {
       state = to;
       note(text);
       render();
+      actions.querySelector("button")?.focus(); // the pressed button was replaced; keep keyboard focus
     };
     const render = () => {
       [...list.children].forEach((li, i) => {
