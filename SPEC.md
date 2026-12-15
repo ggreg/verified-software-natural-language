@@ -103,6 +103,8 @@ Note:
 
 The body of a `Note` block is raw text up to the next line at or left of the header's indentation.
 
+<!-- figure: layout -->
+
 ## 5. Documents, blocks and names
 
 ### 5.1 Layers
@@ -253,6 +255,8 @@ Rules that apply across forms. Status: **Frozen**.
 - **Empty populations.** A measure over an empty required population is `Undefined`. It never passes.
 - **Equality.** "At most" and "must not exceed" permit equality. "Below" does not. A rewrite that changes the result at the boundary is a change of meaning and needs review.
 
+<!-- figure: attainment -->
+
 Expressions in S6 use `plus`, `minus`, `multiplied by`, `divided by`, `the sum of … over …`, `the mean of … over …`. Mixed operators need explicit grouping with parentheses.
 
 ## 7. Quantities and units
@@ -315,6 +319,8 @@ Modules for 0.4:
 
 The Roblox and distributed-storage vocabularies in T10 are examples of what a user module looks like. They are not shipped.
 
+<!-- figure: stream -->
+
 ## 10. Requirement identity and lifecycle
 
 Status: **Provisional**, frozen in M3.
@@ -331,6 +337,8 @@ Every sentence with obligation, prohibition, permission or definition force has 
 | Superseded | Replaced. The text and evidence are kept. |
 
 Only an `Approved` requirement can gate a release. Changing a definition returns every dependent requirement to `Ready for review` and marks its evidence stale. Approval is always a human act.
+
+<!-- figure: lifecycle -->
 
 ## 11. Authoring agent
 
@@ -381,6 +389,8 @@ Rules:
 
 The reference protocol for the inference example is `SPEC.html` L3. It is one profile, not part of the language.
 
+<!-- figure: gate -->
+
 ## 13. Diagnostics and conformance
 
 Status: **Frozen** for the classes. The corpus is built in M0 and M1.
@@ -430,6 +440,8 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 
 Two conflicts in the example are intentional and stay: `ScalingEfficiency` needs 34 requests/s against a 32 requests/s network ceiling, and `TenantIsolation` drives fabric demand to 40.625 GiB/s against a 40 GiB/s budget. A conforming compiler reports both as `Finding`.
+
+<!-- figure: capacity -->
 
 ## 15. Open questions
 

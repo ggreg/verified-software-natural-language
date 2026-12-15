@@ -72,7 +72,7 @@ def tokenize_line(line: str, number: int) -> list[Token]:
         if kind == "BAD":
             if text == '"':
                 raise LayoutError(number, column, "unterminated string")
-            raise LayoutError(number, column, f"unexpected character {text!r}")
+            raise LayoutError(number, column, f"unexpected character '{text}' (U+{ord(text):04X})")
         if previous_end == start:  # no space since the previous token
             if previous_kind == "NUMBER" and kind in ("WORD", "NUMBER", "STRING"):
                 raise LayoutError(
