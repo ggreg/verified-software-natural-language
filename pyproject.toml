@@ -18,6 +18,7 @@ packages = ["src/vse"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
+docs = ["markdown-it-py>=3"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
