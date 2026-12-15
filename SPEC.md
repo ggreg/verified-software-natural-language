@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-No VSE parser exists yet. The layout rules in section 4 were checked on 2026-12-14 with a throwaway script against the 35 VSE listings in `SPEC.html` and the two files in `examples/`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. No sentence in this repository has been parsed against the forms in section 6.
+No VSE parser exists yet. The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. They were first checked on 2026-12-14 with a throwaway script against the 35 VSE listings in `SPEC.html` and the two files in `examples/`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. No sentence in this repository has been parsed against the forms in section 6.
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -70,7 +70,8 @@ PUNCT    = "," | "[" | "]" | "(" | ")" | "/" ;
 - A `.` between digits belongs to the number. Any other `.` outside a string is a `PERIOD`.
 - A `,` followed by exactly three digits and preceded by a digit, with no spaces, is a thousands separator. List separators therefore need a following space: `[2, 4, 8]`.
 - `50,000` and `50_000` denote the same number. The formatter emits the comma form.
-- Words may contain internal hyphens and apostrophes (`KV-cache`, `fleet's`). A word cannot start with a digit, so `120-second` does not lex (D9).
+- Letters are `A` to `Z` and `a` to `z`. Words may contain internal hyphens and apostrophes (`KV-cache`, `fleet's`). A word cannot start with a digit, so `120-second` does not lex (D9).
+- A number is followed by a space before its unit. `500ms` is an error.
 - No abbreviation ends in a period. Write "for example", not "e.g.".
 - Any other character outside a string or a `Note` body is an error.
 
