@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-No VSE parser exists yet. The layout rules in section 4 were checked on 2026-12-14 with a throwaway script against the 35 VSE listings in `SPEC.html` and the two files in `examples/`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. No sentence in this repository has been parsed against the forms in section 6.
+No VSE sentence parser exists yet. The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. They were first checked on 2026-12-14 with a throwaway script against the 35 VSE listings in `SPEC.html` and the two files in `examples/`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. No sentence in this repository has been parsed against the forms in section 6.
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -55,7 +55,7 @@ Status: **Frozen**.
 
 ### 4.1 Characters and tokens
 
-Source text is UTF-8. Tabs are rejected. Matching is case-sensitive, with one exception: the first word of a sentence or header is capitalized, and a function word in that position matches its lowercase form.
+Source text is UTF-8. Lines end with a line feed, optionally preceded by a carriage return. Tabs are rejected everywhere, including in strings and notes. Matching is case-sensitive, with one exception: the first word of a sentence or header is capitalized, and a function word in that position matches its lowercase form.
 
 ```ebnf
 STRING   = '"' , { character - '"' - NEWLINE } , '"' ;
@@ -68,9 +68,12 @@ PUNCT    = "," | "[" | "]" | "(" | ")" | "/" ;
 ```
 
 - A `.` between digits belongs to the number. Any other `.` outside a string is a `PERIOD`.
-- A `,` followed by exactly three digits and preceded by a digit, with no spaces, is a thousands separator. List separators therefore need a following space: `[2, 4, 8]`.
+- A `,` followed by exactly three digits and preceded by a digit, with no spaces, is a thousands separator. Any other `,` directly before a digit is an error, so list separators need a following space: `[2, 4, 8]`. The two separator styles cannot be mixed in one number.
+- A `PERIOD` is followed by a space or the end of the line. `1.2.3` and `P99.5` are errors.
 - `50,000` and `50_000` denote the same number. The formatter emits the comma form.
-- Words may contain internal hyphens and apostrophes (`KV-cache`, `fleet's`). A word cannot start with a digit, so `120-second` does not lex (D9).
+- Letters are `A` to `Z` and `a` to `z`. Digits are `0` to `9`. Words may contain internal hyphens and apostrophes (`KV-cache`, `fleet's`). A word cannot start with a digit, so `120-second` does not lex (D9).
+- A number is followed by a space, punctuation or the end of the line. `500ms` is an error.
+- The first word of a sentence or header starts with a capital letter. An item may instead start with a string or a number.
 - No abbreviation ends in a period. Write "for example", not "e.g.".
 - Any other character outside a string or a `Note` body is an error.
 
