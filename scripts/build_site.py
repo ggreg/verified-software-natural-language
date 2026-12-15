@@ -447,6 +447,7 @@ def main(argv: list[str] | None = None) -> int:
     spec = (ROOT / "SPEC.md").read_text(encoding="utf-8")
     plan = (ROOT / "PLAN.md").read_text(encoding="utf-8")
     css = (ROOT / "site" / "style.css").read_text(encoding="utf-8")
+    book_css = (ROOT / "site" / "book.css").read_text(encoding="utf-8")
     stamp = source_stamp()
 
     missing = set(FIGURES) - set(re.findall(r"<!-- figure: (\w+) -->", spec))
@@ -476,7 +477,9 @@ def main(argv: list[str] | None = None) -> int:
         rendered = render_markdown(
             spec, stacked=variant == "mobile", absolute_links=True, figures="static"
         )
-        write_epub(rendered, variant, css, stamp, out / "downloads" / f"vse-spec-{variant}.epub")
+        write_epub(
+            rendered, variant, book_css, stamp, out / "downloads" / f"vse-spec-{variant}.epub"
+        )
         if chrome:
             page = work / f"print-{variant}.html"
             page.write_text(print_page(rendered, variant, css, stamp), encoding="utf-8")

@@ -1,0 +1,17 @@
+/* EPUB stylesheet. Plain CSS 2.1 so that every reading system and epubcheck accept it. */
+body { font-family: serif; line-height: 1.5; margin: 0 4%; }
+h1, h2, h3 { font-family: sans-serif; line-height: 1.2; }
+h1 { font-size: 1.6em; }
+h2 { font-size: 1.3em; margin-top: 1.5em; }
+h3 { font-size: 1.1em; margin-top: 1.2em; }
+code, pre { font-family: monospace; font-size: 0.85em; }
+pre { white-space: pre-wrap; background: #f1f3f5; padding: 0.6em; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85em; margin-bottom: 1em; }
+th, td { text-align: left; vertical-align: top; padding: 0.3em 0.4em; border-bottom: 1px solid #c2c2c2; }
+th { font-family: sans-serif; }
+.record { border: 1px solid #c2c2c2; padding: 0.4em 0.6em; margin: 0 0 0.6em; }
+.record p { margin: 0.2em 0; }
+.record .label { display: block; font-family: sans-serif; font-size: 0.75em; font-weight: bold; color: #666666; }
+.status { font-family: sans-serif; font-size: 0.85em; }
+.fallback { border: 1px dashed #666666; padding: 0.5em 0.7em; margin: 1em 0; }
+.fallback strong { display: block; }
