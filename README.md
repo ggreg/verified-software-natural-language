@@ -2,7 +2,7 @@
 
 VSE is a controlled subset of English for stating what a software system must do: structure, behavior under concurrency, performance, scalability and efficiency. A person describes intent, an AI agent drafts the requirement, reviewers comment in plain English, and a deterministic compiler decides what each accepted sentence means.
 
-**Read the specification: <https://ggreg.github.io/verified-software-natural-language/>** (website with interactive figures, PDF and EPUB downloads).
+**Read the specification: <https://greg.0x80.net/verified-software-natural-language/>** (website with interactive figures, PDF and EPUB downloads).
 
 Status: language definition in working draft. The layout rules (SPEC.md section 4) are implemented. No sentence parser exists yet.
 
@@ -28,7 +28,7 @@ The site build needs Chrome or Chromium for the PDF files. Pass `--no-pdf` to sk
 | [PLAN.md](PLAN.md) | Milestones, exit evidence, risks. |
 | [examples/](examples/) | Reference specification and evaluation profile for an LLM inference platform. |
 | [SPEC.html](SPEC.html) | The original design proposal: motivation, worked examples, figures. |
-| [conformance/](conformance/) | The corpus an implementation is tested against: the 41 listings of `SPEC.html`, reject cases with their diagnostic class, and golden calculations. |
+| [conformance/](conformance/) | The corpus an implementation is tested against: the 41 listings of `SPEC.html`, reject cases with their diagnostic class, golden calculations, and outcome cases. |
 | [docs/reading-test/](docs/reading-test/) | A kit for testing whether reviewers read requirements the same way. Not yet run. |
 | [src/vse/](src/vse/) | The compiler. Currently the layout checker. |
 | [site/](site/), [scripts/build_site.py](scripts/build_site.py) | Styles, interactive figures and the build that publishes `SPEC.md` as a website, PDF and EPUB. |

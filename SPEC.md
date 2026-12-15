@@ -383,6 +383,7 @@ Rules:
 - Only `Pass` counts as passing. A release gate treats every other outcome as blocking unless the requirement itself says otherwise.
 - A requirement names which evidence kinds can close it. A `Derived` or `Simulated` result can prioritize a measurement but cannot replace one the requirement demands. A `Derived` `Fail` (for example, demand above a declared budget) is a finding against the specification and is reported at compile time.
 - For a statistical requirement with allowed degradation τ and confidence interval [L, U], where positive means worse: `Pass` if U ≤ τ, `Fail` if L > τ, otherwise `Inconclusive`.
+- Two events with equal timestamps on the clock that the profile's `Measurement` block names do not establish "before". The outcome is `Inconclusive`. If the evidence was not recorded with that clock, the outcome is `Invalid`.
 - One valid violating execution refutes a universal claim. Executions without a violation establish the tested scope only.
 - Sampling, run counts, estimators and stopping rules are fixed in the profile before results are seen. Rerunning until a comparison passes is prohibited.
 - Every result records the requirement ID and revision, model hash, tool versions, profile revision, raw data location and digest, assumptions and known gaps.
@@ -436,6 +437,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 14 | L2 | `Regression "ServingReleaseB"` names a baseline that only the evaluation material declares. | `Reference "ServingReleaseA".` in the specification. The profile's `Baseline` says how it is captured (section 5.2). |
 | 15 | L2 | `Scenario "BatchInterference"` contains a tool instruction ("Compare …") that repeats `TenantIsolation`. `Scenario "PrefillBurst"` says "After warmup", which is a protocol term. | Both removed from the specification. |
 | 16 | L2 | "Compare balanced 2/2 to 4/4 and 4/4 to 8/8 worker pools." uses an unquantified quality and a slash notation for a pair. | Two sentences that name the worker count per pool. |
+| 17 | §12 | The outcomes do not say what applies when a log gives two events the same timestamp and the requirement orders them. | Section 12 ordering rule: `Inconclusive` on the declared clock, `Invalid` otherwise. Added 2026-12-15 (issue #24). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 
