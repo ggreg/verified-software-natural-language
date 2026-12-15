@@ -1,0 +1,467 @@
+# Verifiable Systems English (VSE) — 0.4 working draft
+
+Refined specification. Consolidates the v0.2 inference proposal and the draft 0.3 tutorial in [SPEC.html](SPEC.html) into one language definition that can be implemented and tested.
+
+## 1. Status and reading guide
+
+`SPEC.html` remains the design proposal: motivation, worked examples, figures, metric definitions and calculators. This file is the normative definition. Where the two disagree, this file wins, and section 14 lists every known disagreement.
+
+Each rule here carries one of three statuses.
+
+| Status | Meaning |
+|---|---|
+| **Frozen** | Implement as written. Changing it needs a recorded decision and a corpus update. |
+| **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
+| **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
+
+No VSE parser exists yet. The layout rules in section 4 were checked on 2026-12-14 with a throwaway script against the 35 VSE listings in `SPEC.html` and the two files in `examples/`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. No sentence in this repository has been parsed against the forms in section 6.
+
+"Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
+
+## 2. Purpose and scope
+
+VSE is a controlled subset of English for stating what a software system must do: its structure, behavior under concurrency, performance, scalability and efficiency. A person describes intent in conversation. An AI agent drafts VSE and revises it from review comments. A deterministic compiler decides whether each sentence is accepted and what it means. Tools then consume the accepted requirements to produce proofs, analyses, tests and measurements.
+
+The language has two acceptance criteria, both testable.
+
+1. **One meaning.** Every accepted sentence has exactly one parse and one typed interpretation.
+2. **Readable without training.** Two reviewers given a requirement, its linked definitions and a short execution trace reach the same pass/fail verdict without help from the author.
+
+In scope for 0.4: the language core, the inference-serving and performance vocabularies, analytical derivation, the authoring workflow, the evaluation and evidence model.
+
+Not in scope for 0.4: a bidirectional visual editor, simulation, optimization, and unbounded proof. These remain goals (section 3, D8).
+
+VSE does not describe how to build the system, which storage or locking strategy to use, or how a tool should run a benchmark. Tool instructions live in evaluation profiles (D2).
+
+## 3. Decisions
+
+`SPEC.html` deliberately left the v0.2 and draft 0.3 material unreconciled. These decisions reconcile them. D1, D2 and D8 change the shape of the project and should be confirmed by the owner (section 15).
+
+| # | Decision | Replaces |
+|---|---|---|
+| D1 | **One surface language.** A document is a tree of named blocks containing controlled-English sentences. The v0.2 keyword blocks and the 0.3 free sentences are the same language: a 0.3 sentence is a block body sentence, and it may also stand at top level. | Two syntaxes with no stated relation. |
+| D2 | **Two document types.** A *specification* states the system and its requirements. An *evaluation profile* states how requirements are checked: measurement windows, experiments, baselines, bindings. Both use the same grammar. Requirements never depend on a profile for their meaning. | v0.2 mixes experiments into the system specification. Draft 0.3 excludes them entirely. |
+| D3 | **Grammar is closed, vocabulary is open.** Sentence forms and block kinds belong to the core. Modules add nouns, verbs, attributes, measures and units with typed signatures. A module cannot add a sentence form. | Stated in L1 and T10, contradicted by the per-domain block kinds in G1. |
+| D4 | **Force comes from the modal and the block.** Section 6.2 gives the one table. A sentence without a modal is a declaration unless its block kind says otherwise. | "What a statement commits to" lists forms without a rule for telling them apart. |
+| D5 | **Identity lives in a ledger, not in the text.** Each requirement sentence has a stable ID, status and history in a tracked sidecar file. Wording can change without losing comments, approvals or evidence. | "Keep the requirement's identity as its wording changes", with no mechanism. |
+| D6 | **Evidence kind and outcome are separate.** Section 12 defines six kinds and six outcomes. Nothing passes by omission. | Outcome lists that differ between §7, §12 and L3. |
+| D7 | **Version names.** This language is VSE 0.4. Development stages are milestones M0 to M7 in `PLAN.md`. | Specification v0.2, tutorial 0.3 and roadmap phases 0.1 to 0.7 shared one number space. |
+| D8 | **Build order.** Authoring loop and language core first, then analytical derivation, then one formal slice and one empirical slice. Visual views start read-only. Simulation and optimization come last. | Three different "first prototypes" (§13 twice, G1) and a roadmap that omits the authoring loop. |
+| D9 | **One way to write a quantity.** A number, a space, a unit. Hyphenated compounds such as "120-second deadline" are rejected. | Mixed usage in L2. |
+
+## 4. Lexical and layout rules
+
+Status: **Frozen**.
+
+### 4.1 Characters and tokens
+
+Source text is UTF-8. Tabs are rejected. Matching is case-sensitive, with one exception: the first word of a sentence or header is capitalized, and a function word in that position matches its lowercase form.
+
+```ebnf
+STRING   = '"' , { character - '"' - NEWLINE } , '"' ;
+NUMBER   = digits , [ { "_" , digits }- | { "," , digit , digit , digit }- ] ,
+           [ "." , digits ] , [ "%" ] ;
+WORD     = letter , { letter | digit } , { ( "-" | "'" ) , ( letter | digit ) , { letter | digit } } ;
+PERIOD   = "." ;
+COLON    = ":" ;
+PUNCT    = "," | "[" | "]" | "(" | ")" | "/" ;
+```
+
+- A `.` between digits belongs to the number. Any other `.` outside a string is a `PERIOD`.
+- A `,` followed by exactly three digits and preceded by a digit, with no spaces, is a thousands separator. List separators therefore need a following space: `[2, 4, 8]`.
+- `50,000` and `50_000` denote the same number. The formatter emits the comma form.
+- Words may contain internal hyphens and apostrophes (`KV-cache`, `fleet's`). A word cannot start with a digit, so `120-second` does not lex (D9).
+- No abbreviation ends in a period. Write "for example", not "e.g.".
+- Any other character outside a string or a `Note` body is an error.
+
+### 4.2 Items and nesting
+
+```ebnf
+document = { item } ;
+item     = sentence | block ;
+sentence = token , { token } , PERIOD ;
+block    = header , item , { item } ;       (* body items are indented deeper than the header *)
+header   = token , { token } , COLON ;      (* the COLON is the last token on its line *)
+```
+
+- An item begins at the first token after the previous item ends. Its indentation is the column of that token. An item that begins mid-line takes the level of the item before it.
+- A sentence ends at the first `PERIOD`. It may span lines. The indentation of continuation lines is not significant.
+- A blank line inside an unfinished sentence or header is an error. This reports a missing period at the right place. Blank lines between the items of a block are allowed.
+- A header fits on one line. A `COLON` anywhere but the end of a line is an error.
+- A block's body is the run of following items indented deeper than its header. Sibling items share one indentation. An item cannot be nested under a sentence. An empty block is an error.
+- The formatter uses two spaces per level and four for continuation lines.
+
+### 4.3 Commentary
+
+```
+Note:
+  Any text. Never parsed, never promoted to a requirement.
+```
+
+The body of a `Note` block is raw text up to the next line at or left of the header's indentation.
+
+## 5. Documents, blocks and names
+
+### 5.1 Layers
+
+A project has four layers. Each has one owner and one kind of file.
+
+| Layer | Contents | File | Changes need |
+|---|---|---|---|
+| Core | Sentence forms, block kinds, function words, units, logic, time. | The compiler | A language revision. |
+| Vocabulary | Typed nouns, verbs, attributes, measures. | Module files (section 9) | A module version. |
+| Specification | The system's entities and requirements. | `*.vse` | Reviewer approval. |
+| Evaluation profile | Measurement protocol, experiments, baselines, bindings to real observations. | `*.eval.vse` | Reviewer approval of the method. Never changes what a requirement means. |
+
+### 5.2 Block kinds
+
+Status: **Frozen** for the list and the layer. Force follows section 6.2. Body grammar follows section 6.3.
+
+| Header form | Layer | Body states |
+|---|---|---|
+| `System "N".` | Spec | The root. One per specification. A sentence, not a block. |
+| *TypeNoun* `"N":` | Spec | Declares an entity of a vocabulary type (`Model`, `Pool`, `Queue`, `Request class`, …). A type noun is one or more words from an imported module (section 9). Attributes, relations and rules of that entity. |
+| `Reference "N".` | Spec | Names an approved evidence record that a `Regression` compares against. A sentence, not a block. The record itself is evidence, not specification. |
+| `Workload "N":` / `Scenario "N":` | Spec | Operating conditions that requirements name. A scenario is a stated change to a workload or configuration. |
+| `Flow "N" [for each` *TypeNoun* *Var*`]:` | Spec | Ordered steps of one execution. Binds *Var* for the block. |
+| `On` *event*`:` | Spec | Steps triggered by an event. Must be nested in the flow that binds its variables. |
+| `Repeat until` *condition*`:` | Spec | A loop of steps. Only inside a flow. |
+| `Concurrency "N":` | Spec | Which overlaps are permitted or excluded. |
+| `Policy "N":` | Spec | A controller: observations, guards, actions, limits. |
+| `Dependency "N":` | Spec | Definitions of demand and multiplicity between components. |
+| `Contract "N":` | Spec | Quantitative obligations under named conditions. |
+| `Invariant "N":` | Spec | Obligations on every reachable state. |
+| `Liveness "N":` | Spec | Progress obligations with their assumptions. |
+| `Regression "N":` | Spec | Obligations relative to an approved reference. |
+| `Termination "N":` | Spec | Terminal states and their precedence for a flow. |
+| `Profile "N" for "S".` | Profile | The root. One per profile. Names the system whose specification it evaluates. A sentence, not a block. |
+| `Measurement "N":` | Profile | Clocks, windows, cohorts, estimators. |
+| `Experiment "N":` / `Evaluation "N":` | Profile | What to vary, hold fixed and record. |
+| `Baseline "N":` | Profile | What the record for `Reference "N"` must contain and how it is captured. |
+| `Binding "N":` | Profile | How an abstract event or entity is observed in a real system. |
+| `Note:` | Either | Commentary. |
+
+Removed header forms: `Behavior`, `Performance`, `Scalability`, `Benchmark:` and unnamed `Concurrency:`. Use `Flow`, `Contract`, `Experiment` and a named `Concurrency` block.
+
+A declaration with one body sentence may be written on one line: `Tenant "BatchTenant" uses request class "LongContext".`
+
+Top-level sentences outside any block are allowed. They behave as members of an unnamed block of the document.
+
+A profile may refer to any name its specification declares. A specification never refers to a name declared in a profile.
+
+### 5.3 Names, references and scope
+
+Status: **Frozen**.
+
+- A declaration introduces a name in quotes. Names are unique per type within a specification and its imports.
+- A reference is the quoted name, or the bare name when it is a single word that matches no vocabulary term (`ProductionMix`). A multi-word name may be referenced bare with an optional leading "the" (`the Session Store`).
+- Term recognition is longest-match over declared names and vocabulary terms. A declaration whose words equal an existing term or function-word sequence is rejected. If two terms of equal length match at one position, the reference is ambiguous and the sentence is rejected.
+- A variable is one capital letter with optional digits (`R`, `R2`). `A` and `I` are English words and cannot be variables. A variable is bound by a header or a quantifier and visible only inside that block or sentence.
+- A nested item inherits the subject, workload and conditions of its enclosing block unless it narrows them explicitly.
+- A pronoun (`it`, `its`, `that`, `they`) refers to an entity named earlier in the same sentence, or to the subject of the enclosing block when the sentence names none before it. If more than one earlier entity has a compatible type, the sentence is rejected.
+- Every reference resolves to exactly one declaration. An unresolved reference is `Incomplete`, not a parse failure (section 13).
+
+## 6. Sentences
+
+### 6.1 Reading rules for function words
+
+Status: **Frozen**. This is the table in `SPEC.html` L1 with its gaps closed.
+
+| Words | Meaning |
+|---|---|
+| every, each, any (in subject or trigger position) | For all members of the stated domain. |
+| no *X* may | Equivalent to "every *X* must not". |
+| at least *n*, at most *n*, exactly *n*, more than *n* | Cardinality ≥, ≤, =, >. "At most one" permits zero. A bare number in a cardinality position means exactly that many, so a prohibition is written "more than one", not "two". |
+| at most, must not exceed, within | ≤ |
+| at least, must not fall below | ≥ |
+| below, less than | < |
+| exceeds, above, more than, greater than | > |
+| equals, exactly | = |
+| and | Conjunction. |
+| or | Inclusive disjunction. Write "exactly one of" for an exclusive choice. |
+| unless *C* | The obligation applies only while *C* is false. |
+| when *E* | Each occurrence of event *E* creates the obligation. `When` always names an event. |
+| as *Q* *changes* | Compares two configurations that differ in quantity *Q* as stated. No event is implied. |
+| if *C* | The obligation applies in states where predicate *C* holds. |
+| while *C* | The obligation applies throughout each interval where *C* holds. |
+| before, after | Strict precedence in the same execution. |
+| concurrently | The operations may overlap in time. No ordering is implied. |
+| within *d* of / after *E* | Elapsed time from *E* is ≥ 0 and ≤ *d* on one monotonic clock. |
+| until *E* | The condition holds up to *E*. This does not require *E* to occur. |
+| eventually | Only in `Liveness`, and only with an "assuming" clause. |
+| increase by *p* | Relative to the original value. Percentages and percentage points are different units. |
+| once, twice | Multiplicity 1, 2. "May retry at most twice" means at most three attempts in total. |
+
+Rejected words, with the replacement the compiler suggests: `should`, `shall`, `will`, `can` → `must` or `may`. `may not` → `must not`. `quickly`, `low`, `efficiently`, `balanced` and other unquantified qualities → a threshold.
+
+A clause that mixes `and` with `or` without an explicit grouping is rejected. Write separate sentences or a list. The main clause and each `when`, `if`, `while`, `unless` or `assuming` clause are separate clauses. A comma-separated list that ends in `and` is a list, not a use of the operator.
+
+### 6.2 Force
+
+Status: **Frozen**. The force of a sentence is what it commits the system or the reader to.
+
+| Sentence has | In block kind | Force |
+|---|---|---|
+| `must` | any | Obligation |
+| `must not`, `no … may` | any | Prohibition |
+| `may` | any | Permission. Gives no progress guarantee. |
+| `equals` as main verb | any | Definition of a derived quantity |
+| "assuming …" clause | any | Assumption attached to the enclosing obligation. Always shown with its result. |
+| `Applies to …`, `Evaluate under …`, `Preserve …` | `Contract`, `Regression` | None. A scope sentence qualifies the other sentences of its block. |
+| `Allow …`, `Require …` | `Regression` | Obligation relative to the reference |
+| imperative verb first | `Flow`, `On`, `Repeat` | Step: a permitted transition and its ordering |
+| imperative verb first | `Workload`, `Scenario` | Declaration of the operating condition |
+| imperative verb first | any other specification block | Obligation on the entity the block declares |
+| imperative verb first | profile kinds | Instruction to an evaluation tool. Not a requirement. |
+| no modal | `Invariant`, `Termination`, `Concurrency` | Obligation on every reachable state |
+| no modal | `Liveness` | Obligation that the event eventually occurs under the stated assumptions |
+| no modal | anything else | Declaration: a fact about the designated configuration |
+
+The rows are tried in order. The first row that applies decides.
+
+### 6.3 Sentence forms
+
+A sentence is accepted only if it matches exactly one form. Each form maps to one node type in the semantic model (section 8). The status column names the milestone that freezes the productions and commits conformance examples.
+
+| # | Form | Example | Frozen in |
+|---|---|---|---|
+| S1 | Attribute: *attribute* [`of` *entity*] `is` *value* | Layer count is 80. | M1 |
+| S2 | Relation: *quantified subject* *verb* *quantified object* | Every session belongs to exactly one player. | M1 |
+| S3 | Threshold: [*scope*`,`] *measure* `must` *comparator* *quantity* | Under Interactive, TTFT p99 must be at most 500 milliseconds. | M1 |
+| S4 | Attainment: [*scope*`,`] `at least` *p* `of` *population* `must` *predicate* {`and`/`with` *predicate*} | At least 99 percent of offered requests must complete successfully with TTFT at most 500 milliseconds and TPOT at most 40 milliseconds. | M1 |
+| S5 | State constraint: *quantified subject* `must` / `must not` / `may` *verb phrase* | No operation may access a released block. | M1 |
+| S6 | Definition: *term* `equals` *expression* | The payload per request equals input token count multiplied by logical KV-cache bytes per token. | M1 |
+| S7 | Relative change: `as` *quantity* *changes*`,` *measure* `must` *change* *comparator* *p* | As the worker count of both pools doubles, sustainable capacity must increase by at least 70 percent. | M2 |
+| S8 | Growth bound: *measure* `must grow no faster than linearly with` *quantity* | Total CPU consumption must grow no faster than linearly with the number of active players. | M2 |
+| S9 | Isolation: `increasing` *load* [`by` *p*] `must not increase` *measure* `by more than` *p* [`,` *scope*] | Increasing "BatchTenant" load by 100 percent must not increase "InteractiveTenant" TTFT p99 by more than 10 percent. | M2 |
+| S10 | Triggered response: `when` *event*`,` *subject* `must` *verb phrase* `within` *duration* | When a session ends, its exclusive resources must be released within 30 seconds. | M4 |
+| S11 | Ordering: *event* `must` *occur* `before` / `after` *event* | A session must be persisted before the service acknowledges its creation. | M4 |
+| S12 | Race outcome: `if two` *actors* `concurrently` *attempt*`, at most one` *attempt* `may succeed` | If two instances concurrently attempt to create a session for the same player and experience, at most one attempt may succeed. | M4 |
+| S13 | Progress: *quantified subject* `eventually` *verb phrase*`, assuming` *assumptions* | Every admitted request eventually completes or reaches a terminal failure state, assuming fair scheduling and enforced deadlines. | M4 |
+| S14 | Step: *verb* *object* [*prepositional arguments*] | Schedule R on one worker of "Prefill". | M4 |
+| S15 | Relative to reference: `allow` *measure* `to` *change* `by at most` *p* | Allow ITL p99 to increase by at most 5 percent. | M5 |
+| S16 | Scope: `applies to` [*class* `in`] *workload* / `evaluate under` *workload* | Applies to "Interactive" in "ProductionMix". | M1 |
+
+Rules that apply across forms. Status: **Frozen**.
+
+- **Joint predicates.** In S4, all predicates apply to the same member of the population. A member that fails several predicates counts as one miss. The denominator is the whole stated population, including members that were rejected or never finished.
+- **Stated population.** S3 and S4 need a population, a workload and a measure whose definition names its event boundaries. A missing one makes the sentence `Incomplete`.
+- **Deadlines.** An S10 sentence without `within` or an ordering anchor is `Incomplete`. The agent asks "by when?". Progress without a deadline is written as S13 in a `Liveness` block with its assumptions.
+- **Empty populations.** A measure over an empty required population is `Undefined`. It never passes.
+- **Equality.** "At most" and "must not exceed" permit equality. "Below" does not. A rewrite that changes the result at the boundary is a change of meaning and needs review.
+
+Expressions in S6 use `plus`, `minus`, `multiplied by`, `divided by`, `the sum of … over …`, `the mean of … over …`. Mixed operators need explicit grouping with parentheses.
+
+## 7. Quantities and units
+
+Status: **Frozen**.
+
+```ebnf
+quantity = NUMBER , unit | NUMBER , "percent" | NUMBER , "percentage points" | PERCENTAGE ;
+(* PERCENTAGE is a NUMBER token that ends in "%". It takes no unit. *)
+unit     = unit-term , { ( "/" | "per" ) , unit-term } ;
+```
+
+- A quantity has a value, a unit, a dimension and a scope. Compatible units are converted before comparison. Incompatible dimensions are a type error.
+- Bytes: 1 GB = 10⁹ bytes, 1 GiB = 2³⁰ bytes, 1 KiB = 2¹⁰ bytes. These are core definitions. A specification cannot redefine them.
+- Time: milliseconds, seconds, minutes, hours. Rates use `/` or `per`.
+- Counts are typed by what they count. Requests, output tokens, prompt tokens, GPUs, workers and replicas are distinct dimensions. Converting requests/second to tokens/second needs a named mean taken over the same population.
+- `99%` and `99 percent` are the same. Percent of a value and percentage points are distinct.
+- Number words zero to twelve are accepted in cardinality positions. Quantities with units use digits.
+- Probabilities of the classes of one workload must sum to exactly 100 percent.
+- A relative comparison with a zero reference is `Undefined` and needs an absolute comparison.
+- Logical and physical quantities are distinct types. Logical KV-cache bytes are not memory use until an allocation rule converts them.
+
+Derived values are computed, never restated. If a specification states a value the compiler can derive, the compiler checks the two agree.
+
+## 8. Semantic model
+
+Status: **Provisional**, frozen in M1 as a versioned JSON schema.
+
+The compiler produces one typed model. Every other tool reads it.
+
+| Node | Fields |
+|---|---|
+| Entity | type, name, attributes, relations, source span |
+| Quantity | value, unit, dimension, logical or physical, provenance (declared, derived, measured) |
+| Event | name, subject type, observation point |
+| Measure | name, unit, event boundary, population, aggregation, weighting, window, missing-data rule |
+| Definition | term, expression, units, operating regime, assumptions |
+| Requirement | ID, force, quantification, scope (workload, class, scenario), predicate, admissible evidence kinds, assumptions |
+| Step / Transition | guard, effect, ordering constraints, owner, atomicity |
+| Edge | source, destination, kind (configured, derived, empirical, hypothesis), multiplicity, dimensions |
+
+Every node records the source sentence, its span and the IDs of the nodes it depends on. The model has a canonical serialization and a content hash. Changing a definition marks every dependent requirement and result as stale.
+
+Behavioral meaning is a labeled transition system with a monotonic clock, as sketched in `SPEC.html` L1 "Events, histories and state". Safety is a predicate on all reachable states. Bounded response pairs each trigger with a matching event within the bound, matched by entity and generation. The formal definition is written in M4 alongside the first backend.
+
+## 9. Vocabulary modules
+
+Status: **Provisional**, frozen in M1.
+
+A module declares terms. Each entry has a kind (type noun, attribute, relation verb, event, measure, unit), a signature with argument types and cardinalities, units where relevant, and a definition in existing terms. Modules are versioned and imported by pinned version. A name collision between imports must be qualified or is rejected. Cyclic definitions are rejected.
+
+Modules for 0.4:
+
+| Module | Source of its definitions |
+|---|---|
+| `core` | Section 6 and 7 of this file. |
+| `performance` | Latency, throughput, goodput, utilization, percentile. `SPEC.html` §4 and T05. |
+| `systems` | Type nouns for general system structure: Service, Replica, Instance, Database, Store, Queue, Scheduler, Resource, Hardware, Placement, Configuration, Tenant, Session. `SPEC.html` §2, G1, T01 to T08, X2. |
+| `inference` | Model, Pool, Worker, Request class, token, prefill, decode, KV cache, TTFT, ITL, TPOT. `SPEC.html` §3 to §5. The metric table in §4 is the normative definition of each measure. |
+
+The Roblox and distributed-storage vocabularies in T10 are examples of what a user module looks like. They are not shipped.
+
+## 10. Requirement identity and lifecycle
+
+Status: **Provisional**, frozen in M3.
+
+Every sentence with obligation, prohibition, permission or definition force has an entry in a ledger file tracked beside the specification. The entry holds a stable ID, a display path (`InteractiveServing/1`), the current and previous wordings, status, comments, the approving reviewer and links to evidence. Edits made through the tools keep the ID. A manual edit is matched to its entry by the tools and confirmed by the author when the match is uncertain.
+
+| Status | Entry condition |
+|---|---|
+| Draft | Intent captured. Open terms listed. |
+| Clarified | Scope, entities, units and proposed reading named. |
+| Ready for review | Parses to one form. Every reference, condition, limit and event resolves. |
+| Approved | A responsible person accepted this revision and the revisions of its dependencies. |
+| Verified within scope | Evidence of an admissible kind is linked, with its assumptions, environment and gaps. |
+| Superseded | Replaced. The text and evidence are kept. |
+
+Only an `Approved` requirement can gate a release. Changing a definition returns every dependent requirement to `Ready for review` and marks its evidence stale. Approval is always a human act.
+
+## 11. Authoring agent
+
+Status: **Provisional**, frozen in M3. These are requirements on any agent that edits a VSE specification.
+
+1. The agent proposes text. The compiler decides acceptance. The agent never marks a requirement approved.
+2. Every proposal is compiled before a reviewer sees it. A proposal that is not `Ready for review` is shown as a draft with its open questions.
+3. An inferred number, workload or population is labeled as a proposal until a reviewer confirms it.
+4. Each comment is attached to a ledger entry and a span. A comment stays with its requirement when the wording changes.
+5. For every edit the agent shows the previous wording, the new wording, a plain-English statement of what changed, and one concrete case whose verdict differs between the two.
+6. When a phrase has two readings that give different verdicts on some case, the agent shows both readings and that case, and leaves the choice open.
+7. When reviewers disagree, or a comment refers to superseded wording, the agent says so and does not pick a side.
+8. An edit to a shared definition lists every requirement, diagram and test whose meaning changes.
+9. If the language cannot express the intent, the agent keeps the original words in a `Note`, reports the missing construct and does not approximate silently.
+
+## 12. Evaluation and evidence
+
+Status: **Frozen** for kinds, outcomes and decision rules. Protocol details are **Provisional**, frozen in M5.
+
+Every requirement has an evaluation path or a recorded gap.
+
+| Evidence kind | Establishes |
+|---|---|
+| Proved | The property holds for the specified transition model under its assumptions, without a bound. |
+| Model-checked | The property holds for all executions within stated bounds. |
+| Derived | A consequence of declared definitions and assumptions. |
+| Simulated | A prediction from a calibrated model with a stated error and domain. |
+| Measured | A statistical result for a pinned workload, build and protocol. |
+| Observed | A record from production under uncontrolled conditions. |
+
+| Outcome | Meaning |
+|---|---|
+| Pass | The evidence meets the requirement within the stated scope. |
+| Fail | The evidence refutes the requirement. A counterexample or failing cohort is attached. |
+| Inconclusive | Valid evidence that decides neither way. |
+| Invalid | The comparison cannot be made: missing reference, incompatible populations, environment drift, broken instrumentation. |
+| Undefined | The measure has no value: empty population, zero denominator. |
+| Unsupported | No available tool can evaluate this requirement. |
+
+Rules:
+
+- Only `Pass` counts as passing. A release gate treats every other outcome as blocking unless the requirement itself says otherwise.
+- A requirement names which evidence kinds can close it. A `Derived` or `Simulated` result can prioritize a measurement but cannot replace one the requirement demands. A `Derived` `Fail` (for example, demand above a declared budget) is a finding against the specification and is reported at compile time.
+- For a statistical requirement with allowed degradation τ and confidence interval [L, U], where positive means worse: `Pass` if U ≤ τ, `Fail` if L > τ, otherwise `Inconclusive`.
+- One valid violating execution refutes a universal claim. Executions without a violation establish the tested scope only.
+- Sampling, run counts, estimators and stopping rules are fixed in the profile before results are seen. Rerunning until a comparison passes is prohibited.
+- Every result records the requirement ID and revision, model hash, tool versions, profile revision, raw data location and digest, assumptions and known gaps.
+
+The reference protocol for the inference example is `SPEC.html` L3. It is one profile, not part of the language.
+
+## 13. Diagnostics and conformance
+
+Status: **Frozen** for the classes. The corpus is built in M0 and M1.
+
+| Class | Condition | Example |
+|---|---|---|
+| `NoParse` | Matches no sentence form, or breaks a layout rule. | Under Interactive, latency should be fast. |
+| `Ambiguous` | Matches more than one form or term. Always a rejection. | A reference that matches two declared names. |
+| `Incomplete` | One parse, but a name, workload, population, unit or deadline is unbound. | When a player joins, the service must create a session. |
+| `TypeError` | Dimensions, cardinalities or argument types disagree. | TTFT p99 must be at most 5 requests per second. |
+| `Conflict` | Declarations or definitions contradict each other. | Class probabilities that sum to 90 percent. |
+| `Finding` | The specification compiles, and a derived result fails a requirement. | Demand of 40.625 GiB/second against a 40 GiB/second budget. |
+| `Unsupported` | Valid, but outside what this compiler version evaluates. | A sentence form frozen in a later milestone. |
+
+Each diagnostic carries a span, a class, a message in plain English and, where possible, a suggested rewrite or question.
+
+An implementation conforms to VSE 0.4 when:
+
+1. Every file in the accept corpus yields exactly one model, and that model matches the committed snapshot.
+2. Every file in the reject corpus yields the diagnostic class recorded for it.
+3. Formatting is idempotent and preserves the model hash.
+4. Every value in the golden-calculation table is reproduced exactly from the example specifications. The table starts from the values in section 14 that were recomputed for this draft.
+
+## 14. Corrections to SPEC.html
+
+Found while preparing this draft. `examples/inference-platform.vse` and `examples/inference-platform.eval.vse` are the L2 listing, split into specification and profile (D2), with corrections 1 to 7 and 13 to 16 applied, a `Note` header added, and a `Profile` root sentence added to the profile. Nothing else changed.
+
+| # | Where | Problem | Resolution |
+|---|---|---|---|
+| 1 | §3.2, L2 | `On cancellation of R:` stands outside the flow that binds `R`. The variable is unbound. | Nest the handler inside `Flow "Generate"`. |
+| 2 | §3.1, L2 | `GB means 1_000_000_000 bytes.` is declared inside a hardware block. Units are core. | Removed (section 7). |
+| 3 | L2 | "120-second deadline" is a hyphenated quantity and restates a value declared elsewhere. | "its request deadline" (D9). |
+| 4 | §3.3, L2 | Warmup and measurement durations appear in the workload and again in the measurement. | Stated once, in the profile's `Measurement` block (D2). |
+| 5 | §3.2, L2 | `Concurrency:` has no name, so nothing can refer to it. | `Concurrency "Generate":`. |
+| 6 | §4, L2 | `Contract "ResourceEfficiency"` names no workload. By the document's own rule in L1 it is incomplete. It also needs a price schedule, which no block supplies. | Scoped to `ProductionMix`. The price schedule is an open binding for the profile. |
+| 7 | §6, L2 | "When GPU count doubles" does not say which pools grow. §6 itself notes that total GPU count does not determine performance. | "As the worker count of both pools doubles". `When` is reserved for events (section 6.1). |
+| 8 | §§3 to 9 vs L2 | The same blocks appear twice with different wording (`RequestCompletion`, `TenantIsolation`, `KVTransfer`, `Generate`). | The files in `examples/` are the single source. |
+| 9 | §10 | The EBNF `requirement` production covers only the simple threshold form. Attainment, relative-change and isolation sentences have no production. | Replaced by sections 4 to 7. |
+| 10 | T04 | "When a player joins an experience, the service must create a session." and the matching sentence for leaving have no deadline. | `Incomplete` under section 6.3. |
+| 11 | G1 | `Behavior`, `Performance`, `Scalability` and `Benchmark:` headers duplicate `Flow`, `Contract` and `Experiment`. | Removed (section 5.2). |
+| 12 | §13, G1 | Three different first prototypes. Roadmap phases reuse language version numbers. | D7, D8 and `PLAN.md`. |
+| 13 | §8, L2 | "No GPU may belong to two exclusive allocations." Read exactly, this permits three. | "more than one exclusive allocation" (section 6.1). |
+| 14 | L2 | `Regression "ServingReleaseB"` names a baseline that only the evaluation material declares. | `Reference "ServingReleaseA".` in the specification. The profile's `Baseline` says how it is captured (section 5.2). |
+| 15 | L2 | `Scenario "BatchInterference"` contains a tool instruction ("Compare …") that repeats `TenantIsolation`. `Scenario "PrefillBurst"` says "After warmup", which is a protocol term. | Both removed from the specification. |
+| 16 | L2 | "Compare balanced 2/2 to 4/4 and 4/4 to 8/8 worker pools." uses an unquantified quality and a slash notation for a pair. | Two sentences that name the worker count per pool. |
+
+The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
+
+Two conflicts in the example are intentional and stay: `ScalingEfficiency` needs 34 requests/s against a 32 requests/s network ceiling, and `TenantIsolation` drives fabric demand to 40.625 GiB/s against a 40 GiB/s budget. A conforming compiler reports both as `Finding`.
+
+## 15. Open questions
+
+Each has a recommendation. Work proceeds on the recommendation until the owner decides otherwise.
+
+| # | Question | Recommendation |
+|---|---|---|
+| Q1 | Confirm D1, D2 and D8. | As stated. |
+| Q2 | Implementation language for the compiler. | Python, as `SPEC.html` §13 suggests, at version 3.12 or later. Revisit if a browser-side editor becomes a near-term goal. |
+| Q3 | First formal backend. | Quint, for bounded checking and trace output. Lean with Veil later, for unbounded proof. |
+| Q4 | First empirical target. | A stub streaming gateway and worker on CPU, as in G1 and G2. A real engine on GPUs once the pipeline is trusted. |
+| Q5 | How the agent is packaged. | A command-line compiler plus a tool server the agent calls. A review interface comes later. |
+| Q6 | Ledger format and location. | One JSON file per specification, tracked in git beside it. |
+| Q7 | Whether bare multi-word names (section 5.3) are worth their lexing cost, or names should always be quoted. | Keep bare names. Decide after the M0 reading test. |
+| Q8 | Canonical number form: `50,000` or `50_000`. | Commas, for readers. |
+
+## Appendix A. Where each part of SPEC.html went
+
+| SPEC.html | Here |
+|---|---|
+| 00 Authoring guide, T11 | Sections 10 and 11 |
+| 01 Principles, evidence classes | Sections 2 and 12 |
+| 02 Abstractions, statement kinds | Sections 5, 6.2 and 8 |
+| 03 Example specification, L2 | `examples/` |
+| 04 Metrics | Section 9, `inference` module. §4 stays normative for measure definitions. |
+| 05, 06 Dependencies, scalability | Forms S6 to S9. Derivation in M2. |
+| 07 Baselines and regression | Section 12, form S15 |
+| 08 Formal verification | Forms S10 to S14. M4. |
+| 09 Autoscaling | `Policy` blocks. M4. |
+| 10 Grammar, L1 | Sections 4 to 7 |
+| 11 Visual VSE | Deferred. Read-only views in M6. |
+| 12 Compiler architecture | Sections 8, 12 and 13 |
+| 13 Roadmap | `PLAN.md` |
+| 14 The bigger vision | Section 2 |
+| L3 Verification protocol | Reference profile. M5. |
+| G1, G2 Gateway prototype | M5 |
+| T01 to T13 Tutorial | Sections 5 to 7. Rewritten as user documentation in M3. |
+| X1, X2 Worked examples | Conformance corpus |
