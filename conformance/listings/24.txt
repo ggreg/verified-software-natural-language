@@ -1,0 +1,9 @@
+The Session Service contains multiple instances.
+
+Every instance runs in exactly one region.
+
+Every experience contains zero or more game servers.
+
+Every game server hosts zero or more players.
+
+The Session Service uses the Session Store.

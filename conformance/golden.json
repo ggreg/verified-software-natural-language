@@ -1,0 +1,800 @@
+{
+  "about": "Reference calculations from SPEC.html, recomputed for SPEC.md section 14. \"formula\" is a Python expression over \"inputs\" and over the results of earlier entries, named by their id with hyphens as underscores. ceil is math.ceil. \"round\" gives the decimal places at which the result is compared; without it the comparison is exact to 1e-9. M2 must reproduce these values from the example specifications.",
+  "values": [
+    {
+      "id": "kv-bytes-per-token",
+      "description": "Logical KV-cache bytes per prompt token",
+      "inputs": {
+        "layers": 80,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "bytes_per_element": 2
+      },
+      "formula": "2 * layers * kv_heads * head_dim * bytes_per_element",
+      "expected": 327680,
+      "unit": "bytes/token",
+      "source": "§3.1, §5"
+    },
+    {
+      "id": "kv-kib-per-token",
+      "description": "The same in KiB",
+      "inputs": {},
+      "formula": "kv_bytes_per_token / 2**10",
+      "expected": 320,
+      "unit": "KiB/token",
+      "source": "§3.1"
+    },
+    {
+      "id": "kv-kib-per-token-per-gpu",
+      "description": "Ideal KV shard at tensor parallelism 4",
+      "inputs": {
+        "tensor_parallelism": 4
+      },
+      "formula": "kv_kib_per_token / tensor_parallelism",
+      "expected": 80,
+      "unit": "KiB/token/GPU",
+      "source": "§3.1"
+    },
+    {
+      "id": "gpu-count",
+      "description": "Total GPUs",
+      "inputs": {
+        "prefill_workers": 2,
+        "decode_workers": 2,
+        "gpus_per_worker": 4
+      },
+      "formula": "prefill_workers * gpus_per_worker + decode_workers * gpus_per_worker",
+      "expected": 16,
+      "unit": "GPUs",
+      "source": "§3.1"
+    },
+    {
+      "id": "weights-gb",
+      "description": "Dense BF16 weight storage",
+      "inputs": {
+        "parameters": 70000000000.0,
+        "bytes_per_parameter": 2
+      },
+      "formula": "parameters * bytes_per_parameter / 1e9",
+      "expected": 140,
+      "unit": "GB",
+      "source": "§3.1"
+    },
+    {
+      "id": "weights-gib",
+      "description": "The same in GiB",
+      "inputs": {},
+      "formula": "weights_gb * 1e9 / 2**30",
+      "expected": 130.39,
+      "unit": "GiB",
+      "source": "§3.1",
+      "round": 2
+    },
+    {
+      "id": "weight-shard-gib",
+      "description": "Ideal weight shard at tensor parallelism 4",
+      "inputs": {},
+      "formula": "weights_gb * 1e9 / 4 / 2**30",
+      "expected": 32.6,
+      "unit": "GiB",
+      "source": "§3.1",
+      "round": 2
+    },
+    {
+      "id": "gpu-memory-gib",
+      "description": "Nominal 80 GB in GiB",
+      "inputs": {},
+      "formula": "80e9 / 2**30",
+      "expected": 74.51,
+      "unit": "GiB",
+      "source": "§3.1",
+      "round": 2
+    },
+    {
+      "id": "mean-input",
+      "description": "Mean input tokens of ProductionMix",
+      "inputs": {
+        "p_interactive": 0.75,
+        "p_long": 0.25,
+        "interactive_in": 2048,
+        "long_in": 10240
+      },
+      "formula": "p_interactive * interactive_in + p_long * long_in",
+      "expected": 4096,
+      "unit": "tokens",
+      "source": "§3.3"
+    },
+    {
+      "id": "mean-output",
+      "description": "Mean output tokens of ProductionMix",
+      "inputs": {
+        "p_interactive": 0.75,
+        "p_long": 0.25,
+        "interactive_out": 256,
+        "long_out": 1024
+      },
+      "formula": "p_interactive * interactive_out + p_long * long_out",
+      "expected": 448,
+      "unit": "tokens",
+      "source": "§3.3"
+    },
+    {
+      "id": "offered-output-rate",
+      "description": "Offered output-token work",
+      "inputs": {
+        "rate": 20
+      },
+      "formula": "rate * mean_output",
+      "expected": 8960,
+      "unit": "tokens/second",
+      "source": "§3.3"
+    },
+    {
+      "id": "payload-interactive",
+      "description": "Prompt KV per Interactive request",
+      "inputs": {},
+      "formula": "2048 * kv_bytes_per_token / 2**30",
+      "expected": 0.625,
+      "unit": "GiB",
+      "source": "§3.3"
+    },
+    {
+      "id": "payload-longcontext",
+      "description": "Prompt KV per LongContext request",
+      "inputs": {},
+      "formula": "10240 * kv_bytes_per_token / 2**30",
+      "expected": 3.125,
+      "unit": "GiB",
+      "source": "§3.3"
+    },
+    {
+      "id": "payload-mean",
+      "description": "Mean prompt KV per request",
+      "inputs": {},
+      "formula": "mean_input * kv_bytes_per_token / 2**30",
+      "expected": 1.25,
+      "unit": "GiB",
+      "source": "§3.3, §5"
+    },
+    {
+      "id": "demand-reference",
+      "description": "Fabric demand at 20 requests/second",
+      "inputs": {
+        "rate": 20
+      },
+      "formula": "rate * payload_mean",
+      "expected": 25,
+      "unit": "GiB/second",
+      "source": "§5"
+    },
+    {
+      "id": "ceiling",
+      "description": "Network-only rate ceiling",
+      "inputs": {
+        "budget": 40
+      },
+      "formula": "budget / payload_mean",
+      "expected": 32,
+      "unit": "requests/second",
+      "source": "§5"
+    },
+    {
+      "id": "demand-scale-up",
+      "description": "Fabric demand at 40 requests/second",
+      "inputs": {
+        "rate": 40
+      },
+      "formula": "rate * payload_mean",
+      "expected": 50,
+      "unit": "GiB/second",
+      "source": "§5"
+    },
+    {
+      "id": "demand-ratio-scale-up",
+      "description": "Demand over budget at 40 requests/second",
+      "inputs": {
+        "budget": 40
+      },
+      "formula": "demand_scale_up / budget * 100",
+      "expected": 125,
+      "unit": "percent",
+      "source": "§5"
+    },
+    {
+      "id": "demand-double-long",
+      "description": "Interactive plus twice the long-context load",
+      "inputs": {},
+      "formula": "15 * payload_interactive + 10 * payload_longcontext",
+      "expected": 40.625,
+      "unit": "GiB/second",
+      "source": "§5, §8"
+    },
+    {
+      "id": "mean-input-isolation",
+      "description": "Mean prompt length at 15 and 10 requests/second",
+      "inputs": {},
+      "formula": "0.6 * 2048 + 0.4 * 10240",
+      "expected": 5324.8,
+      "unit": "tokens",
+      "source": "§8",
+      "round": 1
+    },
+    {
+      "id": "demand-isolation-99",
+      "description": "Successful transfers alone at 99 percent attainment",
+      "inputs": {},
+      "formula": "0.99 * demand_double_long",
+      "expected": 40.21875,
+      "unit": "GiB/second",
+      "source": "§8"
+    },
+    {
+      "id": "scaling-required",
+      "description": "Capacity needed for a 70 percent gain from 20",
+      "inputs": {
+        "base": 20
+      },
+      "formula": "base * 1.7",
+      "expected": 34,
+      "unit": "requests/second",
+      "source": "§6",
+      "round": 6
+    },
+    {
+      "id": "efficiency-32",
+      "description": "Projected efficiency at 32 GPUs",
+      "inputs": {
+        "base": 20,
+        "gpus": 32
+      },
+      "formula": "(min(base * gpus / 16, ceiling) / base) / (gpus / 16) * 100",
+      "expected": 80,
+      "unit": "percent",
+      "source": "§6",
+      "round": 6
+    },
+    {
+      "id": "efficiency-48",
+      "description": "Projected efficiency at 48 GPUs",
+      "inputs": {
+        "base": 20,
+        "gpus": 48
+      },
+      "formula": "(min(base * gpus / 16, ceiling) / base) / (gpus / 16) * 100",
+      "expected": 53.33,
+      "unit": "percent",
+      "source": "§6",
+      "round": 2
+    },
+    {
+      "id": "efficiency-64",
+      "description": "Projected efficiency at 64 GPUs",
+      "inputs": {
+        "base": 20,
+        "gpus": 64
+      },
+      "formula": "(min(base * gpus / 16, ceiling) / base) / (gpus / 16) * 100",
+      "expected": 40,
+      "unit": "percent",
+      "source": "§6",
+      "round": 6
+    },
+    {
+      "id": "efficiency-for-70",
+      "description": "Efficiency implied by a 70 percent gain on doubling",
+      "inputs": {},
+      "formula": "1.7 / 2 * 100",
+      "expected": 85,
+      "unit": "percent",
+      "source": "§6",
+      "round": 6
+    },
+    {
+      "id": "attainment-union",
+      "description": "Failures in the worked attainment case",
+      "inputs": {
+        "timeouts": 6,
+        "ttft_misses": 3,
+        "tpot_misses": 4,
+        "both": 2
+      },
+      "formula": "timeouts + ttft_misses + tpot_misses - both",
+      "expected": 11,
+      "unit": "requests",
+      "source": "§4"
+    },
+    {
+      "id": "attainment",
+      "description": "Joint attainment in the worked case",
+      "inputs": {},
+      "formula": "(1000 - attainment_union) / 1000 * 100",
+      "expected": 98.9,
+      "unit": "percent",
+      "source": "§4",
+      "round": 6
+    },
+    {
+      "id": "attainment-needed",
+      "description": "Qualifying requests needed for 99 percent of 1,000",
+      "inputs": {},
+      "formula": "ceil(0.99 * 1000)",
+      "expected": 990,
+      "unit": "requests",
+      "source": "chapter 00"
+    },
+    {
+      "id": "tpot-trace",
+      "description": "TPOT of the four-token trace",
+      "inputs": {},
+      "formula": "(390 - 300) / (4 - 1)",
+      "expected": 30,
+      "unit": "milliseconds",
+      "source": "§4"
+    },
+    {
+      "id": "itl-p99-trace",
+      "description": "Nearest-rank ITL p99 of the four-token trace",
+      "inputs": {},
+      "formula": "sorted([20, 50, 20])[ceil(0.99 * 3) - 1]",
+      "expected": 50,
+      "unit": "milliseconds",
+      "source": "§4"
+    },
+    {
+      "id": "gap-mean",
+      "description": "Mean of gaps 20, 60 and 40",
+      "inputs": {},
+      "formula": "(20 + 60 + 40) / 3",
+      "expected": 40,
+      "unit": "milliseconds",
+      "source": "chapter 00"
+    },
+    {
+      "id": "regression-ttft",
+      "description": "TTFT p99 change, 480 to 495",
+      "inputs": {},
+      "formula": "(495 / 480 - 1) * 100",
+      "expected": 3.125,
+      "unit": "percent",
+      "source": "§7",
+      "round": 3
+    },
+    {
+      "id": "regression-itl",
+      "description": "ITL p99 change, 82 to 95",
+      "inputs": {},
+      "formula": "(95 / 82 - 1) * 100",
+      "expected": 15.854,
+      "unit": "percent",
+      "source": "§7",
+      "round": 3
+    },
+    {
+      "id": "regression-capacity-degradation",
+      "description": "Capacity degradation, 20 to 21, in the footnote convention where positive means worse",
+      "inputs": {},
+      "formula": "(1 - 21 / 20) * 100",
+      "expected": -5,
+      "unit": "percent",
+      "source": "§7",
+      "round": 6
+    },
+    {
+      "id": "regression-capacity-raw",
+      "description": "Raw capacity change, 20 to 21, as the report table states it",
+      "inputs": {},
+      "formula": "(21 / 20 - 1) * 100",
+      "expected": 5,
+      "unit": "percent",
+      "source": "§7",
+      "round": 6
+    },
+    {
+      "id": "regression-cost",
+      "description": "Cost change, 4.20 to 4.00",
+      "inputs": {},
+      "formula": "(4.00 / 4.20 - 1) * 100",
+      "expected": -4.762,
+      "unit": "percent",
+      "source": "§7",
+      "round": 3
+    },
+    {
+      "id": "arena-block-bytes",
+      "description": "Bytes per GPU of one 16-token block",
+      "inputs": {
+        "block_tokens": 16
+      },
+      "formula": "block_tokens * kv_kib_per_token_per_gpu * 2**10",
+      "expected": 1310720,
+      "unit": "bytes",
+      "source": "§11"
+    },
+    {
+      "id": "arena-blocks",
+      "description": "Whole blocks in a 32 GB arena",
+      "inputs": {
+        "arena_bytes": 32000000000
+      },
+      "formula": "arena_bytes // arena_block_bytes",
+      "expected": 24414,
+      "unit": "blocks",
+      "source": "§11"
+    },
+    {
+      "id": "arena-slots",
+      "description": "Logical token slots per worker",
+      "inputs": {},
+      "formula": "arena_blocks * 16",
+      "expected": 390624,
+      "unit": "tokens",
+      "source": "§11"
+    },
+    {
+      "id": "arena-sequences",
+      "description": "Full LongContext sequences that fit",
+      "inputs": {},
+      "formula": "arena_blocks // ceil((10240 + 1024) / 16)",
+      "expected": 34,
+      "unit": "sequences",
+      "source": "§11"
+    },
+    {
+      "id": "drift-midpoints",
+      "description": "Distance between the first and last 300-second window midpoints",
+      "inputs": {},
+      "formula": "(1800 - 150) - 150",
+      "expected": 1500,
+      "unit": "seconds",
+      "source": "L3"
+    },
+    {
+      "id": "autoscaler-third-violation",
+      "description": "Time of the third consecutive queue-age violation",
+      "inputs": {
+        "ages": [
+          215,
+          250,
+          280,
+          260,
+          310
+        ],
+        "utilization": [
+          58,
+          62,
+          70,
+          64,
+          63
+        ],
+        "times": [
+          10,
+          20,
+          30,
+          40,
+          50
+        ]
+      },
+      "formula": "times[[a > 200 for a in ages].index(True) + 2]",
+      "expected": 30,
+      "unit": "seconds",
+      "source": "§9"
+    },
+    {
+      "id": "autoscaler-request",
+      "description": "First evaluation that requests a worker: three consecutive violations and utilization below 70 percent",
+      "inputs": {
+        "ages": [
+          215,
+          250,
+          280,
+          260,
+          310
+        ],
+        "utilization": [
+          58,
+          62,
+          70,
+          64,
+          63
+        ],
+        "times": [
+          10,
+          20,
+          30,
+          40,
+          50
+        ]
+      },
+      "formula": "min(t for i, t in enumerate(times) if i >= 2 and all(a > 200 for a in ages[i - 2 : i + 1]) and utilization[i] < 70)",
+      "expected": 40,
+      "unit": "seconds",
+      "source": "§9"
+    },
+    {
+      "id": "autoscaler-cooldown-end",
+      "description": "End of the cooldown after the worker is ready",
+      "inputs": {
+        "ready": 80,
+        "cooldown": 60
+      },
+      "formula": "ready + cooldown",
+      "expected": 140,
+      "unit": "seconds",
+      "source": "§9"
+    },
+    {
+      "id": "gateway-limit",
+      "description": "Modeled limit of 4 gateway replicas",
+      "inputs": {
+        "replicas": 4,
+        "per_replica": 35
+      },
+      "formula": "replicas * per_replica",
+      "expected": 140,
+      "unit": "requests/second",
+      "source": "G1"
+    },
+    {
+      "id": "gateway-load-ratio",
+      "description": "100 requests/second over that limit",
+      "inputs": {},
+      "formula": "100 / gateway_limit * 100",
+      "expected": 71.43,
+      "unit": "percent",
+      "source": "G1",
+      "round": 2
+    },
+    {
+      "id": "gateway-replicas",
+      "description": "Replicas needed for 100 requests/second",
+      "inputs": {},
+      "formula": "ceil(100 / 35)",
+      "expected": 3,
+      "unit": "replicas",
+      "source": "G1"
+    },
+    {
+      "id": "gateway-gain",
+      "description": "End-to-end gain from 2 to 4 replicas",
+      "inputs": {
+        "backend": 110
+      },
+      "formula": "(min(4 * 35, backend) / min(2 * 35, backend) - 1) * 100",
+      "expected": 57.14,
+      "unit": "percent",
+      "source": "G2",
+      "round": 2
+    },
+    {
+      "id": "gateway-efficiency-4",
+      "description": "Efficiency at 4 replicas against 2",
+      "inputs": {
+        "backend": 110,
+        "n": 4
+      },
+      "formula": "(min(n * 35, backend) / min(2 * 35, backend)) / (n / 2) * 100",
+      "expected": 78.57,
+      "unit": "percent",
+      "source": "G2",
+      "round": 2
+    },
+    {
+      "id": "gateway-efficiency-8",
+      "description": "Efficiency at 8 replicas against 2",
+      "inputs": {
+        "backend": 110,
+        "n": 8
+      },
+      "formula": "(min(n * 35, backend) / min(2 * 35, backend)) / (n / 2) * 100",
+      "expected": 39.29,
+      "unit": "percent",
+      "source": "G2",
+      "round": 2
+    },
+    {
+      "id": "gateway-efficiency-16",
+      "description": "Efficiency at 16 replicas against 2",
+      "inputs": {
+        "backend": 110,
+        "n": 16
+      },
+      "formula": "(min(n * 35, backend) / min(2 * 35, backend)) / (n / 2) * 100",
+      "expected": 19.64,
+      "unit": "percent",
+      "source": "G2",
+      "round": 2
+    },
+    {
+      "id": "gateway-regression",
+      "description": "TTFT p99 change, 420 to 450",
+      "inputs": {},
+      "formula": "(450 / 420 - 1) * 100",
+      "expected": 7.14,
+      "unit": "percent",
+      "source": "G2",
+      "round": 2
+    },
+    {
+      "id": "cpu-per-request",
+      "description": "CPU per request",
+      "inputs": {
+        "cpu_seconds_per_second": 0.25,
+        "rate": 1000
+      },
+      "formula": "cpu_seconds_per_second / rate * 1000",
+      "expected": 0.25,
+      "unit": "milliseconds",
+      "source": "G2"
+    },
+    {
+      "id": "cpu-ceiling",
+      "description": "CPU-only ceiling on four cores",
+      "inputs": {
+        "cores": 4
+      },
+      "formula": "cores / (cpu_per_request / 1000)",
+      "expected": 16000,
+      "unit": "requests/second",
+      "source": "G2",
+      "round": 6
+    },
+    {
+      "id": "cpu-ratio",
+      "description": "10,000 requests/second over that ceiling",
+      "inputs": {},
+      "formula": "10000 / cpu_ceiling * 100",
+      "expected": 62.5,
+      "unit": "percent",
+      "source": "G2"
+    },
+    {
+      "id": "balance-limit",
+      "description": "120 percent of a 58 percent fleet mean",
+      "inputs": {},
+      "formula": "1.2 * 58",
+      "expected": 69.6,
+      "unit": "percent",
+      "source": "T06",
+      "round": 6
+    },
+    {
+      "id": "ramp-final",
+      "description": "Players after the Saturday ramp",
+      "inputs": {},
+      "formula": "20000 + 2000 * 30",
+      "expected": 80000,
+      "unit": "players",
+      "source": "T07"
+    },
+    {
+      "id": "reference-cpu-bound",
+      "description": "CPU bound against a 40-core reference",
+      "inputs": {},
+      "formula": "1.05 * 40",
+      "expected": 42,
+      "unit": "cores",
+      "source": "T09",
+      "round": 6
+    },
+    {
+      "id": "reference-capacity-bound",
+      "description": "Capacity bound against 10,000 requests/second",
+      "inputs": {},
+      "formula": "0.97 * 10000",
+      "expected": 9700,
+      "unit": "requests/second",
+      "source": "T09",
+      "round": 6
+    },
+    {
+      "id": "search-reads-4",
+      "description": "IndexStore reads at 4 partitions",
+      "inputs": {
+        "rate": 1200,
+        "partitions": 4,
+        "retry": 0.05,
+        "analytics": 2000
+      },
+      "formula": "rate * partitions * (1 + retry) + analytics",
+      "expected": 7040,
+      "unit": "reads/second",
+      "source": "X2",
+      "round": 6
+    },
+    {
+      "id": "search-reads-6",
+      "description": "IndexStore reads at 6 partitions",
+      "inputs": {
+        "rate": 1200,
+        "partitions": 6,
+        "retry": 0.05,
+        "analytics": 2000
+      },
+      "formula": "rate * partitions * (1 + retry) + analytics",
+      "expected": 9560,
+      "unit": "reads/second",
+      "source": "X2",
+      "round": 6
+    },
+    {
+      "id": "search-reads-8",
+      "description": "IndexStore reads at 8 partitions",
+      "inputs": {
+        "rate": 1200,
+        "partitions": 8,
+        "retry": 0.05,
+        "analytics": 2000
+      },
+      "formula": "rate * partitions * (1 + retry) + analytics",
+      "expected": 12080,
+      "unit": "reads/second",
+      "source": "X2",
+      "round": 6
+    },
+    {
+      "id": "search-reads-10",
+      "description": "IndexStore reads at 10 partitions",
+      "inputs": {
+        "rate": 1200,
+        "partitions": 10,
+        "retry": 0.05,
+        "analytics": 2000
+      },
+      "formula": "rate * partitions * (1 + retry) + analytics",
+      "expected": 14600,
+      "unit": "reads/second",
+      "source": "X2",
+      "round": 6
+    },
+    {
+      "id": "search-reads-12",
+      "description": "IndexStore reads at 12 partitions",
+      "inputs": {
+        "rate": 1200,
+        "partitions": 12,
+        "retry": 0.05,
+        "analytics": 2000
+      },
+      "formula": "rate * partitions * (1 + retry) + analytics",
+      "expected": 17120,
+      "unit": "reads/second",
+      "source": "X2",
+      "round": 6
+    },
+    {
+      "id": "search-reads-16",
+      "description": "IndexStore reads at 16 partitions",
+      "inputs": {
+        "rate": 1200,
+        "partitions": 16,
+        "retry": 0.05,
+        "analytics": 2000
+      },
+      "formula": "rate * partitions * (1 + retry) + analytics",
+      "expected": 22160,
+      "unit": "reads/second",
+      "source": "X2",
+      "round": 6
+    },
+    {
+      "id": "search-reads-12-no-retry",
+      "description": "IndexStore reads at 12 partitions without retries",
+      "inputs": {},
+      "formula": "1200 * 12 + 2000",
+      "expected": 16400,
+      "unit": "reads/second",
+      "source": "X2"
+    },
+    {
+      "id": "search-margin-12",
+      "description": "Budget margin at 12 partitions",
+      "inputs": {
+        "budget": 15000
+      },
+      "formula": "budget - search_reads_12",
+      "expected": -2120,
+      "unit": "reads/second",
+      "source": "X2"
+    }
+  ]
+}

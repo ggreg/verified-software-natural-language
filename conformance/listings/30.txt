@@ -1,0 +1,4 @@
+During steady-state operation, no instance
+may have a CPU utilization greater than 120%
+of the fleet's capacity-weighted average
+CPU utilization.

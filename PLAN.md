@@ -188,7 +188,7 @@ SPEC.html            design proposal (unchanged)
 SPEC.md              language definition
 PLAN.md              this plan
 examples/            reference specification and profile
-conformance/         accept/, reject/, provisional/, golden.json     (M0)
+conformance/         listings/, manifest.json, reject.json, golden.json (M0); accept files with model snapshots (M1)
 src/vse/             compiler, modules, backends                     (M1 onward)
 modules/             core, performance, systems, inference           (M1)
 tests/

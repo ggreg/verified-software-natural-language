@@ -1,0 +1,3 @@
+As the number of storage partitions doubles,
+sustainable write throughput must increase
+by at least 90%.

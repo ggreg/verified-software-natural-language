@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-No VSE sentence parser exists yet. The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. They were first checked on 2026-12-14 with a throwaway script against the 35 VSE listings in `SPEC.html` and the two files in `examples/`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. No sentence in this repository has been parsed against the forms in section 6.
+No VSE sentence parser exists yet. The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. No sentence in this repository has been parsed against the forms in section 6.
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -393,7 +393,7 @@ The reference protocol for the inference example is `SPEC.html` L3. It is one pr
 
 ## 13. Diagnostics and conformance
 
-Status: **Frozen** for the classes. The corpus is built in M0 and M1.
+Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, and `golden.json` holds the reference calculations. Until M1 only the layout stage is checked. Accept files with model snapshots are added in M1.
 
 | Class | Condition | Example |
 |---|---|---|

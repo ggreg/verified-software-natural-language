@@ -1,0 +1,7 @@
+Initial  R is active. Scheduler P owns epoch 7. Copy X is in flight.
+Step 1   Cancel R. Invalidate epoch 7. Mark R terminal.
+Step 2   Deliver the delayed acknowledgment for X at epoch 7.
+Bug      The receiver schedules decode for R without checking the epoch.
+Witness  A terminal request starts new work.
+Oracle   Reject the acknowledgment. Emit no new token for R.
+         At cancellation + 5 s, R holds no exclusive allocation.

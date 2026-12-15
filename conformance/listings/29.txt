@@ -1,0 +1,8 @@
+Between 10,000 and 100,000 active players,
+total CPU consumption across all instances
+must grow no faster than linearly
+with the number of active players.
+
+The per-player workload must remain constant.
+
+All performance requirements must remain satisfied.

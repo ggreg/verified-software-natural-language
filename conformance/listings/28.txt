@@ -1,0 +1,8 @@
+The service must sustain at least
+50,000 requests per second.
+
+The average CPU utilization of the fleet
+must not exceed 70%.
+
+At least 95% of instances must have
+a CPU utilization below 80%.

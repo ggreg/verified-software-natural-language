@@ -1,0 +1,9 @@
+Every session lookup causes at most
+one read from the Session Store.
+
+The Session Store is shared by the
+Player Service and the Avatar Service.
+
+Increasing the workload of the Avatar Service
+must not cause the Player Service
+to violate its latency requirements.

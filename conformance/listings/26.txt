@@ -1,0 +1,5 @@
+A session must be persisted before the service
+acknowledges its creation.
+
+A session must not accept new operations
+after its termination.

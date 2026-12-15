@@ -1,0 +1,9 @@
+Requirement  InteractiveServing / joint attainment
+Subject      Every offered Interactive request in ProductionMix
+Cohort       Client submissions in [warmup end, measurement end)
+Event data   Submission, ordered token receipts, terminal outcome
+Predicate    success AND TTFT <= 500 ms AND TPOT <= 40 ms
+Reduction    qualifying offers / all eligible offers
+Decision     ratio >= 0.99, with declared uncertainty rule
+Evidence     workload and build IDs, raw event IDs, exclusions, method
+Failure      retain counterexample request IDs and component spans

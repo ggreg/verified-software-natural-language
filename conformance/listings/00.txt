@@ -1,0 +1,36 @@
+System "InferencePlatform".
+
+Model "Transformer70B":
+  Architecture is DecoderOnlyTransformer.
+  Parameter count is 70_000_000_000.
+  Layer count is 80.
+  Key-value head count is 8.
+  Head dimension is 128.
+  Weight precision is BF16.
+  KV-cache precision is BF16.
+
+Hardware "H100":
+  GPU memory capacity is 80 GB.
+  GB means 1_000_000_000 bytes.
+
+Pool "Prefill":
+  Contains 2 workers.
+  Each worker uses 4 GPUs of type "H100".
+  Each worker serves "Transformer70B".
+  Tensor parallelism is 4.
+
+Pool "Decode":
+  Contains 2 workers.
+  Each worker uses 4 GPUs of type "H100".
+  Each worker serves "Transformer70B".
+  Tensor parallelism is 4.
+
+Resource "KVFabric":
+  Type is Network.
+  Sustained payload budget is 40 GiB/second.
+  Shared by "Prefill" and "Decode".
+
+Configuration "Production":
+  Prefix caching is Disabled.
+  Continuous batching is Enabled.
+  Prefill and decode placement is Disaggregated.

@@ -1,0 +1,331 @@
+System "InferencePlatform".
+
+Model "Transformer70B":
+  Architecture is DecoderOnlyTransformer.
+  Parameter count is 70_000_000_000.
+  Layer count is 80.
+  Key-value head count is 8.
+  Head dimension is 128.
+  Weight precision is BF16.
+  KV-cache precision is BF16.
+
+Hardware "H100":
+  GPU memory capacity is 80 GB.
+  GB means 1_000_000_000 bytes.
+
+Pool "Prefill":
+  Contains 2 workers.
+  Each worker uses 4 GPUs of type "H100".
+  Each worker serves "Transformer70B".
+  Tensor parallelism is 4.
+
+Pool "Decode":
+  Contains 2 workers.
+  Each worker uses 4 GPUs of type "H100".
+  Each worker serves "Transformer70B".
+  Tensor parallelism is 4.
+
+Resource "KVFabric":
+  Type is Network.
+  Sustained payload budget is 40 GiB/second.
+  Shared by "Prefill" and "Decode".
+
+Configuration "Production":
+  Prefix caching is Disabled.
+  Continuous batching is Enabled.
+  Prefill and decode placement is Disaggregated.
+
+Workload "ProductionMix":
+  Arrival process is OpenLoopPoisson.
+  Arrival rate is 20 requests/second.
+
+  Request class "Interactive":
+    Probability is 75 percent.
+    Input length is 2048 tokens.
+    Output length is 256 tokens.
+
+  Request class "LongContext":
+    Probability is 25 percent.
+    Input length is 10240 tokens.
+    Output length is 1024 tokens.
+
+  Output length policy is FixedLength.
+  Prefix reuse is Disabled.
+  Client retries are Disabled.
+
+  Warmup duration is 5 minutes.
+  Measurement duration is 30 minutes.
+  Request deadline is 120 seconds.
+
+Placement "ServingRack":
+  Each worker occupies 4 exclusive GPUs on one host.
+  All worker hosts belong to "ServingRack".
+  Each GPU has a 35 GB weight shard.
+  Each GPU reserves 13 GB for non-weight runtime use.
+  Each GPU provides a 32 GB KV-cache arena.
+  A block contains 16 tokens.
+  KV heads are sharded evenly without replication.
+
+Queue "PrefillQueue":
+  Order requests by admission sequence.
+  Hold at most 256 waiting requests.
+  Reject additional offers when full.
+
+Queue "DecodeQueue":
+  Order ready transfers by acknowledgment sequence.
+  Hold at most 256 waiting requests.
+  Reserve a queue slot and destination capacity before transfer.
+  Apply backpressure to prefill when either is unavailable.
+
+Scheduler "ServingScheduler":
+  Maintain exactly one authoritative scheduler for each active request.
+  Use at most 32 active sequences per decode worker.
+  Select ready sequences in round-robin order.
+  Admit new sequences at batch boundaries.
+  Execute at most one prefill request per prefill worker at a time.
+  Stop admission to an unavailable worker.
+
+Tenant "InteractiveTenant" uses request class "Interactive".
+Tenant "BatchTenant" uses request class "LongContext".
+
+Flow "Generate" for each request R:
+  Admit R to "PrefillQueue".
+  Schedule R on one worker of "Prefill".
+  Reserve sufficient KV-cache capacity for R.
+  Allocate prompt KV-cache blocks before they are written.
+  Process the input tokens of R.
+  Reserve a destination slot and sufficient destination blocks.
+  Transfer the prompt KV-cache of R to "Decode"
+    through "KVFabric".
+  Acknowledge completion of the KV-cache transfer.
+  Transfer authoritative scheduling ownership atomically.
+  Release the source copy after safe handoff.
+  Enqueue R in "DecodeQueue" using the reserved slot.
+  Schedule R on one worker of "Decode".
+
+  Repeat until the stopping condition of R:
+    Reserve capacity before each new KV-cache write.
+    Generate one output token for R.
+    Extend the KV-cache of R as required by the engine.
+    Stream the output token to the client.
+
+  Complete R.
+  Release all resources owned by R.
+
+Concurrency:
+  Requests may execute concurrently.
+  Each GPU executes at most one model batch
+    at a time.
+  KV-cache allocations may persist between batches.
+  Transfers may overlap with model execution.
+
+On cancellation of R:
+  Stop scheduling new operations for R.
+  Release resources after outstanding operations
+    have completed or been safely aborted.
+
+Termination "Generate":
+  A request succeeds only on correct delivery of its fixed output length
+    and a successful terminal response by its client deadline.
+  The first committed terminal transition wins.
+  Cancellation, delivery error, worker loss and timeout end the request.
+  Do not retry client requests or failed transfers.
+  Ignore stale acknowledgments for terminated request generations.
+  Drain or safely abort outstanding operations before freeing a block.
+  On accepted cancellation, release exclusive resources within 5 seconds.
+
+Measurement "ServingWindow":
+  Use a monotonic clock at each client.
+  Select offers after warmup for 30 minutes using a half-open window.
+  Follow each offer through its terminal status or 120-second deadline.
+  Evaluate TTFT and TPOT jointly with request success, by class.
+  Compute latency percentiles by nearest rank over eligible samples.
+  Count client delivery events and completions in the event window.
+  Count only successful output tokens in the cost denominator.
+  Report empty required populations as Undefined.
+
+Scenario "BatchInterference":
+  Preserve 15 InteractiveTenant requests/second.
+  Increase BatchTenant from 5 to 10 requests/second.
+  Keep token lengths, topology and capacity fixed.
+  Compare InteractiveTenant TTFT p99 on successful requests.
+  Preserve absolute class attainment requirements.
+
+Contract "InteractiveServing":
+  Applies to "Interactive" in "ProductionMix".
+
+  At least 99 percent of offered requests
+    must complete successfully
+    with TTFT at most 500 milliseconds
+    and TPOT at most 40 milliseconds.
+
+  The interval-weighted p99 of client-observed ITL
+    over successful Interactive requests
+    must be at most 100 milliseconds.
+
+Contract "LongContextServing":
+  Applies to "LongContext" in "ProductionMix".
+
+  At least 99 percent of offered requests
+    must complete successfully
+    with TTFT at most 2000 milliseconds
+    and TPOT at most 50 milliseconds.
+
+Contract "ResourceEfficiency":
+  Cost per million successful output tokens
+    must be at most 5 USD.
+
+Dependency "KVTransfer":
+  The payload per request equals
+    input token count multiplied by
+    logical KV-cache bytes per token.
+
+  In the failure-free analytical scenario,
+    each admitted request transfers the payload
+    exactly once through "KVFabric".
+
+  The sustained demand of "KVFabric" equals
+    admitted request rate multiplied by
+    mean payload per request.
+
+Contract "NetworkCapacity":
+  The sustained demand of "KVFabric"
+    must not exceed its sustained payload budget.
+
+Invariant "KVCacheSafety":
+  Every allocated KV-cache block
+    has a valid owner or a valid shared reference.
+
+  No worker may allocate more KV-cache memory
+    than its configured cache capacity.
+
+  No operation may access a released block.
+
+Invariant "RequestOwnership":
+  Every active request has exactly one
+    authoritative scheduler.
+
+Invariant "PlacementSafety":
+  All GPUs assigned to a worker
+    belong to an allowed placement domain.
+
+Invariant "ResourceConservation":
+  No GPU may belong to two exclusive allocations.
+
+Liveness "RequestCompletion":
+  Every admitted request eventually completes
+    or enters a terminal state of failure or cancellation,
+    assuming bounded execution steps,
+    eventual resource availability,
+    fair scheduling and enforced deadlines.
+
+Contract "CancellationRecovery":
+  Following cancellation of any request,
+    all resources exclusively owned by that request
+    must be released within 5 seconds.
+
+Contract "TenantIsolation":
+  Increasing "BatchTenant" load by 100 percent
+    must not increase "InteractiveTenant"
+    TTFT p99 by more than 10 percent,
+    in scenario "BatchInterference" relative to "ProductionMix".
+
+Policy "PrefillAutoscaler":
+  Evaluate every 10 seconds.
+
+  Observe the oldest request age in "PrefillQueue".
+  Observe the utilization of "KVFabric".
+
+  If the oldest request age exceeds
+    200 milliseconds for 3 consecutive evaluations,
+    and network utilization is below 70 percent,
+    request one additional prefill worker.
+
+  Permit at most one pending scale-up action.
+  Permit at most 16 prefill workers, including pending workers.
+  Wait 60 seconds after a completed scale-up
+    before requesting another scale-up.
+
+  Pending workers do not contribute
+    to available serving capacity.
+
+Experiment "HorizontalScaling":
+  Use workload "ProductionMix".
+
+  Vary prefill worker count over [2, 4, 8].
+  Vary decode worker count over [2, 4, 8].
+  Vary arrival rate from 5 to 100 requests/second
+    in increments of 5 requests/second.
+
+  Use the Cartesian product of both worker-count lists.
+  Refine each capacity boundary in increments
+    of 1 request/second with independent confirmatory runs.
+
+  Preserve model, hardware type, precision,
+    workload mix and measurement method.
+
+  Find the highest tested arrival rate
+    satisfying all serving contracts
+    and the queue stability criterion.
+
+  Measure sustainable capacity.
+  Measure goodput per GPU.
+  Measure cost per million successful output tokens.
+
+Contract "ScalingEfficiency":
+  When GPU count doubles,
+    sustainable capacity must increase
+    by at least 70 percent.
+
+  Evaluate under "ProductionMix".
+  Preserve all serving contracts.
+
+Baseline "ServingReleaseA":
+  Record the results of "HorizontalScaling".
+
+  Pin model weights and tokenizer revisions.
+  Pin inference engine and driver revisions.
+  Record firmware and hardware configuration.
+  Record topology and placement.
+  Record scheduler and batching parameters.
+  Record workload and random seeds.
+  Record metric definitions.
+  Record raw measurement samples.
+
+  Store the baseline as immutable evidence.
+
+Regression "ServingReleaseB":
+  Compare the candidate with "ServingReleaseA".
+  Allow changes only to the inference engine.
+
+  Allow TTFT p99 to increase by at most 5 percent.
+  Allow ITL p99 to increase by at most 5 percent.
+  Allow sustainable capacity to decrease
+    by at most 3 percent.
+  Allow cost per successful output token
+    to increase by at most 2 percent.
+
+  Require all absolute serving contracts.
+  Require output quality equivalence.
+  Require a 95 percent confidence interval.
+  Treat inconclusive results as blocking.
+
+Evaluation "FixedCapacity":
+  Disable the autoscaler during each fixed-pool comparison.
+  Compare balanced 2/2 to 4/4 and 4/4 to 8/8 worker pools.
+  Apply the serving, cost, network and stability gates at each point.
+
+Scenario "PrefillBurst":
+  Start with the production pools and the ProductionMix class probabilities.
+  After warmup, offer 20 requests/second for 5 minutes.
+  Offer 30 requests/second for 2 minutes.
+  Return to 20 requests/second for 23 minutes.
+  Preserve output lengths, serving contracts and deadlines.
+
+Evaluation "AdaptiveCapacity":
+  Enable "PrefillAutoscaler" only for "PrefillBurst".
+  Treat a sample older than 10 seconds as stale.
+  Suppress scale-up and reset the age count on missing or stale data.
+  Time out pending provisioning after 180 seconds.
+  Fence a failed action and wait 60 seconds before a fresh decision.
+  Disable scale-down during this scenario.

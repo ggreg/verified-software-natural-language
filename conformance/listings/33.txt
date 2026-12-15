@@ -1,0 +1,3 @@
+During the Saturday peak ramp, the offered active-player population
+increases from 20,000 to 80,000 players at a rate of 2,000 players
+per minute over 30 minutes.

@@ -1,0 +1,22 @@
+Experiment "HorizontalScaling":
+  Use workload "ProductionMix".
+
+  Vary prefill worker count over [2, 4, 8].
+  Vary decode worker count over [2, 4, 8].
+  Vary arrival rate from 5 to 100 requests/second
+    in increments of 5 requests/second.
+
+  Use the Cartesian product of both worker-count lists.
+  Refine each capacity boundary in increments
+    of 1 request/second with independent confirmatory runs.
+
+  Preserve model, hardware type, precision,
+    workload mix and measurement method.
+
+  Find the highest tested arrival rate
+    satisfying all serving contracts
+    and the queue stability criterion.
+
+  Measure sustainable capacity.
+  Measure goodput per GPU.
+  Measure cost per million successful output tokens.

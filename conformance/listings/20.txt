@@ -1,0 +1,25 @@
+System "InferenceGateway".
+
+Service "Gateway":
+  Exposes operation "Generate".
+  Uses protocol gRPC.
+  Calls service "InferenceWorker".
+
+Behavior "Generate":
+  Accepts requests with input tokens.
+  Streams output tokens in generation order.
+  Preserves request identity.
+  Releases request resources after termination.
+
+Performance "Generate":
+  Client-observed TTFT p99 must be
+    at most 500 milliseconds
+    under workload "Interactive".
+
+Scalability "Gateway":
+  When replicas increase from 2 to 4,
+    sustainable throughput must increase
+    by at least 70 percent
+    under workload "Interactive".
+  All latency and reliability requirements
+    must remain satisfied.

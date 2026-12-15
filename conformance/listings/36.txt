@@ -1,0 +1,3 @@
+As the number of active players doubles,
+total CPU consumption must increase
+by no more than 100%.
