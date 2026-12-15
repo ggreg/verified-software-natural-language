@@ -1,0 +1,14 @@
+When a player joins an experience,
+the service must create a session.
+
+When a player leaves an experience,
+the service must terminate that session.
+
+If the Session Store is unavailable,
+the service must reject new session requests.
+
+Multiple instances may process requests concurrently.
+
+If two instances concurrently attempt to create
+a session for the same player and experience,
+at most one attempt may succeed.

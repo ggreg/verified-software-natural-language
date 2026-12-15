@@ -1,0 +1,23 @@
+Contract "InteractiveServing":
+  Applies to "Interactive" in "ProductionMix".
+
+  At least 99 percent of offered requests
+    must complete successfully
+    with TTFT at most 500 milliseconds
+    and TPOT at most 40 milliseconds.
+
+  The interval-weighted p99 of client-observed ITL
+    over successful Interactive requests
+    must be at most 100 milliseconds.
+
+Contract "LongContextServing":
+  Applies to "LongContext" in "ProductionMix".
+
+  At least 99 percent of offered requests
+    must complete successfully
+    with TTFT at most 2000 milliseconds
+    and TPOT at most 50 milliseconds.
+
+Contract "ResourceEfficiency":
+  Cost per million successful output tokens
+    must be at most 5 USD.

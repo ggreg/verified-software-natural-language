@@ -1,0 +1,21 @@
+Workload "ProductionMix":
+  Arrival process is OpenLoopPoisson.
+  Arrival rate is 20 requests/second.
+
+  Request class "Interactive":
+    Probability is 75 percent.
+    Input length is 2048 tokens.
+    Output length is 256 tokens.
+
+  Request class "LongContext":
+    Probability is 25 percent.
+    Input length is 10240 tokens.
+    Output length is 1024 tokens.
+
+  Output length policy is FixedLength.
+  Prefix reuse is Disabled.
+  Client retries are Disabled.
+
+  Warmup duration is 5 minutes.
+  Measurement duration is 30 minutes.
+  Request deadline is 120 seconds.

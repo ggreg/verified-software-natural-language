@@ -1,0 +1,14 @@
+Benchmark:
+  Measure maximum sustainable throughput.
+  Keep p99 latency below 200 milliseconds.
+  Keep error rate below 0.1 percent.
+
+Scalability:
+  Test 1, 2, 4 and 8 replicas.
+  Require scaling efficiency of at least 80 percent
+    while no shared dependency is saturated.
+
+Regression:
+  Compare against the approved reference.
+  Allow throughput to fall by at most 5 percent.
+  Allow p99 latency to increase by at most 5 percent.

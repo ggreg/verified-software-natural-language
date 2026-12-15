@@ -1,0 +1,8 @@
+Under the Saturday workload, at least 99%
+of session lookup requests must return
+a correct response within 100 milliseconds.
+
+Request latency is measured at the client.
+
+Failed and timed-out requests count
+as violations of this requirement.

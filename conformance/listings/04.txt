@@ -1,0 +1,15 @@
+Dependency "KVTransfer":
+  The payload per request equals
+    input token count multiplied by
+    logical KV-cache bytes per token.
+
+  Each admitted request transfers the payload
+    exactly once through "KVFabric".
+
+  The sustained demand of "KVFabric" equals
+    admitted request rate multiplied by
+    mean payload per request.
+
+Contract "NetworkCapacity":
+  The sustained demand of "KVFabric"
+    must not exceed its sustained payload budget.

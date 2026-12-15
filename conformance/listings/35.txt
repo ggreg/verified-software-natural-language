@@ -1,0 +1,12 @@
+The approved reference performance of the
+Player Service is Reference A.
+
+Under the same workload and resource allocation,
+CPU consumption must not exceed the reference
+consumption by more than 5%.
+
+Sustainable throughput must not fall below
+97% of the reference throughput.
+
+All absolute performance requirements
+must remain satisfied.

@@ -1,0 +1,29 @@
+Baseline "ServingReleaseA":
+  Record the results of "HorizontalScaling".
+
+  Pin model weights and tokenizer revisions.
+  Pin inference engine and driver revisions.
+  Record firmware and hardware configuration.
+  Record topology and placement.
+  Record scheduler and batching parameters.
+  Record workload and random seeds.
+  Record metric definitions.
+  Record raw measurement samples.
+
+  Store the baseline as immutable evidence.
+
+Regression "ServingReleaseB":
+  Compare the candidate with "ServingReleaseA".
+  Allow changes only to the inference engine.
+
+  Allow TTFT p99 to increase by at most 5 percent.
+  Allow ITL p99 to increase by at most 5 percent.
+  Allow sustainable capacity to decrease
+    by at most 3 percent.
+  Allow cost per successful output token
+    to increase by at most 2 percent.
+
+  Require all absolute serving contracts.
+  Require output quality equivalence.
+  Require a 95 percent confidence interval.
+  Treat inconclusive results as blocking.

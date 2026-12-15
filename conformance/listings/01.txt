@@ -1,0 +1,33 @@
+Flow "Generate" for each request R:
+  Admit R to "PrefillQueue".
+  Schedule R on one worker of "Prefill".
+  Reserve sufficient KV-cache capacity for R.
+  Allocate prompt KV-cache blocks before they are written.
+  Process the input tokens of R.
+  Transfer the prompt KV-cache of R to "Decode"
+    through "KVFabric".
+  Acknowledge completion of the KV-cache transfer.
+  Transfer authoritative scheduling ownership atomically.
+  Release the source copy after safe handoff.
+  Schedule R on one worker of "Decode".
+
+  Repeat until the stopping condition of R:
+    Reserve capacity before each new KV-cache write.
+    Generate one output token for R.
+    Extend the KV-cache of R as required by the engine.
+    Stream the output token to the client.
+
+  Complete R.
+  Release all resources owned by R.
+
+Concurrency:
+  Requests may execute concurrently.
+  Each GPU executes at most one model batch
+    at a time.
+  KV-cache allocations may persist between batches.
+  Transfers may overlap with model execution.
+
+On cancellation of R:
+  Stop scheduling new operations for R.
+  Release resources after outstanding operations
+    have completed or been safely aborted.

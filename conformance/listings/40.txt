@@ -1,0 +1,7 @@
+Regression "SearchLatency":
+  Compare against approved baseline "ReferenceA"
+    using benchmark "Search-Benchmark-A".
+  Under "Peak", allow client end-to-end latency p99
+    to increase by at most 10 percent.
+  Require independent repeat runs and a 95 percent confidence interval.
+  Preserve every absolute performance requirement.

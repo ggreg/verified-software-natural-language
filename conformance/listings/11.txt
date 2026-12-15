@@ -1,0 +1,18 @@
+Policy "PrefillAutoscaler":
+  Evaluate every 10 seconds.
+
+  Observe the oldest request age in "PrefillQueue".
+  Observe the utilization of "KVFabric".
+
+  If the oldest request age exceeds
+    200 milliseconds for 3 consecutive evaluations,
+    and network utilization is below 70 percent,
+    request one additional prefill worker.
+
+  Permit at most one pending scale-up action.
+  Permit at most 16 prefill workers, including pending workers.
+  Wait 60 seconds after a completed scale-up
+    before requesting another scale-up.
+
+  Pending workers do not contribute
+    to available serving capacity.

@@ -1,0 +1,3 @@
+Under Interactive, TTFT p99 must be at most 500 milliseconds.
+Under Interactive, ITL p99 must not exceed 100 milliseconds.
+Under LongContext, request throughput must be at least 4 requests per second.

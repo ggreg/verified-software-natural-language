@@ -1,0 +1,25 @@
+specification = system, { declaration } ;
+
+system = "System", identifier, ".", NEWLINE ;
+
+declaration =
+    model | hardware | pool | resource | configuration
+  | workload | flow | concurrency | cancellation
+  | dependency | contract | baseline | regression
+  | experiment | invariant | liveness | policy ;
+
+contract =
+  "Contract", identifier, ":", NEWLINE,
+  INDENT, { scope }, requirement,
+  { requirement }, DEDENT ;
+
+requirement =
+  metric, comparator, quantity, ".", NEWLINE ;
+
+comparator =
+    "must be at most"
+  | "must be at least"
+  | "must equal" ;
+
+quantity = number, unit ;
+identifier = quoted_string ;

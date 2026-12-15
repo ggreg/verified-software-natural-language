@@ -393,7 +393,7 @@ The reference protocol for the inference example is `SPEC.html` L3. It is one pr
 
 ## 13. Diagnostics and conformance
 
-Status: **Frozen** for the classes. The corpus is built in M0 and M1.
+Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, and `golden.json` holds the reference calculations. Until M1 only the layout stage is checked. Accept files with model snapshots are added in M1.
 
 | Class | Condition | Example |
 |---|---|---|

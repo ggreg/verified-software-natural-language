@@ -1,0 +1,11 @@
+The Player Service manages player sessions.
+
+A player may join an experience.
+
+Every session belongs to exactly one player.
+
+A player must have at most one active session
+in each experience.
+
+When a session ends, its exclusive resources
+must be released within 30 seconds.

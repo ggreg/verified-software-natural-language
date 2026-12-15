@@ -1,0 +1,10 @@
+for each fixed deployment:
+  evaluate the predeclared coarse load grid
+  refine each interval where the observed decision changes
+  confirm candidate boundaries using fresh, paired traces
+  for each tested load:
+    require valid instrumentation and comparable inputs
+    require class attainment, ITL, cost and fabric constraints
+    require finite-window queue stability and successful drain
+  report the highest confirmed passing load and each failing neighbor
+  retain any untested, nonmonotone, censored or inconclusive region

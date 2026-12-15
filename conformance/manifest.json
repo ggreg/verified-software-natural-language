@@ -1,0 +1,405 @@
+{
+  "about": "Conformance corpus for VSE 0.4. \"listings\" are the code listings of SPEC.html, extracted unchanged by scripts/harvest_corpus.py. status: \"provisional\" means no compiler has judged the sentences yet; \"decided_in\" names the PLAN.md milestone whose sentence forms cover the listing, at which point it becomes accept or reject. \"layout\" is what vse.layout must report today.",
+  "listings": [
+    {
+      "file": "listings/00.txt",
+      "source": "SPEC.html §3.1",
+      "notation": "vse",
+      "layout": {
+        "items": 30
+      },
+      "status": "provisional",
+      "decided_in": "M1",
+      "note": "Contains \"GB means 1_000_000_000 bytes.\" (SPEC.md section 14, correction 2)."
+    },
+    {
+      "file": "listings/01.txt",
+      "source": "SPEC.html §3.2",
+      "notation": "vse",
+      "layout": {
+        "items": 26
+      },
+      "status": "provisional",
+      "decided_in": "M4",
+      "note": "\"On cancellation of R:\" stands outside the flow that binds R, and \"Concurrency:\" has no name (corrections 1 and 5)."
+    },
+    {
+      "file": "listings/02.txt",
+      "source": "SPEC.html §3.3",
+      "notation": "vse",
+      "layout": {
+        "items": 17
+      },
+      "status": "provisional",
+      "decided_in": "M1",
+      "note": "Warmup and measurement durations belong to the profile (correction 4)."
+    },
+    {
+      "file": "listings/03.txt",
+      "source": "SPEC.html §4",
+      "notation": "vse",
+      "layout": {
+        "items": 9
+      },
+      "status": "provisional",
+      "decided_in": "M1",
+      "note": "\"ResourceEfficiency\" names no workload (correction 6)."
+    },
+    {
+      "file": "listings/04.txt",
+      "source": "SPEC.html §5",
+      "notation": "vse",
+      "layout": {
+        "items": 6
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/05.txt",
+      "source": "SPEC.html §6",
+      "notation": "vse",
+      "layout": {
+        "items": 12
+      },
+      "status": "provisional",
+      "decided_in": "M5"
+    },
+    {
+      "file": "listings/06.txt",
+      "source": "SPEC.html §6",
+      "notation": "vse",
+      "layout": {
+        "items": 4
+      },
+      "status": "provisional",
+      "decided_in": "M2",
+      "note": "\"When GPU count doubles\" (correction 7)."
+    },
+    {
+      "file": "listings/07.txt",
+      "source": "SPEC.html §7",
+      "notation": "vse",
+      "layout": {
+        "items": 22
+      },
+      "status": "provisional",
+      "decided_in": "M5"
+    },
+    {
+      "file": "listings/08.txt",
+      "source": "SPEC.html §8",
+      "notation": "vse",
+      "layout": {
+        "items": 12
+      },
+      "status": "provisional",
+      "decided_in": "M4",
+      "note": "\"two exclusive allocations\" (correction 13)."
+    },
+    {
+      "file": "listings/09.txt",
+      "source": "SPEC.html §8",
+      "notation": "vse",
+      "layout": {
+        "items": 4
+      },
+      "status": "provisional",
+      "decided_in": "M4"
+    },
+    {
+      "file": "listings/10.txt",
+      "source": "SPEC.html §8",
+      "notation": "trace",
+      "status": "not-vse"
+    },
+    {
+      "file": "listings/11.txt",
+      "source": "SPEC.html §9",
+      "notation": "vse",
+      "layout": {
+        "items": 9
+      },
+      "status": "provisional",
+      "decided_in": "M4"
+    },
+    {
+      "file": "listings/12.txt",
+      "source": "SPEC.html §10",
+      "notation": "ebnf",
+      "status": "not-vse"
+    },
+    {
+      "file": "listings/13.txt",
+      "source": "SPEC.html §12",
+      "notation": "record",
+      "status": "not-vse"
+    },
+    {
+      "file": "listings/14.txt",
+      "source": "SPEC.html L1",
+      "notation": "vse",
+      "layout": {
+        "items": 3
+      },
+      "status": "provisional",
+      "decided_in": "M4"
+    },
+    {
+      "file": "listings/15.txt",
+      "source": "SPEC.html L1",
+      "notation": "ebnf",
+      "status": "not-vse"
+    },
+    {
+      "file": "listings/16.txt",
+      "source": "SPEC.html L1",
+      "notation": "vse",
+      "layout": {
+        "items": 3
+      },
+      "status": "provisional",
+      "decided_in": "M1"
+    },
+    {
+      "file": "listings/17.txt",
+      "source": "SPEC.html L2",
+      "notation": "vse",
+      "layout": {
+        "error": {
+          "line": 140,
+          "column": 55,
+          "message": "unexpected character '-'"
+        }
+      },
+      "status": "provisional",
+      "decided_in": "M5",
+      "note": "Fails layout on \"120-second\" (correction 3). The corrected text is examples/."
+    },
+    {
+      "file": "listings/18.txt",
+      "source": "SPEC.html L3",
+      "notation": "pseudocode",
+      "status": "not-vse"
+    },
+    {
+      "file": "listings/19.txt",
+      "source": "SPEC.html L3",
+      "notation": "record",
+      "status": "not-vse"
+    },
+    {
+      "file": "listings/20.txt",
+      "source": "SPEC.html G1",
+      "notation": "vse",
+      "layout": {
+        "items": 15
+      },
+      "status": "provisional",
+      "decided_in": "M5",
+      "note": "Uses the removed headers Behavior, Performance and Scalability (correction 11)."
+    },
+    {
+      "file": "listings/21.txt",
+      "source": "SPEC.html G1",
+      "notation": "vse",
+      "layout": {
+        "items": 11
+      },
+      "status": "provisional",
+      "decided_in": "M5",
+      "note": "Uses the removed unnamed header \"Benchmark:\" (correction 11)."
+    },
+    {
+      "file": "listings/22.txt",
+      "source": "SPEC.html T01",
+      "notation": "vse",
+      "layout": {
+        "items": 5
+      },
+      "status": "provisional",
+      "decided_in": "M1"
+    },
+    {
+      "file": "listings/23.txt",
+      "source": "SPEC.html T02",
+      "notation": "vse",
+      "layout": {
+        "items": 4
+      },
+      "status": "provisional",
+      "decided_in": "M4"
+    },
+    {
+      "file": "listings/24.txt",
+      "source": "SPEC.html T03",
+      "notation": "vse",
+      "layout": {
+        "items": 5
+      },
+      "status": "provisional",
+      "decided_in": "M1"
+    },
+    {
+      "file": "listings/25.txt",
+      "source": "SPEC.html T04",
+      "notation": "vse",
+      "layout": {
+        "items": 5
+      },
+      "status": "provisional",
+      "decided_in": "M4",
+      "note": "Two triggered obligations have no deadline (correction 10)."
+    },
+    {
+      "file": "listings/26.txt",
+      "source": "SPEC.html T04",
+      "notation": "vse",
+      "layout": {
+        "items": 2
+      },
+      "status": "provisional",
+      "decided_in": "M4"
+    },
+    {
+      "file": "listings/27.txt",
+      "source": "SPEC.html T05",
+      "notation": "vse",
+      "layout": {
+        "items": 3
+      },
+      "status": "provisional",
+      "decided_in": "M1"
+    },
+    {
+      "file": "listings/28.txt",
+      "source": "SPEC.html T05",
+      "notation": "vse",
+      "layout": {
+        "items": 3
+      },
+      "status": "provisional",
+      "decided_in": "M1"
+    },
+    {
+      "file": "listings/29.txt",
+      "source": "SPEC.html T06",
+      "notation": "vse",
+      "layout": {
+        "items": 3
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/30.txt",
+      "source": "SPEC.html T06",
+      "notation": "vse",
+      "layout": {
+        "items": 1
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/31.txt",
+      "source": "SPEC.html T07",
+      "notation": "vse",
+      "layout": {
+        "items": 1
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/32.txt",
+      "source": "SPEC.html T07",
+      "notation": "vse",
+      "layout": {
+        "items": 1
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/33.txt",
+      "source": "SPEC.html T07",
+      "notation": "vse",
+      "layout": {
+        "items": 1
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/34.txt",
+      "source": "SPEC.html T08",
+      "notation": "vse",
+      "layout": {
+        "items": 3
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/35.txt",
+      "source": "SPEC.html T09",
+      "notation": "vse",
+      "layout": {
+        "items": 4
+      },
+      "status": "provisional",
+      "decided_in": "M5"
+    },
+    {
+      "file": "listings/36.txt",
+      "source": "SPEC.html T10",
+      "notation": "vse",
+      "layout": {
+        "items": 1
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/37.txt",
+      "source": "SPEC.html T10",
+      "notation": "vse",
+      "layout": {
+        "items": 2
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/38.txt",
+      "source": "SPEC.html T10",
+      "notation": "vse",
+      "layout": {
+        "items": 1
+      },
+      "status": "provisional",
+      "decided_in": "M2"
+    },
+    {
+      "file": "listings/39.txt",
+      "source": "SPEC.html X2",
+      "notation": "vse",
+      "layout": {
+        "items": 29
+      },
+      "status": "provisional",
+      "decided_in": "M4"
+    },
+    {
+      "file": "listings/40.txt",
+      "source": "SPEC.html X2",
+      "notation": "vse",
+      "layout": {
+        "items": 5
+      },
+      "status": "provisional",
+      "decided_in": "M5"
+    }
+  ]
+}

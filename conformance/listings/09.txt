@@ -1,0 +1,10 @@
+Contract "CancellationRecovery":
+  Following cancellation of any request,
+    all resources exclusively owned by that request
+    must be released within 5 seconds.
+
+Contract "TenantIsolation":
+  Increasing "BatchTenant" load by 100 percent
+    must not increase "InteractiveTenant"
+    TTFT p99 by more than 10 percent,
+    under workload "ProductionMix".

@@ -1,0 +1,8 @@
+Every request must belong to exactly one player.
+
+A request may be retried at most twice.
+
+Two players may join the same experience concurrently.
+
+A session must remain valid until it expires
+or is explicitly terminated.

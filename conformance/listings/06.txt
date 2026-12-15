@@ -1,0 +1,7 @@
+Contract "ScalingEfficiency":
+  When GPU count doubles,
+    sustainable capacity must increase
+    by at least 70 percent.
+
+  Evaluate under "ProductionMix".
+  Preserve all serving contracts.

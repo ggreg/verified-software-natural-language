@@ -1,0 +1,26 @@
+Invariant "KVCacheSafety":
+  Every allocated KV-cache block
+    has a valid owner or a valid shared reference.
+
+  No worker may allocate more KV-cache memory
+    than its configured cache capacity.
+
+  No operation may access a released block.
+
+Invariant "RequestOwnership":
+  Every active request has exactly one
+    authoritative scheduler.
+
+Invariant "PlacementSafety":
+  All GPUs assigned to a worker
+    belong to an allowed placement domain.
+
+Invariant "ResourceConservation":
+  No GPU may belong to two exclusive allocations.
+
+Liveness "RequestCompletion":
+  Every admitted request eventually completes
+    or reaches a terminal failure state,
+    assuming bounded execution steps,
+    eventual resource availability,
+    fair scheduling and enforced deadlines.

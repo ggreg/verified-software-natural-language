@@ -1,0 +1,11 @@
+requirement     ServingReleaseB / Interactive ITL p99
+evidence kind   synthetic teaching example
+comparison      ServingReleaseA vs ServingReleaseB
+population      successful Interactive requests, pooled token intervals
+values          82 ms → 95 ms
+degradation     95 / 82 − 1 = 0.158536585…
+95% interval    [0.122, 0.194]  (illustrative)
+allowed         0.05
+decision        FAIL because 0.122 > 0.05
+release         BLOCKED
+next evidence   decode batch histogram, worker timing, scheduling trace

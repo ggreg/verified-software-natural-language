@@ -1,0 +1,39 @@
+System "SearchPlatform".
+
+Service "Gateway" has 4 replicas.
+Service "Coordinator" has 8 replicas.
+Service "Shard" has 8 partitions.
+Service "Analytics" has 2 replicas.
+
+Database "IndexStore" is shared by "Shard" and "Analytics".
+"IndexStore" has a safe read budget of 15_000 reads/second.
+
+Flow "Search":
+  Every request enters "Gateway".
+  "Gateway" calls "Coordinator" once per request.
+  "Coordinator" calls every partition of "Shard"
+    once concurrently per request.
+  Every "Shard" call reads "IndexStore" once.
+  A "Shard" call times out after 100 milliseconds.
+  "Coordinator" retries a timed-out "Shard" call
+    once after 10 milliseconds.
+  "Coordinator" waits for every shard result.
+  "Search" fails after 400 milliseconds if incomplete.
+
+Workload "Peak":
+  "Search" receives 1_200 requests/second for 30 minutes.
+  Requests arrive according to a Poisson process.
+  At most 5 percent of original shard calls require one retry.
+  "Analytics" performs 2_000 database reads/second.
+  Measurement starts after 5 minutes.
+
+Performance "Peak":
+  The p99 end-to-end latency of "Search"
+    must be at most 300 milliseconds.
+  The success rate must be at least 99.9 percent.
+  The total read demand of "IndexStore"
+    must be at most 15_000 reads/second.
+
+Scenario "IncreasePartitions":
+  Change the partitions of "Shard" from 8 to 12.
+  Preserve all performance requirements of "Peak".

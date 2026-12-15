@@ -1,0 +1,6 @@
+As the number of GPUs doubles,
+sustainable token throughput must increase
+by at least 80%.
+
+Time to first token must remain
+within the latency requirements.

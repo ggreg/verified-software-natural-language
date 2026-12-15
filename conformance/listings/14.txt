@@ -1,0 +1,5 @@
+When two clients concurrently reserve the last available seat,
+at most one reservation may succeed.
+
+Every successful reservation must refer to exactly one seat.
+A seat must have at most one active reservation at any time.
