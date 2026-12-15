@@ -1,0 +1,69 @@
+Note:
+  Evaluation profile for inference-platform.vse, for VSE 0.4-draft.
+  Derived from chapter L2 of SPEC.html.
+  All values are hypothetical. Differences from L2 are listed in SPEC.md, section 14.
+  This file satisfies the layout rules of SPEC.md, section 4. Its sentences have
+  not been parsed, because no VSE parser exists yet.
+
+Measurement "ServingWindow":
+  Use a monotonic clock at each client.
+  Warmup duration is 5 minutes.
+  Measurement duration is 30 minutes.
+  Select offers submitted during the measurement duration
+    using a half-open window.
+  Follow each offer through its terminal status or its request deadline.
+  Evaluate TTFT and TPOT jointly with request success, by class.
+  Compute latency percentiles by nearest rank over eligible samples.
+  Count client delivery events and completions in the event window.
+  Count only successful output tokens in the cost denominator.
+  Report empty required populations as Undefined.
+
+Experiment "HorizontalScaling":
+  Use workload "ProductionMix".
+
+  Vary prefill worker count over [2, 4, 8].
+  Vary decode worker count over [2, 4, 8].
+  Vary arrival rate from 5 to 100 requests/second
+    in increments of 5 requests/second.
+
+  Use the Cartesian product of both worker-count lists.
+  Refine each capacity boundary in increments
+    of 1 request/second with independent confirmatory runs.
+
+  Preserve model, hardware type, precision,
+    workload mix and measurement method.
+
+  Find the highest tested arrival rate
+    satisfying all serving contracts
+    and the queue stability criterion.
+
+  Measure sustainable capacity.
+  Measure goodput per GPU.
+  Measure cost per million successful output tokens.
+
+Baseline "ServingReleaseA":
+  Record the results of "HorizontalScaling".
+
+  Pin model weights and tokenizer revisions.
+  Pin inference engine and driver revisions.
+  Record firmware and hardware configuration.
+  Record topology and placement.
+  Record scheduler and batching parameters.
+  Record workload and random seeds.
+  Record metric definitions.
+  Record raw measurement samples.
+
+  Store the baseline as immutable evidence.
+
+Evaluation "FixedCapacity":
+  Disable the autoscaler during each fixed-pool comparison.
+  Compare balanced 2/2 to 4/4 and 4/4 to 8/8 worker pools.
+  Apply the serving, cost, network and stability gates at each point.
+
+Evaluation "AdaptiveCapacity":
+  Enable "PrefillAutoscaler" only for "PrefillBurst".
+  Treat a sample older than 10 seconds as stale.
+  Suppress scale-up and reset the age count on missing or stale data.
+  Time out pending provisioning after 180 seconds.
+  Fence a failed action and wait 60 seconds before a fresh decision.
+  Disable scale-down during this scenario.
