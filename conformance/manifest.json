@@ -1,5 +1,5 @@
 {
-  "about": "Conformance corpus for VSE 0.4. \"listings\" are the code listings of SPEC.html, extracted unchanged by scripts/harvest_corpus.py. status: \"provisional\" means no compiler has judged the sentences yet; \"decided_in\" names the PLAN.md milestone whose sentence forms cover the listing, at which point it becomes accept or reject. \"layout\" is what vse.layout must report today.",
+  "about": "Conformance corpus for VSE 0.4. \"listings\" are the code listings of SPEC.html, extracted unchanged by scripts/harvest_corpus.py. status: \"provisional\" means no compiler has judged the sentences yet, and \"decided_in\" names the PLAN.md milestone that freezes the last sentence form or block kind the listing needs, at which point it becomes accept or reject. \"reject\" with a \"class\" is already decided. \"layout\" is what vse.layout must report today.",
   "listings": [
     {
       "file": "listings/00.txt",
@@ -53,7 +53,7 @@
         "items": 6
       },
       "status": "provisional",
-      "decided_in": "M2"
+      "decided_in": "M1"
     },
     {
       "file": "listings/05.txt",
@@ -172,9 +172,9 @@
           "message": "unexpected character '-'"
         }
       },
-      "status": "provisional",
-      "decided_in": "M5",
-      "note": "Fails layout on \"120-second\" (correction 3). The corrected text is examples/."
+      "status": "reject",
+      "note": "Fails layout on \"120-second\" (correction 3). The corrected text is examples/.",
+      "class": "NoParse"
     },
     {
       "file": "listings/18.txt",
@@ -208,7 +208,7 @@
       },
       "status": "provisional",
       "decided_in": "M5",
-      "note": "Uses the removed unnamed header \"Benchmark:\" (correction 11)."
+      "note": "Uses unnamed headers \"Benchmark:\", \"Scalability:\" and \"Regression:\" (correction 11)."
     },
     {
       "file": "listings/22.txt",
@@ -218,7 +218,7 @@
         "items": 5
       },
       "status": "provisional",
-      "decided_in": "M1"
+      "decided_in": "M4"
     },
     {
       "file": "listings/23.txt",
@@ -389,7 +389,8 @@
         "items": 29
       },
       "status": "provisional",
-      "decided_in": "M4"
+      "decided_in": "M4",
+      "note": "Uses the removed header Performance (correction 11)."
     },
     {
       "file": "listings/40.txt",

@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -42,7 +43,10 @@ def test_listing(entry):
         with pytest.raises(layout.LayoutError):
             layout.parse(text)
         return
-    assert entry["status"] == "provisional" and entry["decided_in"] in MILESTONES
+    if entry["status"] == "reject":
+        assert entry["class"] in CLASSES and "error" in entry["layout"]
+    else:
+        assert entry["status"] == "provisional" and entry["decided_in"] in MILESTONES
     expected = entry["layout"]
     if "items" in expected:
         assert layout.count(layout.parse(text)) == expected["items"]
@@ -57,6 +61,8 @@ def test_listing(entry):
 def test_reject_case_ids_are_unique_and_classes_known():
     assert len({c["id"] for c in REJECT}) == len(REJECT)
     assert {c["class"] for c in REJECT} <= CLASSES
+    assert {c["checked_by"] for c in REJECT} == {"layout", "sentence-forms"}
+    assert all(c["decided_in"] in MILESTONES for c in REJECT if c["checked_by"] != "layout")
 
 
 @pytest.mark.parametrize("case", REJECT, ids=lambda c: c["id"])
@@ -71,14 +77,29 @@ def test_reject_case(case):
         layout.parse(case["text"])
 
 
-@pytest.mark.parametrize("value", GOLDEN, ids=lambda v: v["id"])
-def test_golden_value(value):
-    names = {"ceil": math.ceil, "sorted": sorted, **value["inputs"]}
-    result = eval(value["formula"], {"__builtins__": {}}, names)  # noqa: S307 - trusted file
-    if "round" in value:
-        assert round(result, value["round"]) == pytest.approx(value["expected"], abs=1e-9)
-    else:
-        assert result == value["expected"]
+def test_golden_values():
+    """Evaluate in order. A formula may use the results of earlier entries by id."""
+    functions = {
+        "ceil": math.ceil,
+        "sorted": sorted,
+        "min": min,
+        "all": all,
+        "enumerate": enumerate,
+    }
+    results: dict[str, float] = {}
+    for value in GOLDEN:
+        names = {**functions, **results, **value["inputs"]}
+        # The file is part of this repository and carries the same trust as test code.
+        result = eval(value["formula"], {"__builtins__": {}, **names})  # noqa: S307
+        results[value["id"].replace("-", "_")] = result
+        shown = round(result, value["round"]) if "round" in value else result
+        assert shown == pytest.approx(value["expected"], abs=1e-9), value["id"]
+
+
+def test_golden_values_depend_on_their_inputs():
+    """Guard against formulas that restate their expected value."""
+    constant = [v["id"] for v in GOLDEN if re.fullmatch(r"[-\d.]+", v["formula"].strip())]
+    assert constant == []
 
 
 def test_golden_ids_are_unique():

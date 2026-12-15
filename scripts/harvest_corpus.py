@@ -39,6 +39,9 @@ def main(argv: list[str] | None = None) -> int:
             TARGET.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
     extra = {p.name for p in TARGET.glob("*.txt")} - {f"{i:02d}.txt" for i in range(len(texts))}
+    if not args.check:
+        for name in extra:
+            (TARGET / name).unlink()
     if args.check and (stale or extra):
         print(f"conformance/listings is out of date: {sorted(stale) + sorted(extra)}")
         return 1

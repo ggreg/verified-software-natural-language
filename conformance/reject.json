@@ -1,5 +1,5 @@
 {
-  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by says which stage can check the case today. \"message\" is a fragment of the layout error.",
+  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error) or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved).",
   "cases": [
     {
       "id": "hyphenated-quantity",
@@ -7,7 +7,7 @@
       "class": "NoParse",
       "rule": "SPEC.md 4.1, D9",
       "checked_by": "layout",
-      "source": "SPEC.html L2",
+      "source": "SPEC.html L2, shortened",
       "message": "unexpected character '-'"
     },
     {
@@ -87,96 +87,153 @@
       "text": "Latency must be low.",
       "class": "NoParse",
       "rule": "SPEC.md 6.1, rejected words",
-      "checked_by": "sentence forms (M1)",
-      "source": "SPEC.html §10"
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html §10",
+      "decided_in": "M1"
     },
     {
       "id": "should",
       "text": "Under Interactive, latency should be fast.",
       "class": "NoParse",
       "rule": "SPEC.md 6.1, rejected words",
-      "checked_by": "sentence forms (M1)",
-      "source": "SPEC.html L1"
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html L1",
+      "decided_in": "M1"
     },
     {
       "id": "may-not",
       "text": "A session may not accept new operations after its termination.",
       "class": "NoParse",
       "rule": "SPEC.md 6.1, rejected words",
-      "checked_by": "sentence forms (M1)",
-      "source": "new"
+      "checked_by": "sentence-forms",
+      "source": "new",
+      "decided_in": "M1"
     },
     {
       "id": "mixed-and-or",
       "text": "Every request must complete or fail and release its resources.",
       "class": "NoParse",
       "rule": "SPEC.md 6.1, mixed operators",
-      "checked_by": "sentence forms (M1)",
-      "source": "new"
+      "checked_by": "sentence-forms",
+      "source": "new",
+      "decided_in": "M1"
     },
     {
       "id": "wrong-unit",
       "text": "Under Interactive, TTFT p99 must be at most 5 requests per second.",
       "class": "TypeError",
       "rule": "SPEC.md 7 and 13",
-      "checked_by": "sentence forms (M1)",
-      "source": "SPEC.html L1"
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html L1",
+      "decided_in": "M1"
     },
     {
       "id": "wrong-count-kind",
       "text": "Workload \"W\":\n  Arrival rate is 20 tokens/second.",
       "class": "TypeError",
       "rule": "SPEC.md 7, counts are typed",
-      "checked_by": "sentence forms (M1)",
-      "source": "new"
+      "checked_by": "sentence-forms",
+      "source": "new",
+      "decided_in": "M1"
     },
     {
       "id": "no-deadline",
       "text": "When a player joins an experience, the service must create a session.",
       "class": "Incomplete",
       "rule": "SPEC.md 6.3, deadlines",
-      "checked_by": "sentence forms (M1)",
-      "source": "SPEC.html T04"
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html T04",
+      "decided_in": "M4"
     },
     {
-      "id": "no-population",
+      "id": "no-threshold",
       "text": "Performance must not regress.",
-      "class": "Incomplete",
-      "rule": "SPEC.md 6.3, stated population",
-      "checked_by": "sentence forms (M1)",
-      "source": "SPEC.html §10"
+      "class": "NoParse",
+      "rule": "SPEC.md 6.3, no sentence form has a measure without a comparator and quantity",
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html §10",
+      "decided_in": "M1"
     },
     {
       "id": "unbound-workload",
       "text": "Under Saturday, TTFT p99 must be at most 500 milliseconds.",
       "class": "Incomplete",
       "rule": "SPEC.md 5.3, unresolved reference",
-      "checked_by": "sentence forms (M1)",
-      "source": "SPEC.html L1"
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html L1",
+      "decided_in": "M1"
     },
     {
       "id": "probabilities",
       "text": "Workload \"W\":\n  Request class \"A\":\n    Probability is 60 percent.\n  Request class \"B\":\n    Probability is 30 percent.",
       "class": "Conflict",
       "rule": "SPEC.md 7 and 13",
-      "checked_by": "sentence forms (M1)",
-      "source": "new"
+      "checked_by": "sentence-forms",
+      "source": "new",
+      "decided_in": "M1"
     },
     {
       "id": "unbound-variable",
       "text": "On cancellation of R:\n  Stop scheduling new operations for R.",
       "class": "Incomplete",
       "rule": "SPEC.md 5.2 and 5.3",
-      "checked_by": "sentence forms (M1)",
-      "source": "SPEC.html §3.2"
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html §3.2",
+      "decided_in": "M4"
     },
     {
       "id": "eventually-without-assumptions",
-      "text": "Invariant \"Done\":\n  Every admitted request eventually completes.",
+      "text": "Liveness \"Done\":\n  Every admitted request eventually completes.",
       "class": "NoParse",
       "rule": "SPEC.md 6.1, eventually",
-      "checked_by": "sentence forms (M1)",
-      "source": "SPEC.html §10"
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html §10",
+      "decided_in": "M4"
+    },
+    {
+      "id": "imperative-increase",
+      "text": "Increase throughput.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.3, matches no sentence form",
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html §10",
+      "decided_in": "M1"
+    },
+    {
+      "id": "use-more",
+      "text": "Use more GPUs.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.3, matches no sentence form",
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html §10",
+      "decided_in": "M1"
+    },
+    {
+      "id": "improve",
+      "text": "Improve caching.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.3, matches no sentence form",
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html §10",
+      "decided_in": "M1"
+    },
+    {
+      "id": "scale-when-overloaded",
+      "text": "Scale when overloaded.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.3, matches no sentence form",
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html §10",
+      "decided_in": "M1"
+    },
+    {
+      "id": "in-parallel",
+      "text": "Requests execute in parallel.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.3, matches no sentence form",
+      "checked_by": "sentence-forms",
+      "source": "SPEC.html §10",
+      "decided_in": "M1"
     }
   ]
 }
