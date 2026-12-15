@@ -1,24 +1,38 @@
 # Reading test: results
 
+Fill this in before opening `answers.md`.
+
 Date:
 
 Reviewers (role only, no names):
 
-| # | Expected | Reviewer A | Reviewer B | Reviewer C | All agree? | Words underlined, questions asked |
-|---|---|---|---|---|---|---|
-| 1 | Violated | | | | | |
-| 2 | Satisfied | | | | | |
-| 3 | Violated | | | | | |
-| 4 | Satisfied | | | | | |
-| 5 | Satisfied | | | | | |
-| 6 | Satisfied | | | | | |
-| 7 | Satisfied | | | | | |
-| 8 | Satisfied | | | | | |
-| 9 | Cannot be decided | | | | | |
-| 10 | Cannot be decided | | | | | |
+| # | Reviewer A | Reviewer B | Reviewer C | Reviewers agree? |
+|---|---|---|---|---|
+| 1 | | | | |
+| 2 | | | | |
+| 3 | | | | |
+| 4 | | | | |
+| 5 | | | | |
+| 6 | | | | |
+| 7 | | | | |
+| 8 | | | | |
+| 9 | | | | |
+| 10 | | | | |
+
+## Words underlined and questions asked
+
+Reviewer A:
+
+Reviewer B:
+
+Reviewer C:
+
+## After opening answers.md
 
 Agreement among reviewers: __ of 10 items.
 
 Agreement with SPEC.md: __ of 10 items.
 
-Issues opened:
+Gaps in the kit (a definition the sheet should have given):
+
+Findings about the language (issues opened):
