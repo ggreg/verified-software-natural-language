@@ -978,7 +978,7 @@ if (typeof document !== "undefined") {
       const tight = W < 560;
       const gap = tight ? 14 : 34;
       const clientW = tight ? 50 : 84;
-      const fabricW = tight ? 58 : 96;
+      const fabricW = tight ? 68 : 96;
       const colW = (W - clientW - fabricW - 3 * gap) / 2;
       const rowH = 86;
       const top = 10;
