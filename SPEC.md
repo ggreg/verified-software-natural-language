@@ -273,6 +273,7 @@ unit     = unit-term , { ( "/" | "per" ) , unit-term } ;
 - Bytes: 1 GB = 10⁹ bytes, 1 GiB = 2³⁰ bytes, 1 KiB = 2¹⁰ bytes. These are core definitions. A specification cannot redefine them.
 - Time: milliseconds, seconds, minutes, hours. Rates use `/` or `per`.
 - Counts are typed by what they count. Requests, output tokens, prompt tokens, GPUs, workers and replicas are distinct dimensions. Converting requests/second to tokens/second needs a named mean taken over the same population.
+- A count may be declared as a kind of a more general count. Prompt tokens and output tokens are kinds of tokens. A quantity in the general count is accepted where a specific one is expected: `Input length is 2048 tokens.` A specific count never converts to another specific count, or back to the general one.
 - `99%` and `99 percent` are the same. Percent of a value and percentage points are distinct.
 - Number words zero to twelve are accepted in cardinality positions. Quantities with units use digits.
 - Probabilities of the classes of one workload must sum to exactly 100 percent.
@@ -438,6 +439,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 15 | L2 | `Scenario "BatchInterference"` contains a tool instruction ("Compare …") that repeats `TenantIsolation`. `Scenario "PrefillBurst"` says "After warmup", which is a protocol term. | Both removed from the specification. |
 | 16 | L2 | "Compare balanced 2/2 to 4/4 and 4/4 to 8/8 worker pools." uses an unquantified quality and a slash notation for a pair. | Two sentences that name the worker count per pool. |
 | 17 | §12 | The outcomes do not say what applies when a log gives two events the same timestamp and the requirement orders them. | Section 12 ordering rule: `Inconclusive` on the declared clock, `Invalid` otherwise. Added 2026-12-15 (issue #24). |
+| 18 | L2 | "Input length is 2048 tokens." does not say which kind of token, while §4 treats prompt and output tokens as different quantities. | Section 7: general and specific counts. Added 2026-12-16 (issue #48). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 

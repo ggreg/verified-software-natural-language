@@ -2,7 +2,7 @@
 
 [PLAN.md](../PLAN.md) says what each milestone delivers and what evidence ends it. This file says how the software is built: the architecture, the design decisions, the order of work and the task issues.
 
-Status: written 2026-12-15. The layout stage, the diagnostics core and `vse check` exist. Every other row in section 2 is planned, not built.
+Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check` and the units module exist. Every other row in section 2 is planned, not built.
 
 ## 1. Constraints the design must meet
 
@@ -36,7 +36,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Planned, with each form |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Planned, #35 |
 
-Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (#30), `vse.modules` with the vocabulary files (#31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. When the term recognizer exists (#33), the word lists move to the `core` module and the highlighter reads them from there.
+Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (#31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. When the term recognizer exists (#33), the word lists move to the `core` module and the highlighter reads them from there.
 
 ### 2.2 Consumers of the model
 
@@ -150,7 +150,7 @@ Each is resolved by the task named, and the answer is written into SPEC.md.
 | What is the node ID scheme? | The ledger (M3) and stale-marking (M2) depend on it. Decision I6 is the starting point. | #35 |
 | How does a specification import a module? | SPEC.md 9 says modules are imported by pinned version. Section 5.2 has no header for it. | #28 for the syntax, #31 for the loader |
 | How is a term matched at the start of a sentence? | SPEC.md 4.1 folds case only for function words. "Probability is" and "Contains" begin with module terms. | #28, #33 |
-| What dimension is a bare "tokens"? | SPEC.md 7 names prompt tokens and output tokens. The examples write "2048 tokens". | #30 |
+| What dimension is a bare "tokens"? | SPEC.md 7 names prompt tokens and output tokens. The examples write "2048 tokens". | Resolved in #30: tokens is a general count, and prompt and output tokens are kinds of it (SPEC.md 7). |
 | Do the M1 listings use only shipped vocabulary? | Listings 24, 27 and 28 use terms such as "Session Service" and quantifiers such as "zero or more" that SPEC.md 6.1 does not list. | #28 covers them in `forms.json` or re-tags them to a later milestone. |
 
 ## 4. M2 to M6 — task outlines
