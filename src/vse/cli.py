@@ -44,6 +44,7 @@ def _check(files: list[Path], as_json: bool) -> int:
         except (OSError, UnicodeDecodeError) as error:
             status = 2
             print(f"{path}: cannot read: {error}", file=sys.stderr)
+            report.append({"file": str(path), "error": f"cannot read: {error}"})
             continue
         result = compile_text(text)
         if result.diagnostics:
@@ -72,6 +73,10 @@ def main(argv: list[str] | None = None) -> int:
     only_layout = commands.add_parser("layout", help="check only the layout rules of SPEC.md 4")
     only_layout.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        # Source text may hold characters the terminal encoding lacks. Never fail on output.
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     if args.command == "check":
         return _check(args.files, args.json)
     return _layout(args.files)

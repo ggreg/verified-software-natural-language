@@ -2,6 +2,9 @@
 
 Stages that exist: layout (SPEC.md section 4). Later stages are added here as they are built,
 so that every tool runs the same pipeline.
+
+Known gap: the layout stage stops at its first violation, so a document with a layout error
+yields one diagnostic and no items. Later stages report per item and do not stop.
 """
 
 from __future__ import annotations

@@ -1,6 +1,9 @@
 """Diagnostics (SPEC.md section 13) and the `vse check` command."""
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -35,6 +38,54 @@ def test_the_seven_classes_of_section_13():
         Diagnostic("Warning", Span.at(1, 1), "no such class")
 
 
+@pytest.mark.parametrize(
+    "bad", [(0, 1, 1, 2), (1, 0, 1, 2), (1, 5, 1, 2), (2, 1, 1, 9), (1, 3, 1, 3)]
+)
+def test_span_rejects_ranges_that_are_not_ranges(bad):
+    with pytest.raises(ValueError):
+        Span(*bad)
+
+
+def test_diagnostic_rejects_missing_parts():
+    with pytest.raises(TypeError):
+        Diagnostic("Finding", None, "no span")
+    with pytest.raises(ValueError):
+        Diagnostic("Finding", Span.at(1, 1), "")
+    with pytest.raises(ValueError):
+        Diagnostic("Finding", Span.at(1, 1), "message", "")
+
+
+def test_render_marks_a_span_that_continues_on_later_lines_to_the_end_of_its_first_line():
+    text = "At least 99 percent\n  must finish.\n"
+    diagnostic = Diagnostic("Unsupported", Span(1, 4, 2, 15), "later")
+    assert render(diagnostic, text).splitlines()[1:] == [
+        "  | At least 99 percent",
+        "  |    ^^^^^^^^^^^^^^^^",
+    ]
+
+
+def test_render_pads_by_display_width():
+    wide = 'Name is "日本語" and 5ms.'
+    [diagnostic] = compile_text(wide).diagnostics
+    assert diagnostic.span.column == 20
+    assert render(diagnostic, wide).splitlines()[2] == "  | " + " " * 22 + "^"
+    combining = 'Name is "e\u0301" and 5ms.'
+    [diagnostic] = compile_text(combining).diagnostics
+    assert render(diagnostic, combining).splitlines()[2] == "  | " + " " * 17 + "^"
+
+
+def test_render_keeps_control_characters_out_of_the_terminal():
+    text = "Layer \x1b[31mcount."
+    [diagnostic] = compile_text(text).diagnostics
+    shown = render(diagnostic, text)
+    assert "\x1b" not in shown and "<U+001B>" in shown
+
+
+def test_render_clamps_a_span_past_the_end_of_the_line():
+    diagnostic = Diagnostic("NoParse", Span.at(1, 12, 40), "past the end")
+    assert render(diagnostic, "Short.").splitlines()[2] == "  | " + " " * 11 + "^"
+
+
 def test_every_layout_case_has_an_expected_span():
     assert {c["id"] for c in LAYOUT_CASES} == set(SPANS)
 
@@ -48,6 +99,7 @@ def test_layout_case_is_one_noparse_diagnostic_at_the_right_place(case):
     assert case["message"] in diagnostic.message
     span = diagnostic.span
     assert (span.line, span.column, span.end_column) == SPANS[case["id"]]
+    assert span.end_line == span.line
 
 
 def test_a_valid_document_has_no_diagnostics():
@@ -110,6 +162,7 @@ def test_check_json(tmp_path, capsys):
         "class": "NoParse",
         "line": 1,
         "column": 16,
+        "end_line": 1,
         "end_column": 17,
         "message": "a period must be followed by a space",
         "suggestion": None,
@@ -119,3 +172,26 @@ def test_check_json(tmp_path, capsys):
 def test_check_unreadable_file_exits_2(tmp_path, capsys):
     assert main(["check", str(tmp_path / "missing.vse")]) == 2
     assert "cannot read" in capsys.readouterr().err
+
+
+def test_check_json_lists_every_file_including_unreadable_ones(tmp_path, capsys):
+    good = tmp_path / "good.vse"
+    good.write_text("Layer count is 80.\n", encoding="utf-8")
+    bad = tmp_path / "bad.vse"
+    bad.write_text("Layer count is 80ms.\n", encoding="utf-8")
+    missing = tmp_path / "missing.vse"
+    assert main(["check", "--json", str(good), str(missing), str(bad)]) == 2
+    report = json.loads(capsys.readouterr().out)
+    assert [entry["file"] for entry in report] == [str(good), str(missing), str(bad)]
+    assert report[0]["diagnostics"] == [] and "cannot read" in report[1]["error"]
+    assert len(report[2]["diagnostics"]) == 1
+
+
+def test_check_does_not_fail_on_a_terminal_that_lacks_the_character(tmp_path):
+    bad = tmp_path / "bad.vse"
+    bad.write_text("Latency \u2264 5 seconds.\n", encoding="utf-8")
+    run = subprocess.run(
+        [sys.executable, "-m", "vse.cli", "check", str(bad)],
+        capture_output=True, env={**os.environ, "PYTHONIOENCODING": "ascii"},
+    )  # fmt: skip
+    assert run.returncode == 1 and b"NoParse" in run.stdout and b"Traceback" not in run.stderr

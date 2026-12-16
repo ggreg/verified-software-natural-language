@@ -22,7 +22,7 @@ These come from [SPEC.md](../SPEC.md) and PLAN.md. Each one shapes the code.
 
 ### 2.1 Compiler pipeline
 
-Each stage is a pure function. Each takes the previous stage's output and returns its own output plus diagnostics. A stage that reports an error for one item does not stop the other items.
+Each stage is a pure function. Each takes the previous stage's output and returns its own output plus diagnostics. A stage that reports an error for one item does not stop the other items. The layout stage is the exception today: it stops at its first violation, so a document with a layout error gets one diagnostic and no items (#46).
 
 | # | Stage | Input → output | SPEC.md | Module | State |
 |---|---|---|---|---|---|
