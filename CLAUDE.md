@@ -38,6 +38,7 @@ This project is developed continuously by AI agents. The owner reviews outcomes,
 `SPEC.md` is the only source. `scripts/build_site.py` generates the website, the PDF files and the EPUB files from it, and the `Publish spec` workflow deploys them to <https://greg.0x80.net/verified-software-natural-language/> on every push to `main`. Never edit generated output.
 
 - An interactive figure is placed in `SPEC.md` with `<!-- figure: name -->`, described in `FIGURES` in the build script and implemented in `site/viz.js`. PDF and EPUB show a static note with a link instead.
+- The system figure on `example.html` is built from `examples/inference-platform.vse`. `SYSTEM_NODES` and `SYSTEM_STEPS` in the build script name the blocks and flow steps it shows. The build fails when the example no longer matches them, so change them together.
 - `site/viz.js` repeats the layout rules of `src/vse/layout.py` for the playground. `tests/test_viz_parity.py` fails when they differ on its cases. It needs `node`; without it the test is skipped locally and fails in CI. Change both together.
 - After changing a figure or the styles, build the site and look at it at laptop and phone widths before merging.
 
