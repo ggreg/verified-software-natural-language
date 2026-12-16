@@ -2,7 +2,7 @@
 
 [PLAN.md](../PLAN.md) says what each milestone delivers and what evidence ends it. This file says how the software is built: the architecture, the design decisions, the order of work and the task issues.
 
-Status: written 2026-12-15. Only the layout stage exists. Everything below it in section 2 is planned, not built.
+Status: written 2026-12-15. The layout stage, the diagnostics core and `vse check` exist. Every other row in section 2 is planned, not built.
 
 ## 1. Constraints the design must meet
 
@@ -22,7 +22,7 @@ These come from [SPEC.md](../SPEC.md) and PLAN.md. Each one shapes the code.
 
 ### 2.1 Compiler pipeline
 
-Each stage is a pure function. Each takes the previous stage's output and returns its own output plus diagnostics. A stage that reports an error for one item does not stop the other items.
+Each stage is a pure function. Each takes the previous stage's output and returns its own output plus diagnostics. A stage that reports an error for one item does not stop the other items. The layout stage is the exception today: it stops at its first violation, so a document with a layout error gets one diagnostic and no items (#46).
 
 | # | Stage | Input → output | SPEC.md | Module | State |
 |---|---|---|---|---|---|
@@ -36,7 +36,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Planned, with each form |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Planned, #35 |
 
-Supporting modules: `vse.diagnostics` (#29), `vse.units` (#30), `vse.modules` with the vocabulary files (#31), `vse.format` (#41), `vse.compile` as the entry point, `vse.cli`.
+Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (#30), `vse.modules` with the vocabulary files (#31), `vse.format` (#41), `vse.cli`.
 
 ### 2.2 Consumers of the model
 
