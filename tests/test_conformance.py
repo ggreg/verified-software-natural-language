@@ -17,7 +17,7 @@ MANIFEST = json.loads((CORPUS / "manifest.json").read_text(encoding="utf-8"))["l
 REJECT = json.loads((CORPUS / "reject.json").read_text(encoding="utf-8"))["cases"]
 GOLDEN = json.loads((CORPUS / "golden.json").read_text(encoding="utf-8"))["values"]
 CLASSES = {"NoParse", "Ambiguous", "Incomplete", "TypeError", "Conflict", "Finding", "Unsupported"}
-MILESTONES = {"M1", "M2", "M4", "M5"}
+MILESTONES = {"M1", "M2", "M3", "M4", "M5"}
 
 
 def test_listings_match_spec_html():
@@ -75,6 +75,8 @@ def test_reject_case(case):
         # No sentence parser exists yet. Until M1 the case must at least pass layout,
         # so that its rejection is the work of the sentence forms and not an accident.
         layout.parse(case["text"])
+        if "context" in case:
+            layout.parse(case["context"] + "\n" + case["text"])
 
 
 def test_golden_values():
@@ -111,3 +113,51 @@ def test_outcome_cases_are_well_formed():
     outcomes = {"Pass", "Fail", "Inconclusive", "Invalid", "Undefined", "Unsupported"}
     assert len({c["id"] for c in cases}) == len(cases)
     assert all(c["outcome"] in outcomes and c["rule"] and c["situation"] for c in cases)
+
+
+FORMS = json.loads((CORPUS / "forms.json").read_text(encoding="utf-8"))
+KNOWN_FORMS = {"root", "import", "header", "declaration", "note"} | {f"S{n}" for n in range(1, 17)}
+M1_FORMS = {
+    "root",
+    "import",
+    "header",
+    "declaration",
+    "note",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6",
+    "S16",
+}
+
+
+@pytest.mark.parametrize("path", sorted(FORMS["files"]))
+def test_forms_cover_every_item_of_the_example(path):
+    items = list(layout.walk(layout.parse((ROOT / path).read_text(encoding="utf-8"))))
+    entries = FORMS["files"][path]
+    assert [(e["line"], e["text"]) for e in entries] == [(i.line, i.words()) for i in items]
+    for item, entry in zip(items, entries, strict=True):
+        assert entry["milestone"] in MILESTONES
+        if item.kind != "sentence":
+            assert entry["form"] == ("note" if item.kind == "note" else "header")
+        if entry["form"] is None:
+            assert entry["milestone"] != "M1" and entry["shape"]  # a later form says what it is
+        else:
+            assert entry["form"] in KNOWN_FORMS
+            # A form and its milestone agree with the table in SPEC.md 6.3.
+            assert (entry["form"] in M1_FORMS) == (entry["milestone"] == "M1"), entry
+
+
+def test_forms_cover_both_examples_and_the_m1_listings():
+    assert sorted(FORMS["files"]) == sorted(
+        str(p.relative_to(ROOT)) for p in (ROOT / "examples").glob("*.vse")
+    )
+    decided_in_m1 = {e["file"] for e in MANIFEST if e.get("decided_in") == "M1"}
+    assert set(FORMS["listings"]) == decided_in_m1
+    for entry in FORMS["listings"].values():
+        assert entry["expect"] in ("accept", "reject") and entry["because"]
+        assert (entry["expect"] == "reject") == (entry.get("class") in CLASSES)
+        if "context" in entry:
+            layout.parse(entry["context"])

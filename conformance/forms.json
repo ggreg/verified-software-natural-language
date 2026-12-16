@@ -1,0 +1,1462 @@
+{
+ "about": "The sentence form that each item of the example files is expected to match (SPEC.md 5.2, 6.3 and 6.4), written by hand before any parser existed. \"form\" is root, import, header, declaration, note or S1 to S16. \"milestone\" is the PLAN.md milestone whose compiler models the item; before that it is reported as Unsupported. A null form means the production is not written yet, and \"shape\" says what the sentence is. \"line\" and \"text\" tie each entry to the file; a test fails when they drift. \"listings\" predicts what M1 reports for the listings of SPEC.html that manifest.json says M1 decides; issue #42 confirms or corrects each.",
+ "files": {
+  "examples/inference-platform.vse": [
+   {
+    "line": 1,
+    "form": "note",
+    "milestone": "M1",
+    "text": "Note"
+   },
+   {
+    "line": 7,
+    "form": "root",
+    "milestone": "M1",
+    "text": "System \"InferencePlatform\""
+   },
+   {
+    "line": 9,
+    "form": "import",
+    "milestone": "M1",
+    "text": "Import \"performance\" version \"0.4\""
+   },
+   {
+    "line": 10,
+    "form": "import",
+    "milestone": "M1",
+    "text": "Import \"systems\" version \"0.4\""
+   },
+   {
+    "line": 11,
+    "form": "import",
+    "milestone": "M1",
+    "text": "Import \"inference\" version \"0.4\""
+   },
+   {
+    "line": 13,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Model \"Transformer70B\""
+   },
+   {
+    "line": 14,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Architecture is DecoderOnlyTransformer"
+   },
+   {
+    "line": 15,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Parameter count is 70_000_000_000"
+   },
+   {
+    "line": 16,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Layer count is 80"
+   },
+   {
+    "line": 17,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Key-value head count is 8"
+   },
+   {
+    "line": 18,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Head dimension is 128"
+   },
+   {
+    "line": 19,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Weight precision is BF16"
+   },
+   {
+    "line": 20,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "KV-cache precision is BF16"
+   },
+   {
+    "line": 22,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Hardware \"H100\""
+   },
+   {
+    "line": 23,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "GPU memory capacity is 80 GB"
+   },
+   {
+    "line": 25,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Pool \"Prefill\""
+   },
+   {
+    "line": 26,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Contains 2 workers"
+   },
+   {
+    "line": 27,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Each worker uses 4 GPUs of type \"H100\""
+   },
+   {
+    "line": 28,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Each worker serves \"Transformer70B\""
+   },
+   {
+    "line": 29,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Tensor parallelism is 4"
+   },
+   {
+    "line": 31,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Pool \"Decode\""
+   },
+   {
+    "line": 32,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Contains 2 workers"
+   },
+   {
+    "line": 33,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Each worker uses 4 GPUs of type \"H100\""
+   },
+   {
+    "line": 34,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Each worker serves \"Transformer70B\""
+   },
+   {
+    "line": 35,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Tensor parallelism is 4"
+   },
+   {
+    "line": 37,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Resource \"KVFabric\""
+   },
+   {
+    "line": 38,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Type is Network"
+   },
+   {
+    "line": 39,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Sustained payload budget is 40 GiB / second"
+   },
+   {
+    "line": 40,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Shared by \"Prefill\" and \"Decode\""
+   },
+   {
+    "line": 42,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Configuration \"Production\""
+   },
+   {
+    "line": 43,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Prefix caching is Disabled"
+   },
+   {
+    "line": 44,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Continuous batching is Enabled"
+   },
+   {
+    "line": 45,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Prefill and decode placement is Disaggregated"
+   },
+   {
+    "line": 47,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Workload \"ProductionMix\""
+   },
+   {
+    "line": 48,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Arrival process is OpenLoopPoisson"
+   },
+   {
+    "line": 49,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Arrival rate is 20 requests / second"
+   },
+   {
+    "line": 51,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Request class \"Interactive\""
+   },
+   {
+    "line": 52,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Probability is 75 percent"
+   },
+   {
+    "line": 53,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Input length is 2048 tokens"
+   },
+   {
+    "line": 54,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Output length is 256 tokens"
+   },
+   {
+    "line": 56,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Request class \"LongContext\""
+   },
+   {
+    "line": 57,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Probability is 25 percent"
+   },
+   {
+    "line": 58,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Input length is 10240 tokens"
+   },
+   {
+    "line": 59,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Output length is 1024 tokens"
+   },
+   {
+    "line": 61,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Output length policy is FixedLength"
+   },
+   {
+    "line": 62,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Prefix reuse is Disabled"
+   },
+   {
+    "line": 63,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Client retries are Disabled"
+   },
+   {
+    "line": 65,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Request deadline is 120 seconds"
+   },
+   {
+    "line": 67,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Placement \"ServingRack\""
+   },
+   {
+    "line": 68,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Each worker occupies 4 exclusive GPUs on one host"
+   },
+   {
+    "line": 69,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Every worker host belongs to \"ServingRack\""
+   },
+   {
+    "line": 70,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Weight shard per GPU is 35 GB"
+   },
+   {
+    "line": 71,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Runtime reserve per GPU is 13 GB"
+   },
+   {
+    "line": 72,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "KV-cache arena per GPU is 32 GB"
+   },
+   {
+    "line": 73,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "A block contains 16 tokens"
+   },
+   {
+    "line": 74,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "KV head sharding is EvenWithoutReplication"
+   },
+   {
+    "line": 76,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Queue \"PrefillQueue\""
+   },
+   {
+    "line": 77,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Order requests by admission sequence"
+   },
+   {
+    "line": 78,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Hold at most 256 waiting requests"
+   },
+   {
+    "line": 79,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Reject additional offers when full"
+   },
+   {
+    "line": 81,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Queue \"DecodeQueue\""
+   },
+   {
+    "line": 82,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Order ready transfers by acknowledgment sequence"
+   },
+   {
+    "line": 83,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Hold at most 256 waiting requests"
+   },
+   {
+    "line": 84,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Reserve a queue slot and destination capacity before transfer"
+   },
+   {
+    "line": 85,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Apply backpressure to prefill when either is unavailable"
+   },
+   {
+    "line": 87,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Scheduler \"ServingScheduler\""
+   },
+   {
+    "line": 88,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Maintain exactly one authoritative scheduler for each active request"
+   },
+   {
+    "line": 89,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Use at most 32 active sequences per decode worker"
+   },
+   {
+    "line": 90,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Select ready sequences in round-robin order"
+   },
+   {
+    "line": 91,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Admit new sequences at batch boundaries"
+   },
+   {
+    "line": 92,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Execute at most one prefill request per prefill worker at a time"
+   },
+   {
+    "line": 93,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Stop admission to an unavailable worker"
+   },
+   {
+    "line": 95,
+    "form": "declaration",
+    "milestone": "M1",
+    "text": "Tenant \"InteractiveTenant\" uses request class \"Interactive\""
+   },
+   {
+    "line": 96,
+    "form": "declaration",
+    "milestone": "M1",
+    "text": "Tenant \"BatchTenant\" uses request class \"LongContext\""
+   },
+   {
+    "line": 98,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Flow \"Generate\" for each request R"
+   },
+   {
+    "line": 99,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Admit R to \"PrefillQueue\""
+   },
+   {
+    "line": 100,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Schedule R on one worker of \"Prefill\""
+   },
+   {
+    "line": 101,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Reserve sufficient KV-cache capacity for R"
+   },
+   {
+    "line": 102,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Allocate prompt KV-cache blocks before they are written"
+   },
+   {
+    "line": 103,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Process the input tokens of R"
+   },
+   {
+    "line": 104,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Reserve a destination slot and sufficient destination blocks"
+   },
+   {
+    "line": 105,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Transfer the prompt KV-cache of R to \"Decode\" through \"KVFabric\""
+   },
+   {
+    "line": 107,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Acknowledge completion of the KV-cache transfer"
+   },
+   {
+    "line": 108,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Transfer authoritative scheduling ownership atomically"
+   },
+   {
+    "line": 109,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Release the source copy after safe handoff"
+   },
+   {
+    "line": 110,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Enqueue R in \"DecodeQueue\" using the reserved slot"
+   },
+   {
+    "line": 111,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Schedule R on one worker of \"Decode\""
+   },
+   {
+    "line": 113,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Repeat until the stopping condition of R",
+    "content": "M4"
+   },
+   {
+    "line": 114,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Reserve capacity before each new KV-cache write"
+   },
+   {
+    "line": 115,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Generate one output token for R"
+   },
+   {
+    "line": 116,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Extend the KV-cache of R as required by the engine"
+   },
+   {
+    "line": 117,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Stream the output token to the client"
+   },
+   {
+    "line": 119,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Complete R"
+   },
+   {
+    "line": 120,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Release all resources owned by R"
+   },
+   {
+    "line": 122,
+    "form": "header",
+    "milestone": "M1",
+    "text": "On cancellation of R",
+    "content": "M4"
+   },
+   {
+    "line": 123,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Stop scheduling new operations for R"
+   },
+   {
+    "line": 124,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Release resources after outstanding operations have completed or been safely aborted"
+   },
+   {
+    "line": 127,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Concurrency \"Generate\""
+   },
+   {
+    "line": 128,
+    "form": null,
+    "milestone": "M4",
+    "text": "Requests may execute concurrently",
+    "shape": "S5 with a bare plural subject and \"concurrently\""
+   },
+   {
+    "line": 129,
+    "form": null,
+    "milestone": "M4",
+    "text": "Each GPU executes at most one model batch at a time",
+    "shape": "a relation bounded \"at a time\""
+   },
+   {
+    "line": 131,
+    "form": null,
+    "milestone": "M4",
+    "text": "KV-cache allocations may persist between batches",
+    "shape": "S5 with a bare plural subject"
+   },
+   {
+    "line": 132,
+    "form": null,
+    "milestone": "M4",
+    "text": "Transfers may overlap with model execution",
+    "shape": "S5 with a bare plural subject"
+   },
+   {
+    "line": 134,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Termination \"Generate\""
+   },
+   {
+    "line": 135,
+    "form": null,
+    "milestone": "M4",
+    "text": "A request succeeds only on correct delivery of its fixed output length and a successful terminal response by its client deadline",
+    "shape": "termination rule"
+   },
+   {
+    "line": 137,
+    "form": null,
+    "milestone": "M4",
+    "text": "The first committed terminal transition wins",
+    "shape": "termination rule"
+   },
+   {
+    "line": 138,
+    "form": null,
+    "milestone": "M4",
+    "text": "Cancellation , delivery error , worker loss and timeout end the request",
+    "shape": "termination rule"
+   },
+   {
+    "line": 139,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Do not retry client requests or failed transfers"
+   },
+   {
+    "line": 140,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Ignore stale acknowledgments for terminated request generations"
+   },
+   {
+    "line": 141,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Drain or safely abort outstanding operations before freeing a block"
+   },
+   {
+    "line": 142,
+    "form": "S10",
+    "milestone": "M4",
+    "text": "On accepted cancellation , release exclusive resources within 5 seconds"
+   },
+   {
+    "line": 144,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Scenario \"BatchInterference\""
+   },
+   {
+    "line": 145,
+    "form": null,
+    "milestone": "M2",
+    "text": "Preserve 15 InteractiveTenant requests / second",
+    "shape": "declaration of an operating condition"
+   },
+   {
+    "line": 146,
+    "form": null,
+    "milestone": "M2",
+    "text": "Increase BatchTenant from 5 to 10 requests / second",
+    "shape": "declaration of an operating condition"
+   },
+   {
+    "line": 147,
+    "form": null,
+    "milestone": "M2",
+    "text": "Keep token lengths , topology and capacity fixed",
+    "shape": "declaration of an operating condition"
+   },
+   {
+    "line": 148,
+    "form": null,
+    "milestone": "M2",
+    "text": "Preserve absolute class attainment requirements",
+    "shape": "declaration of an operating condition"
+   },
+   {
+    "line": 150,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Contract \"InteractiveServing\""
+   },
+   {
+    "line": 151,
+    "form": "S16",
+    "milestone": "M1",
+    "text": "Applies to \"Interactive\" in \"ProductionMix\""
+   },
+   {
+    "line": 153,
+    "form": "S4",
+    "milestone": "M1",
+    "text": "At least 99 percent of offered requests must complete successfully with TTFT at most 500 milliseconds and TPOT at most 40 milliseconds"
+   },
+   {
+    "line": 158,
+    "form": "S3",
+    "milestone": "M1",
+    "text": "The interval-weighted p99 of client-observed ITL over successful Interactive requests must be at most 100 milliseconds"
+   },
+   {
+    "line": 162,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Contract \"LongContextServing\""
+   },
+   {
+    "line": 163,
+    "form": "S16",
+    "milestone": "M1",
+    "text": "Applies to \"LongContext\" in \"ProductionMix\""
+   },
+   {
+    "line": 165,
+    "form": "S4",
+    "milestone": "M1",
+    "text": "At least 99 percent of offered requests must complete successfully with TTFT at most 2000 milliseconds and TPOT at most 50 milliseconds"
+   },
+   {
+    "line": 170,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Contract \"ResourceEfficiency\""
+   },
+   {
+    "line": 171,
+    "form": "S16",
+    "milestone": "M1",
+    "text": "Applies to \"ProductionMix\""
+   },
+   {
+    "line": 173,
+    "form": "S3",
+    "milestone": "M1",
+    "text": "Cost per million successful output tokens must be at most 5 USD"
+   },
+   {
+    "line": 176,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Dependency \"KVTransfer\""
+   },
+   {
+    "line": 177,
+    "form": "S6",
+    "milestone": "M1",
+    "text": "The payload per request equals input token count multiplied by logical KV-cache bytes per token"
+   },
+   {
+    "line": 181,
+    "form": null,
+    "milestone": "M2",
+    "text": "In the failure-free analytical scenario , each admitted request transfers the payload exactly once through \"KVFabric\"",
+    "shape": "a relation with a scenario scope and a multiplicity"
+   },
+   {
+    "line": 185,
+    "form": "S6",
+    "milestone": "M1",
+    "text": "The sustained demand of \"KVFabric\" equals admitted request rate multiplied by the mean of the payload per request over admitted requests"
+   },
+   {
+    "line": 189,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Contract \"NetworkCapacity\""
+   },
+   {
+    "line": 190,
+    "form": "S3",
+    "milestone": "M1",
+    "text": "The sustained demand of \"KVFabric\" must not exceed its sustained payload budget"
+   },
+   {
+    "line": 193,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Invariant \"KVCacheSafety\""
+   },
+   {
+    "line": 194,
+    "form": null,
+    "milestone": "M4",
+    "text": "Every allocated KV-cache block has a valid owner or a valid shared reference",
+    "shape": "a relation whose object is a choice"
+   },
+   {
+    "line": 197,
+    "form": null,
+    "milestone": "M4",
+    "text": "No worker may allocate more KV-cache memory than its configured cache capacity",
+    "shape": "a comparison inside a state constraint"
+   },
+   {
+    "line": 200,
+    "form": "S5",
+    "milestone": "M1",
+    "text": "No operation may access a released block"
+   },
+   {
+    "line": 202,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Invariant \"RequestOwnership\""
+   },
+   {
+    "line": 203,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Every active request has exactly one authoritative scheduler"
+   },
+   {
+    "line": 206,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Invariant \"PlacementSafety\""
+   },
+   {
+    "line": 207,
+    "form": null,
+    "milestone": "M4",
+    "text": "Every GPU assigned to a worker belongs to an allowed placement domain",
+    "shape": "a subject with a participle clause"
+   },
+   {
+    "line": 210,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Invariant \"ResourceConservation\""
+   },
+   {
+    "line": 211,
+    "form": "S5",
+    "milestone": "M1",
+    "text": "No GPU may belong to more than one exclusive allocation"
+   },
+   {
+    "line": 213,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Liveness \"RequestCompletion\""
+   },
+   {
+    "line": 214,
+    "form": "S13",
+    "milestone": "M4",
+    "text": "Every admitted request eventually completes or enters a terminal state of failure or cancellation , assuming bounded execution steps , eventual resource availability , fair scheduling and enforced deadlines"
+   },
+   {
+    "line": 220,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Contract \"CancellationRecovery\""
+   },
+   {
+    "line": 221,
+    "form": "S10",
+    "milestone": "M4",
+    "text": "Following cancellation of any request , all resources exclusively owned by that request must be released within 5 seconds"
+   },
+   {
+    "line": 225,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Contract \"TenantIsolation\""
+   },
+   {
+    "line": 226,
+    "form": "S9",
+    "milestone": "M2",
+    "text": "Increasing \"BatchTenant\" load by 100 percent must not increase \"InteractiveTenant\" TTFT p99 by more than 10 percent , in scenario \"BatchInterference\" relative to \"ProductionMix\""
+   },
+   {
+    "line": 231,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Policy \"PrefillAutoscaler\""
+   },
+   {
+    "line": 232,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Evaluate every 10 seconds"
+   },
+   {
+    "line": 234,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Observe the oldest request age in \"PrefillQueue\""
+   },
+   {
+    "line": 235,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Observe the utilization of \"KVFabric\""
+   },
+   {
+    "line": 237,
+    "form": null,
+    "milestone": "M4",
+    "text": "If the oldest request age exceeds 200 milliseconds for 3 consecutive evaluations , and network utilization is below 70 percent , request one additional prefill worker",
+    "shape": "a guarded action"
+   },
+   {
+    "line": 242,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Permit at most one pending scale-up action"
+   },
+   {
+    "line": 243,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Permit at most 16 prefill workers , including pending workers"
+   },
+   {
+    "line": 244,
+    "form": "S14",
+    "milestone": "M4",
+    "text": "Wait 60 seconds after a completed scale-up before requesting another scale-up"
+   },
+   {
+    "line": 247,
+    "form": null,
+    "milestone": "M4",
+    "text": "Pending workers do not contribute to available serving capacity",
+    "shape": "a declaration with a negated verb"
+   },
+   {
+    "line": 250,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Contract \"ScalingEfficiency\""
+   },
+   {
+    "line": 251,
+    "form": "S7",
+    "milestone": "M2",
+    "text": "As the worker count of both pools doubles , sustainable capacity must increase by at least 70 percent"
+   },
+   {
+    "line": 255,
+    "form": "S16",
+    "milestone": "M1",
+    "text": "Evaluate under \"ProductionMix\""
+   },
+   {
+    "line": 256,
+    "form": null,
+    "milestone": "M2",
+    "text": "Preserve all serving contracts",
+    "shape": "scope sentence \"Preserve\""
+   },
+   {
+    "line": 258,
+    "form": "root",
+    "milestone": "M1",
+    "text": "Reference \"ServingReleaseA\""
+   },
+   {
+    "line": 260,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Regression \"ServingReleaseB\""
+   },
+   {
+    "line": 261,
+    "form": null,
+    "milestone": "M5",
+    "text": "Compare the candidate with \"ServingReleaseA\"",
+    "shape": "instruction"
+   },
+   {
+    "line": 262,
+    "form": null,
+    "milestone": "M5",
+    "text": "Allow changes only to the inference engine",
+    "shape": "scope sentence \"Allow changes only to\""
+   },
+   {
+    "line": 264,
+    "form": "S15",
+    "milestone": "M5",
+    "text": "Allow TTFT p99 to increase by at most 5 percent"
+   },
+   {
+    "line": 265,
+    "form": "S15",
+    "milestone": "M5",
+    "text": "Allow ITL p99 to increase by at most 5 percent"
+   },
+   {
+    "line": 266,
+    "form": "S15",
+    "milestone": "M5",
+    "text": "Allow sustainable capacity to decrease by at most 3 percent"
+   },
+   {
+    "line": 268,
+    "form": "S15",
+    "milestone": "M5",
+    "text": "Allow cost per successful output token to increase by at most 2 percent"
+   },
+   {
+    "line": 271,
+    "form": null,
+    "milestone": "M5",
+    "text": "Require all absolute serving contracts",
+    "shape": "\"Require\" obligation"
+   },
+   {
+    "line": 272,
+    "form": null,
+    "milestone": "M5",
+    "text": "Require output quality equivalence",
+    "shape": "\"Require\" obligation"
+   },
+   {
+    "line": 273,
+    "form": null,
+    "milestone": "M5",
+    "text": "Require a 95 percent confidence interval",
+    "shape": "\"Require\" obligation"
+   },
+   {
+    "line": 274,
+    "form": null,
+    "milestone": "M5",
+    "text": "Treat inconclusive results as blocking",
+    "shape": "instruction"
+   },
+   {
+    "line": 276,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Scenario \"PrefillBurst\""
+   },
+   {
+    "line": 277,
+    "form": null,
+    "milestone": "M2",
+    "text": "Start with the production pools and the ProductionMix class probabilities",
+    "shape": "declaration of an operating condition"
+   },
+   {
+    "line": 278,
+    "form": null,
+    "milestone": "M2",
+    "text": "Offer 20 requests / second for 5 minutes",
+    "shape": "declaration of an operating condition"
+   },
+   {
+    "line": 279,
+    "form": null,
+    "milestone": "M2",
+    "text": "Offer 30 requests / second for 2 minutes",
+    "shape": "declaration of an operating condition"
+   },
+   {
+    "line": 280,
+    "form": null,
+    "milestone": "M2",
+    "text": "Return to 20 requests / second for 23 minutes",
+    "shape": "declaration of an operating condition"
+   },
+   {
+    "line": 281,
+    "form": null,
+    "milestone": "M2",
+    "text": "Preserve output lengths , serving contracts and deadlines",
+    "shape": "declaration of an operating condition"
+   }
+  ],
+  "examples/inference-platform.eval.vse": [
+   {
+    "line": 1,
+    "form": "note",
+    "milestone": "M1",
+    "text": "Note"
+   },
+   {
+    "line": 8,
+    "form": "root",
+    "milestone": "M1",
+    "text": "Profile \"InferenceEvaluation\" for \"InferencePlatform\""
+   },
+   {
+    "line": 10,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Measurement \"ServingWindow\""
+   },
+   {
+    "line": 11,
+    "form": null,
+    "milestone": "M5",
+    "text": "Use a monotonic clock at each client",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 12,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Warmup duration is 5 minutes"
+   },
+   {
+    "line": 13,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Measurement duration is 30 minutes"
+   },
+   {
+    "line": 14,
+    "form": null,
+    "milestone": "M5",
+    "text": "Select offers submitted during the measurement duration using a half-open window",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 16,
+    "form": null,
+    "milestone": "M5",
+    "text": "Follow each offer through its terminal status or its request deadline",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 17,
+    "form": null,
+    "milestone": "M5",
+    "text": "Evaluate TTFT and TPOT jointly with request success , by class",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 18,
+    "form": null,
+    "milestone": "M5",
+    "text": "Compute latency percentiles by nearest rank over eligible samples",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 19,
+    "form": null,
+    "milestone": "M5",
+    "text": "Count client delivery events and completions in the event window",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 20,
+    "form": null,
+    "milestone": "M5",
+    "text": "Count only successful output tokens in the cost denominator",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 21,
+    "form": null,
+    "milestone": "M5",
+    "text": "Report empty required populations as Undefined",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 23,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Experiment \"HorizontalScaling\""
+   },
+   {
+    "line": 24,
+    "form": null,
+    "milestone": "M5",
+    "text": "Use workload \"ProductionMix\"",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 26,
+    "form": null,
+    "milestone": "M5",
+    "text": "Vary prefill worker count over [ 2 , 4 , 8 ]",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 27,
+    "form": null,
+    "milestone": "M5",
+    "text": "Vary decode worker count over [ 2 , 4 , 8 ]",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 28,
+    "form": null,
+    "milestone": "M5",
+    "text": "Vary arrival rate from 5 to 100 requests / second in increments of 5 requests / second",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 31,
+    "form": null,
+    "milestone": "M5",
+    "text": "Use the Cartesian product of both worker-count lists",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 32,
+    "form": null,
+    "milestone": "M5",
+    "text": "Refine each capacity boundary in increments of 1 request / second with independent confirmatory runs",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 35,
+    "form": null,
+    "milestone": "M5",
+    "text": "Preserve model , hardware type , precision , workload mix and measurement method",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 38,
+    "form": null,
+    "milestone": "M5",
+    "text": "Find the highest tested arrival rate satisfying all serving contracts and the queue stability criterion",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 42,
+    "form": null,
+    "milestone": "M5",
+    "text": "Measure sustainable capacity",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 43,
+    "form": null,
+    "milestone": "M5",
+    "text": "Measure goodput per GPU",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 44,
+    "form": null,
+    "milestone": "M5",
+    "text": "Measure cost per million successful output tokens",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 46,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Baseline \"ServingReleaseA\""
+   },
+   {
+    "line": 47,
+    "form": null,
+    "milestone": "M5",
+    "text": "Record the results of \"HorizontalScaling\"",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 49,
+    "form": null,
+    "milestone": "M5",
+    "text": "Pin model weights and tokenizer revisions",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 50,
+    "form": null,
+    "milestone": "M5",
+    "text": "Pin inference engine and driver revisions",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 51,
+    "form": null,
+    "milestone": "M5",
+    "text": "Record firmware and hardware configuration",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 52,
+    "form": null,
+    "milestone": "M5",
+    "text": "Record topology and placement",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 53,
+    "form": null,
+    "milestone": "M5",
+    "text": "Record scheduler and batching parameters",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 54,
+    "form": null,
+    "milestone": "M5",
+    "text": "Record workload and random seeds",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 55,
+    "form": null,
+    "milestone": "M5",
+    "text": "Record metric definitions",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 56,
+    "form": null,
+    "milestone": "M5",
+    "text": "Record raw measurement samples",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 58,
+    "form": null,
+    "milestone": "M5",
+    "text": "Store the baseline as immutable evidence",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 60,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Evaluation \"FixedCapacity\""
+   },
+   {
+    "line": 61,
+    "form": null,
+    "milestone": "M5",
+    "text": "Disable the autoscaler during each fixed-pool comparison",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 62,
+    "form": null,
+    "milestone": "M5",
+    "text": "Compare 2 workers per pool with 4 workers per pool",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 63,
+    "form": null,
+    "milestone": "M5",
+    "text": "Compare 4 workers per pool with 8 workers per pool",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 64,
+    "form": null,
+    "milestone": "M5",
+    "text": "Apply the serving , cost , network and stability gates at each point",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 66,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Evaluation \"AdaptiveCapacity\""
+   },
+   {
+    "line": 67,
+    "form": null,
+    "milestone": "M5",
+    "text": "Enable \"PrefillAutoscaler\" only for \"PrefillBurst\"",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 68,
+    "form": null,
+    "milestone": "M5",
+    "text": "Treat a sample older than 10 seconds as stale",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 69,
+    "form": null,
+    "milestone": "M5",
+    "text": "Suppress scale-up and reset the age count on missing or stale data",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 70,
+    "form": null,
+    "milestone": "M5",
+    "text": "Time out pending provisioning after 180 seconds",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 71,
+    "form": null,
+    "milestone": "M5",
+    "text": "Fence a failed action and wait 60 seconds before a fresh decision",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 72,
+    "form": null,
+    "milestone": "M5",
+    "text": "Disable scale-down during this scenario",
+    "shape": "instruction to an evaluation tool"
+   }
+  ]
+ },
+ "listings": {
+  "listings/00.txt": {
+   "expect": "reject",
+   "class": "NoParse",
+   "because": "\"GB means 1_000_000_000 bytes.\" matches no form. Core units cannot be redefined (SPEC.md 7)."
+  },
+  "listings/02.txt": {
+   "expect": "reject",
+   "class": "TypeError",
+   "because": "Warmup duration and measurement duration are attributes of a Measurement block, not of a Workload (correction 4)."
+  },
+  "listings/03.txt": {
+   "expect": "reject",
+   "class": "Incomplete",
+   "because": "Contract \"ResourceEfficiency\" states no workload (correction 6; SPEC.md 6.3, stated population)."
+  },
+  "listings/04.txt": {
+   "expect": "reject",
+   "class": "NoParse",
+   "because": "\"mean payload per request\" is not an operand of an S6 expression (correction 22)."
+  },
+  "listings/16.txt": {
+   "expect": "accept",
+   "context": "Import \"inference\" version \"0.4\".\nRequest class \"Interactive\":\n  Probability is 50 percent.\nRequest class \"LongContext\":\n  Probability is 50 percent.",
+   "because": "Three S3 sentences. They need the two request classes declared."
+  }
+ }
+}

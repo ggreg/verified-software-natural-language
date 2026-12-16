@@ -82,7 +82,7 @@ Every pull request keeps `ruff`, `pytest` and `vse check` on the examples green.
 
 ### 3.1 Order of work
 
-M1 starts with a specification task, not code. SPEC.md 6.3 gives each form as a template with one example. The examples contain 223 items. Nobody has checked that each sentence fits a form. Task #28 does that on paper and writes the productions. It is the cheapest place to find out that the forms are too narrow.
+M1 started with a specification task, not code. SPEC.md 6.3 gave each form as a template with one example, and nobody had checked that the example sentences fit. Task #28 wrote the productions (SPEC.md 5.2 and 6.4) and classified all 226 items of the two example files by hand in `conformance/forms.json`. Result: 107 items are roots, imports, headers, declarations, notes or sentences of an M1 form. 119 sentences belong to later milestones: 13 to M2, 57 to M4 and 49 to M5. Seven sentences fit no form and were rewritten (corrections 19 to 22 in SPEC.md section 14). The classification is a prediction until the parser exists.
 
 After that the work is a walking skeleton, then widening. S1 and S16 go through every stage to `vse model` before any other form is added.
 
@@ -142,16 +142,16 @@ Each is resolved by the task named, and the answer is written into SPEC.md.
 
 | Question | Why it matters | Resolved in |
 |---|---|---|
-| Do all example sentences fit a form? | If many do not, the forms change before any parser exists. A review sampled six sentences and three fit none as written: "Contains 2 workers." (S2 without a subject), "Shared by "Prefill" and "Decode"." (a participle), "Client retries are Disabled." (S1 says `is`). A fourth compares a measure to a named budget, not to a quantity. | #28. Each finding is resolved in SPEC.md or filed as an issue before #28 closes. |
+| Do all example sentences fit a form? | If many do not, the forms change before any parser exists. A review sampled six sentences and three fit none as written: "Contains 2 workers." (S2 without a subject), "Shared by "Prefill" and "Decode"." (a participle), "Client retries are Disabled." (S1 says `is`). A fourth compares a measure to a named budget, not to a quantity. | Resolved in #28: the three became an elided subject, a listed passive verb form and `are` in S1. A bound may be a named quantity. Seven other sentences were rewritten. |
 | Where do verb phrases come from? S2 and S5 need verbs such as "belongs to" and "access". | If verbs are module terms, modules grow large. If any word may be a verb, parsing is ambiguous. Recommendation: verbs are module terms. | #28, #31 |
 | Is an unknown bare word an undeclared reference (`Incomplete`) or not a sentence (`NoParse`)? | SPEC.md 5.3 allows bare single-word references, so a typo and a missing declaration look alike. Recommendation: `Incomplete`, with the nearest declared name suggested. | #33 |
-| What does a one-line declaration parse as? | `Tenant "BatchTenant" uses request class "LongContext".` is a header and a sentence at once. | #28, #32 |
+| What does a one-line declaration parse as? | `Tenant "BatchTenant" uses request class "LongContext".` is a header and a sentence at once. | Resolved in #28 (SPEC.md 5.2): a block with one body sentence, an S2 without its subject. Implemented in #32. |
 | How are plurals and verb agreement handled? "2 workers", "Each worker uses". | Recommendation: modules list the plural and the third-person form of each term. No general morphology. | #31 |
 | What is the node ID scheme? | The ledger (M3) and stale-marking (M2) depend on it. Decision I6 is the starting point. | #35 |
-| How does a specification import a module? | SPEC.md 9 says modules are imported by pinned version. Section 5.2 has no header for it. | #28 for the syntax, #31 for the loader |
-| How is a term matched at the start of a sentence? | SPEC.md 4.1 folds case only for function words. "Probability is" and "Contains" begin with module terms. | #28, #33 |
+| How does a specification import a module? | SPEC.md 9 says modules are imported by pinned version. Section 5.2 has no header for it. | Syntax resolved in #28: `Import "inference" version "0.4".` Loader in #31. |
+| How is a term matched at the start of a sentence? | SPEC.md 4.1 folds case only for function words. "Probability is" and "Contains" begin with module terms. | Resolved in #28 (SPEC.md 4.1): it matches with its first letter in lower case. Implemented in #33. |
 | What dimension is a bare "tokens"? | SPEC.md 7 names prompt tokens and output tokens. The examples write "2048 tokens". | Resolved in #30: tokens is a general count, and prompt and output tokens are kinds of it (SPEC.md 7). |
-| Do the M1 listings use only shipped vocabulary? | Listings 24, 27 and 28 use terms such as "Session Service" and quantifiers such as "zero or more" that SPEC.md 6.1 does not list. | #28 covers them in `forms.json` or re-tags them to a later milestone. |
+| Do the M1 listings use only shipped vocabulary? | Listings 24, 27 and 28 use terms such as "Session Service" and quantifiers such as "zero or more" that SPEC.md 6.1 does not list. | Resolved in #28: re-tagged to M3, when the tutorials become the user guide. |
 
 ## 4. M2 to M6 — task outlines
 

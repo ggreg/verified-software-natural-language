@@ -238,7 +238,8 @@
         "items": 5
       },
       "status": "provisional",
-      "decided_in": "M1"
+      "decided_in": "M3",
+      "note": "Uses a tutorial vocabulary that the 0.4 modules do not ship. Decided in M3, when the tutorials become the user guide."
     },
     {
       "file": "listings/25.txt",
@@ -269,7 +270,8 @@
         "items": 3
       },
       "status": "provisional",
-      "decided_in": "M1"
+      "decided_in": "M3",
+      "note": "Uses a tutorial vocabulary that the 0.4 modules do not ship. Decided in M3, when the tutorials become the user guide."
     },
     {
       "file": "listings/28.txt",
@@ -279,7 +281,8 @@
         "items": 3
       },
       "status": "provisional",
-      "decided_in": "M1"
+      "decided_in": "M3",
+      "note": "Uses a tutorial vocabulary that the 0.4 modules do not ship. Decided in M3, when the tutorials become the user guide."
     },
     {
       "file": "listings/29.txt",
