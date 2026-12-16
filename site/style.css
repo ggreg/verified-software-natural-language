@@ -10,6 +10,12 @@
   --border: rgba(11, 11, 11, 0.1);
   --accent: #1757ac;
   --code-bg: #f1f3f5;
+  --hl-keyword: #1757ac;
+  --hl-string: #0a6b3d;
+  --hl-number: #9a4a00;
+  --hl-modal: #a3191a;
+  --hl-function: #6b3fa0;
+  --hl-comment: #666666;
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
@@ -33,6 +39,12 @@
     --border: rgba(255, 255, 255, 0.1);
     --accent: #84b9f3;
     --code-bg: #242424;
+    --hl-keyword: #84b9f3;
+    --hl-string: #6fd39b;
+    --hl-number: #f0a868;
+    --hl-modal: #f08a8b;
+    --hl-function: #c3a6f0;
+    --hl-comment: #9a9a9a;
     --series-1: #338ced;
     --series-2: #e76624;
     --series-3: #00a888;
@@ -53,6 +65,12 @@
   --border: rgba(255, 255, 255, 0.1);
   --accent: #84b9f3;
   --code-bg: #242424;
+  --hl-keyword: #84b9f3;
+  --hl-string: #6fd39b;
+  --hl-number: #f0a868;
+  --hl-modal: #f08a8b;
+  --hl-function: #c3a6f0;
+  --hl-comment: #9a9a9a;
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -225,3 +243,26 @@ body.print tr, body.print .record, body.print pre { break-inside: avoid; }
 body.print a { color: inherit; }
 body.print.mobile { font-size: 10pt; }
 body.print.mobile pre { white-space: pre-wrap; font-size: 0.8em; }
+
+/* Syntax highlighting. Classes come from src/vse/highlight.py. Weight and style carry the
+   distinction as well as color. */
+.vse-keyword { color: var(--hl-keyword); font-weight: 600; }
+.vse-string { color: var(--hl-string); }
+.vse-number, .vse-unit { color: var(--hl-number); }
+.vse-modal { color: var(--hl-modal); font-weight: 600; }
+.vse-function { color: var(--hl-function); }
+.vse-variable { font-style: italic; }
+.vse-comment { color: var(--hl-comment); font-style: italic; }
+.vse-invalid { text-decoration: underline wavy var(--critical); text-decoration-skip-ink: none; }
+pre.vse.listing { max-height: none; }
+.code-edit { position: relative; }
+.code-edit .code-layer, .code-edit textarea.code {
+  margin: 0; padding: 0.7rem 0.8rem; border: 1px solid var(--axis); border-radius: 8px;
+  white-space: pre-wrap; overflow-wrap: break-word; tab-size: 2; scrollbar-gutter: stable;
+  font: 0.875em/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0;
+}
+.code-edit .code-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-color: transparent; background: var(--code-bg); }
+.code-edit textarea.code { position: relative; display: block; background: transparent; color: transparent; caret-color: var(--ink); overflow: auto; }
+.code-edit textarea.code::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.hl-legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.9rem; color: var(--ink-2, inherit); }
+.hl-legend code { margin-right: 0.3rem; }

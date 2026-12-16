@@ -1,0 +1,74 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Verifiable Systems English",
+  "scopeName": "source.vse",
+  "fileTypes": [
+    "vse"
+  ],
+  "patterns": [
+    {
+      "name": "comment.block.note.vse",
+      "begin": "^( *)Note:\\s*$",
+      "while": "^(?:\\1 +\\S|\\s*$)"
+    },
+    {
+      "comment": "Header with a name: the kind or type noun before the name.",
+      "match": "^ *([A-Za-z][A-Za-z0-9]*(?:['\\-][A-Za-z0-9]+)*(?: [A-Za-z][A-Za-z0-9]*(?:['\\-][A-Za-z0-9]+)*)*)(?= \"[^\"]*\".*:\\s*$)",
+      "captures": {
+        "1": {
+          "name": "storage.type.block.vse"
+        }
+      }
+    },
+    {
+      "comment": "Header without a name: On, Repeat.",
+      "match": "^ *([A-Za-z][A-Za-z0-9]*(?:['\\-][A-Za-z0-9]+)*)(?=.*:\\s*$)",
+      "captures": {
+        "1": {
+          "name": "storage.type.block.vse"
+        }
+      }
+    },
+    {
+      "comment": "One-line declaration: System, Reference, Profile, or a type noun.",
+      "match": "^ *(?!(?:Exactly one of|No faster than|exactly one of|no faster than|Concurrently|Greater than|concurrently|greater than|Eventually|Fall below|eventually|fall below|Less than|More than|less than|more than|Assuming|At least|For each|assuming|at least|for each|At most|Exactly|Exceeds|at most|exactly|exceeds|Before|Equals|Exceed|Unless|Within|before|equals|exceed|unless|within|Above|After|Below|Every|Twice|Under|Until|While|above|after|below|every|twice|under|until|while|Each|Once|When|each|once|when|And|Any|and|any|As|If|No|Or|as|if|no|or) )([A-Za-z][A-Za-z0-9]*(?:['\\-][A-Za-z0-9]+)*)(?= \"[^\"]*\")",
+      "captures": {
+        "1": {
+          "name": "storage.type.block.vse"
+        }
+      }
+    },
+    {
+      "name": "string.quoted.double.vse",
+      "match": "\"[^\"\\n]*\""
+    },
+    {
+      "comment": "A number, then a core unit or a rate such as requests/second.",
+      "match": "\\b([0-9]+(?:[_,][0-9]+)*(?:\\.[0-9]+)?%?)(?: ((?:percentage points|milliseconds|millisecond|minutes|percent|seconds|minute|second|bytes|hours|byte|hour|GiB|KiB|MiB|PiB|TiB|GB|KB|MB|PB|TB)\\b(?:(?:/| per )[A-Za-z][A-Za-z0-9]*(?:['\\-][A-Za-z0-9]+)*)*|[A-Za-z][A-Za-z0-9]*(?:['\\-][A-Za-z0-9]+)*(?:(?:/| per )[A-Za-z][A-Za-z0-9]*(?:['\\-][A-Za-z0-9]+)*)+))?",
+      "captures": {
+        "1": {
+          "name": "constant.numeric.vse"
+        },
+        "2": {
+          "name": "keyword.other.unit.vse"
+        }
+      }
+    },
+    {
+      "name": "invalid.illegal.rejected-word.vse",
+      "match": "\\b(?:May not|may not|Should|should|Shall|shall|Will|will|Can|can)\\b"
+    },
+    {
+      "name": "keyword.control.modal.vse",
+      "match": "\\b(?:Must not|must not|Must|must|May|may)\\b"
+    },
+    {
+      "name": "keyword.operator.word.vse",
+      "match": "\\b(?:Exactly one of|No faster than|exactly one of|no faster than|Concurrently|Greater than|concurrently|greater than|Eventually|Fall below|eventually|fall below|Less than|More than|less than|more than|Assuming|At least|For each|assuming|at least|for each|At most|Exactly|Exceeds|at most|exactly|exceeds|Before|Equals|Exceed|Unless|Within|before|equals|exceed|unless|within|Above|After|Below|Every|Twice|Under|Until|While|above|after|below|every|twice|under|until|while|Each|Once|When|each|once|when|And|Any|and|any|As|If|No|Or|as|if|no|or)\\b"
+    },
+    {
+      "name": "variable.parameter.vse",
+      "match": "\\b[B-HJ-Z][0-9]*\\b"
+    }
+  ]
+}

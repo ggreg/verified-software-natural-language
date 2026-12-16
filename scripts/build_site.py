@@ -3,6 +3,7 @@
 Outputs, under the chosen directory (default `_site/`):
 
     index.html                      the specification, responsive, with interactive figures
+    example.html                    the reference example, highlighted
     plan.html                       PLAN.md
     proposal.html                   the original design proposal (SPEC.html), unchanged
     SPEC.md, PLAN.md                the Markdown sources
@@ -30,6 +31,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from markdown_it import MarkdownIt
+
+from vse import highlight
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE_URL = "https://greg.0x80.net/verified-software-natural-language/"
@@ -154,6 +157,9 @@ def render_markdown(text: str, *, stacked: bool, absolute_links: bool, figures: 
                     rows[-1].append(inline(tokens[j + 1]))
             out.append(render_table(rows[0], labels, rows[1:], stacked))
             i = end + 1
+        elif token.type == "fence" and token.info.strip() == "vse":
+            out.append(f'<pre class="vse"><code>{highlight.to_html(token.content)}</code></pre>\n')
+            i += 1
         elif token.type == "html_block" and (
             m := re.match(r"<!-- figure: (\w+) -->", token.content)
         ):
@@ -255,6 +261,42 @@ def toc_html(toc: list[tuple[int, str, str]]) -> str:
     return "".join(parts)
 
 
+def example_page() -> Rendered:
+    """The reference specification and its evaluation profile, highlighted."""
+    files = [
+        ("examples/inference-platform.vse", "Specification", "specification"),
+        ("examples/inference-platform.eval.vse", "Evaluation profile", "evaluation-profile"),
+    ]
+    parts = [
+        "<h1>Reference example</h1>\n",
+        "<p>The inference platform of the design proposal, written in VSE 0.4. "
+        "The first file says what the system must do. The second says how to measure it. "
+        "All values are hypothetical.</p>\n",
+        "<p>The colors are lexical: a word is colored by what it is, not by the role it plays "
+        "in its sentence.</p>\n",
+        '<ul class="hl-legend">'
+        '<li><code class="vse-keyword">Contract</code> block kind or type noun</li>'
+        '<li><code class="vse-string">"Interactive"</code> name</li>'
+        '<li><code class="vse-modal">must</code> modal</li>'
+        '<li><code class="vse-function">at least</code> function word (section 6.1)</li>'
+        '<li><code class="vse-number">500 milliseconds</code> number and unit</li>'
+        '<li><code class="vse-variable">R</code> variable</li>'
+        '<li><code class="vse-comment">Note:</code> commentary</li>'
+        '<li><code class="vse-invalid">should</code> rejected word</li>'
+        "</ul>\n",
+    ]
+    toc = []
+    for path, title, ident in files:
+        text = (ROOT / path).read_text(encoding="utf-8")
+        toc.append((2, ident, title))
+        parts.append(
+            f'<h2 id="{ident}">{title}</h2>\n'
+            f'<p><a href="{REPO_URL}/blob/main/{path}"><code>{path}</code></a></p>\n'
+            f'<pre class="vse listing"><code>{highlight.to_html(text)}</code></pre>\n'
+        )
+    return Rendered("".join(parts), toc)
+
+
 def site_page(title: str, rendered: Rendered, *, downloads: bool, stamp: str) -> str:
     download_list = ""
     if downloads:
@@ -285,6 +327,7 @@ def site_page(title: str, rendered: Rendered, *, downloads: bool, stamp: str) ->
 <header class="topbar">
   <a class="brand" href="index.html">VSE<small>Verifiable Systems English</small></a>
   <a class="link" href="index.html">Spec</a>
+  <a class="link" href="example.html">Example</a>
   <a class="link" href="plan.html">Plan</a>
   <a class="link wide" href="proposal.html">Design proposal</a>
   <a class="link wide" href="{REPO_URL}">GitHub</a>
@@ -481,6 +524,10 @@ def main(argv: list[str] | None = None) -> int:
     web_plan = render_markdown(plan, stacked=False, absolute_links=False, figures="interactive")
     (out / "plan.html").write_text(
         site_page(f"{TITLE} — project plan", web_plan, downloads=False, stamp=stamp),
+        encoding="utf-8",
+    )
+    (out / "example.html").write_text(
+        site_page(f"{TITLE} — reference example", example_page(), downloads=False, stamp=stamp),
         encoding="utf-8",
     )
     shutil.copy(ROOT / "SPEC.html", out / "proposal.html")

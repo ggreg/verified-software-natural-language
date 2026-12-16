@@ -96,7 +96,7 @@ header   = token , { token } , COLON ;      (* the COLON is the last token on it
 
 ### 4.3 Commentary
 
-```
+```vse
 Note:
   Any text. Never parsed, never promoted to a requirement.
 ```

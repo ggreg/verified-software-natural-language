@@ -16,6 +16,7 @@ uv run pytest                        # tests
 uv run ruff check . && uv run ruff format --check .
 uv run vse check examples/*.vse      # run every compiler stage that exists; today that is layout
 uv run vse check --json FILE         # diagnostics as JSON
+uv run vse highlight FILE            # print with syntax highlighting; --html for a <pre> element
 uv run --group docs python scripts/build_site.py   # build the website, PDF and EPUB into _site/
 ```
 
@@ -30,6 +31,7 @@ The site build needs Chrome or Chromium for the PDF files. Pass `--no-pdf` to sk
 | [examples/](examples/) | Reference specification and evaluation profile for an LLM inference platform. |
 | [SPEC.html](SPEC.html) | The original design proposal: motivation, worked examples, figures. |
 | [conformance/](conformance/) | The corpus an implementation is tested against: the 41 listings of `SPEC.html`, reject cases with their diagnostic class, golden calculations, and outcome cases. |
+| [editors/](editors/) | Syntax highlighting for editors: a TextMate grammar, packaged for Visual Studio Code. |
 | [docs/implementation-plan.md](docs/implementation-plan.md) | How the software is built: architecture, design decisions, task order. |
 | [docs/reading-test/](docs/reading-test/) | A kit for testing whether reviewers read requirements the same way. Not yet run. |
 | [src/vse/](src/vse/) | The compiler. Currently the layout checker. |
