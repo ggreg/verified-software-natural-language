@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from vse import layout
+from vse import highlight, layout
 
 ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "conformance"
@@ -142,6 +142,33 @@ def test_forms_cover_every_item_of_the_example(path):
         assert entry["milestone"] in MILESTONES
         if item.kind != "sentence":
             assert entry["form"] == ("note" if item.kind == "note" else "header")
+        else:
+            # Forms that the first tokens decide are checked against the text.
+            first, second = item.tokens[0], item.tokens[1] if len(item.tokens) > 1 else None
+            named = second is not None and second.kind == "STRING"
+            expected = None
+            if first.text in ("System", "Reference", "Profile") and named:
+                expected = "root"
+            elif first.text == "Import" and named:
+                expected = "import"
+            elif named and first.text in highlight.DECLARED_KINDS:
+                expected = "declaration"
+            assert entry["form"] not in ("header", "note")
+            if expected or entry["form"] in ("root", "import", "declaration"):
+                assert entry["form"] == expected, entry
+            words = item.words()
+            if entry["form"] == "S10":
+                assert words.startswith("When ") and " must " in words and " within " in words
+            if entry["form"] == "S16":
+                assert words.startswith(("Applies to ", "Evaluate under "))
+            if entry["form"] == "S4":
+                assert words.startswith("At least ") and " must " in words
+            if entry["form"] == "S6":
+                assert " equals " in words
+            if entry["form"] in ("S3", "S5"):
+                assert " must " in words or " may " in words
+            if entry["form"] == "S1":
+                assert " is " in words or " are " in words
         if entry["form"] is None:
             assert entry["milestone"] != "M1" and entry["shape"]  # a later form says what it is
         else:
