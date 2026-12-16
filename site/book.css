@@ -15,3 +15,11 @@ th { font-family: sans-serif; }
 .status { font-family: sans-serif; font-size: 0.85em; }
 .fallback { border: 1px dashed #666666; padding: 0.5em 0.7em; margin: 1em 0; }
 .fallback strong { display: block; }
+.vse-keyword { color: #1757ac; font-weight: bold; }
+.vse-string { color: #0a6b3d; }
+.vse-number, .vse-unit { color: #9a4a00; }
+.vse-modal { color: #a3191a; font-weight: bold; }
+.vse-function { color: #6b3fa0; }
+.vse-variable { font-style: italic; }
+.vse-comment { color: #666666; font-style: italic; }
+.vse-invalid { text-decoration: underline; }

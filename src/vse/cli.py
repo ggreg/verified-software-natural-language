@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from vse import __version__, layout
+from vse import __version__, highlight, layout
 from vse.compile import compile_text
 from vse.diagnostics import render
 
@@ -70,6 +70,9 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check", help="run every compiler stage and print diagnostics")
     check.add_argument("files", nargs="+", type=Path)
     check.add_argument("--json", action="store_true", help="print diagnostics as JSON")
+    color = commands.add_parser("highlight", help="print a file with syntax highlighting")
+    color.add_argument("file", type=Path)
+    color.add_argument("--html", action="store_true", help="print an HTML <pre> element")
     only_layout = commands.add_parser("layout", help="check only the layout rules of SPEC.md 4")
     only_layout.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args(argv)
@@ -79,6 +82,17 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="backslashreplace")
     if args.command == "check":
         return _check(args.files, args.json)
+    if args.command == "highlight":
+        try:
+            text = _read(args.file)
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"{args.file}: cannot read: {error}", file=sys.stderr)
+            return 2
+        if args.html:
+            print(f'<pre class="vse"><code>{highlight.to_html(text)}</code></pre>')
+        else:
+            sys.stdout.write(highlight.to_ansi(text))
+        return 0
     return _layout(args.files)
 
 

@@ -36,7 +36,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Planned, with each form |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Planned, #35 |
 
-Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (#30), `vse.modules` with the vocabulary files (#31), `vse.format` (#41), `vse.cli`.
+Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (#30), `vse.modules` with the vocabulary files (#31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. When the term recognizer exists (#33), the word lists move to the `core` module and the highlighter reads them from there.
 
 ### 2.2 Consumers of the model
 

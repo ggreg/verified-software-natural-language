@@ -1,0 +1,23 @@
+{
+  "name": "vse-language",
+  "displayName": "Verifiable Systems English",
+  "description": "Syntax highlighting for VSE specifications (*.vse).",
+  "version": "0.0.1",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "vse",
+        "aliases": ["Verifiable Systems English", "VSE"],
+        "extensions": [".vse"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      { "language": "vse", "scopeName": "source.vse", "path": "./syntaxes/vse.tmLanguage.json" }
+    ]
+  }
+}

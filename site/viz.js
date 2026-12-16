@@ -154,7 +154,165 @@ function countItems(items) {
   return items.reduce((n, item) => n + 1 + countItems(item.children), 0);
 }
 
-if (typeof module !== "undefined") module.exports = { parseLayout, countItems, LayoutError };
+/* ---------- Syntax highlighting (mirrors src/vse/highlight.py) ---------- */
+
+const HL_MODALS = ["must not", "must", "may"];
+const HL_REJECTED = ["may not", "should", "shall", "will", "can"];
+// prettier-ignore
+const HL_FUNCTION_WORDS = [
+  "exactly one of", "no faster than", "at least", "at most", "more than", "less than",
+  "greater than", "fall below", "for each", "increase by", "every", "each", "any", "no", "exactly",
+  "exceed", "exceeds", "below", "above", "equals", "and", "or", "unless", "when", "if",
+  "while", "as", "before", "after", "concurrently", "within", "until", "eventually",
+  "assuming", "once", "twice", "under",
+];
+// prettier-ignore
+const HL_CORE_UNITS = [
+  "percentage points", "percentage point", "percent",
+  "byte", "bytes", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB",
+  "millisecond", "milliseconds", "second", "seconds", "minute", "minutes", "hour", "hours",
+];
+const hlPhrases = (words) => words.map((w) => w.split(" ")).sort((a, b) => b.length - a.length);
+const HL_GROUPS = [
+  ["invalid", hlPhrases(HL_REJECTED)],
+  ["modal", hlPhrases(HL_MODALS)],
+  ["function", hlPhrases(HL_FUNCTION_WORDS)],
+];
+const HL_UNITS = hlPhrases(HL_CORE_UNITS);
+// prettier-ignore
+const HL_DECLARED_KINDS = new Set([
+  "System", "Reference", "Profile", "Workload", "Scenario", "Flow", "Concurrency", "Policy",
+  "Dependency", "Contract", "Invariant", "Liveness", "Regression", "Termination",
+  "Measurement", "Experiment", "Evaluation", "Baseline", "Binding",
+  "Service", "Replica", "Instance", "Database", "Store", "Queue", "Scheduler", "Resource",
+  "Hardware", "Placement", "Configuration", "Tenant", "Session", "Model", "Pool", "Worker",
+  "Request class",
+]);
+const HL_VARIABLE = /^[B-HJ-Z][0-9]*$/;
+
+function highlightLine(line, startsItem) {
+  const tokens = [...line.matchAll(TOKEN)].map((match) => ({
+    kind: Object.keys(match.groups).find((k) => match.groups[k] !== undefined),
+    text: match[0],
+  }));
+  const solid = tokens.map((t, i) => i).filter((i) => tokens[i].kind !== "WS");
+  const kinds = solid.map((i) => tokens[i].kind);
+  const texts = solid.map((i) => tokens[i].text);
+  const classes = solid.map(() => null);
+  const word = (n) => {
+    if (n >= solid.length || kinds[n] !== "WORD") return null;
+    const initial = n === 0 ? startsItem : kinds[n - 1] === "PERIOD";
+    return initial ? texts[n].toLowerCase() : texts[n];
+  };
+  const match = (n, phrases) => {
+    for (const phrase of phrases) {
+      if (phrase.every((part, k) => word(n + k) === part)) return phrase.length;
+    }
+    return 0;
+  };
+  const fill = (from, to, name) => {
+    for (let i = from; i < to; i += 1) classes[i] = name;
+  };
+
+  kinds.forEach((kind, n) => {
+    if (kind === "STRING") classes[n] = "string";
+    else if (kind === "BAD") classes[n] = "invalid";
+    else if (kind === "NUMBER") classes[n] = "number";
+  });
+
+  // Keywords. A line may hold several items, so look at each run of tokens that starts one.
+  let opensNote = false;
+  const starts = solid.map((_, n) => n).filter((n) => (n === 0 ? startsItem : kinds[n - 1] === "PERIOD"));
+  starts.forEach((start, at) => {
+    const last = at === starts.length - 1;
+    const end = last ? solid.length : starts[at + 1];
+    if (kinds[start] !== "WORD") return;
+    let firstString = -1;
+    for (let n = start; n < end && firstString === -1; n += 1) if (kinds[n] === "STRING") firstString = n;
+    const named = firstString !== -1 && kinds.slice(start, firstString).every((k) => k === "WORD");
+    if (last && kinds[kinds.length - 1] === "COLON") {
+      if (end - start === 2 && texts[start] === "Note") {
+        fill(start, end, "comment");
+        opensNote = true;
+      } else if (named && texts[start] !== "On" && texts[start] !== "Repeat") {
+        fill(start, firstString, "keyword");
+      } else {
+        classes[start] = "keyword";
+      }
+    } else if (named && HL_DECLARED_KINDS.has(texts.slice(start, firstString).join(" "))) {
+      fill(start, firstString, "keyword");
+    }
+  });
+
+  const chained = (at) =>
+    at + 1 < solid.length && kinds[at + 1] === "WORD" && (texts[at] === "/" || texts[at] === "per");
+  kinds.forEach((kind, n) => {
+    if (kind !== "NUMBER") return;
+    let end = n + 1 + match(n + 1, HL_UNITS);
+    if (end === n + 1 && kinds[n + 1] === "WORD" && chained(n + 2)) end = n + 2;
+    if (end > n + 1) {
+      while (chained(end)) end += 2;
+      fill(n + 1, end, "unit");
+    }
+  });
+
+  for (let n = 0; n < solid.length; n += 1) {
+    if (classes[n] !== null || kinds[n] !== "WORD") continue;
+    let found = false;
+    for (const [name, phrases] of HL_GROUPS) {
+      const length = match(n, phrases);
+      if (length && classes.slice(n, n + length).every((c) => c === null)) {
+        fill(n, n + length, name);
+        n += length - 1;
+        found = true;
+        break;
+      }
+    }
+    if (!found && HL_VARIABLE.test(texts[n])) classes[n] = "variable";
+  }
+
+  const byToken = new Map(solid.map((index, n) => [index, classes[n]]));
+  const endsItem = kinds.length ? ["PERIOD", "COLON"].includes(kinds[kinds.length - 1]) : startsItem;
+  return { pieces: tokens.map((t, i) => [t.text, byToken.get(i) ?? null]), endsItem, opensNote };
+}
+
+/* Split text into [text, class] pieces. Joined, the pieces equal the input. */
+function highlightSegments(text) {
+  const out = [];
+  let noteIndent = null;
+  let startsItem = true;
+  let itemIndent = 0;
+  const lines = text.split("\n");
+  lines.forEach((raw, number) => {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    const ending = raw.slice(line.length) + (number < lines.length - 1 ? "\n" : "");
+    const indent = line.length - line.replace(/^ +/, "").length;
+    const blank = line.replace(/ /g, "") === "";
+    if (noteIndent !== null && (blank || indent > noteIndent)) {
+      out.push([line, blank ? null : "comment"]);
+    } else {
+      if (startsItem && !blank) itemIndent = indent;
+      const result = highlightLine(line, startsItem);
+      out.push(...result.pieces);
+      startsItem = result.endsItem;
+      // An item that starts in the middle of a line has the indentation of the one before.
+      noteIndent = result.opensNote ? itemIndent : null;
+    }
+    if (ending) out.push([ending, null]);
+  });
+  const merged = [];
+  for (const [piece, name] of out) {
+    if (!piece) continue;
+    const last = merged[merged.length - 1];
+    if (last && last[1] === name) last[0] += piece;
+    else merged.push([piece, name]);
+  }
+  return merged;
+}
+
+if (typeof module !== "undefined") {
+  module.exports = { parseLayout, countItems, LayoutError, highlightSegments };
+}
 
 /* ---------- Figures ---------- */
 
@@ -287,6 +445,27 @@ if (typeof document !== "undefined") {
       { name: "Uneven indent", text: 'Pool "Prefill":\n    Contains 2 workers.\n  Tensor parallelism is 4.\n' },
     ];
     const input = h("textarea", { class: "code", spellcheck: "false", "aria-label": "VSE source text", rows: 9 });
+    // The colored text sits behind a transparent textarea with the same metrics.
+    const layer = h("pre", { class: "code-layer vse", "aria-hidden": "true" });
+    const editor = h("div", { class: "code-edit" }, layer, input);
+    const paint = () => {
+      try {
+        const pieces = highlightSegments(input.value).map(([text, name]) =>
+          name ? h("span", { class: `vse-${name}` }, text) : text,
+        );
+        layer.replaceChildren(...pieces, input.value.endsWith("\n") ? " " : "");
+        layer.scrollTop = input.scrollTop;
+        layer.scrollLeft = input.scrollLeft;
+        editor.classList.add("painted"); // the textarea's own text is hidden only while this holds
+      } catch (error) {
+        editor.classList.remove("painted");
+        console.error(error);
+      }
+    };
+    input.addEventListener("scroll", () => {
+      layer.scrollTop = input.scrollTop;
+      layer.scrollLeft = input.scrollLeft;
+    });
     const result = verdict();
     const tree = h("div", { "aria-label": "Parsed structure" });
     const picks = presets(samples, (sample) => {
@@ -311,6 +490,7 @@ if (typeof document !== "undefined") {
         ),
       );
     const run = () => {
+      paint();
       try {
         const items = parseLayout(input.value);
         const n = countItems(items);
@@ -326,7 +506,7 @@ if (typeof document !== "undefined") {
       picks.mark("");
       run();
     });
-    body.replaceChildren(picks.el, input, result.el, tree);
+    body.replaceChildren(picks.el, editor, result.el, tree);
     input.value = samples[0].text;
     picks.mark("Valid");
     run();
