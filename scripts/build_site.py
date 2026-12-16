@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import os
 import re
 import shutil
@@ -32,7 +33,7 @@ from pathlib import Path
 
 from markdown_it import MarkdownIt
 
-from vse import highlight
+from vse import highlight, layout
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE_URL = "https://greg.0x80.net/verified-software-natural-language/"
@@ -261,6 +262,139 @@ def toc_html(toc: list[tuple[int, str, str]]) -> str:
     return "".join(parts)
 
 
+# The parts of the system figure on the example page, and the block each one shows.
+SYSTEM_NODES = {
+    "client": 'Workload "ProductionMix"',
+    "pq": 'Queue "PrefillQueue"',
+    "prefill": 'Pool "Prefill"',
+    "fabric": 'Resource "KVFabric"',
+    "dq": 'Queue "DecodeQueue"',
+    "decode": 'Pool "Decode"',
+}
+# Each step of Flow "Generate", in order: how it starts, where the request is, and the
+# other part it touches. The build fails when the flow in the example no longer matches.
+SYSTEM_STEPS = [
+    ('Admit R to "PrefillQueue"', "pq", None),
+    ('Schedule R on one worker of "Prefill"', "prefill", None),
+    ("Reserve sufficient KV-cache capacity", "prefill", None),
+    ("Allocate prompt KV-cache blocks", "prefill", None),
+    ("Process the input tokens", "prefill", None),
+    ("Reserve a destination slot", "prefill", "dq"),
+    ('Transfer the prompt KV-cache of R to "Decode" through "KVFabric"', "fabric", "decode"),
+    ("Acknowledge completion", "fabric", "decode"),
+    ("Transfer authoritative scheduling ownership", "fabric", "decode"),
+    ("Release the source copy", "fabric", "prefill"),
+    ('Enqueue R in "DecodeQueue"', "dq", None),
+    ('Schedule R on one worker of "Decode"', "decode", None),
+    ("Reserve capacity before each new", "decode", None),
+    ("Generate one output token", "decode", None),
+    ("Extend the KV-cache", "decode", None),
+    ("Stream the output token", "decode", "client"),
+    ("Complete R", "decode", "client"),
+    ("Release all resources", "decode", None),
+]
+
+
+def system_figure_data(text: str) -> dict:
+    """What the system figure shows, read from the example specification."""
+    lines = text.split("\n")
+    top = layout.parse(text)
+
+    def last_line(item: layout.Item) -> int:
+        end = item.tokens[-1].line if item.tokens else item.line
+        return max([end, *(last_line(child) for child in item.children)])
+
+    def source(item: layout.Item) -> str:
+        return " ".join(line.strip() for line in lines[item.line - 1 : last_line(item)])
+
+    blocks = {item.words(): item for item in top if item.kind == "block"}
+    nodes = {}
+    for key, header in SYSTEM_NODES.items():
+        if header not in blocks:
+            raise SystemExit(f"The example no longer declares {header}; update SYSTEM_NODES.")
+        item = blocks[header]
+        end = last_line(item)
+        kind, _, name = header.partition(" ")
+        nodes[key] = {
+            "label": ["Client", kind] if key == "client" else [name.strip('"'), kind],
+            "start": item.line,
+            "end": end,
+            "text": "\n".join(lines[item.line - 1 : end]),
+        }
+    for key in ("prefill", "decode"):
+        body = nodes[key]["text"]
+        workers = re.search(r"Contains (\d+) workers\.", body)
+        gpus = re.search(r"Each worker uses (\d+) GPUs", body)
+        if not workers or not gpus:
+            raise SystemExit(f"Cannot read the workers and GPUs of {SYSTEM_NODES[key]}.")
+        nodes[key]["workers"] = int(workers.group(1))
+        nodes[key]["gpus"] = int(gpus.group(1))
+
+    # A short fact under the name of a part. Left out when the sentence is not found.
+    notes = {
+        "client": (r"Arrival rate is ([^.]+)\.", "{}"),
+        "pq": (r"Hold at most (\d+) waiting requests\.", "at most {} waiting"),
+        "dq": (r"Hold at most (\d+) waiting requests\.", "at most {} waiting"),
+        "fabric": (r"Sustained payload budget is ([^.]+)\.", "{}"),
+    }
+    for key, (pattern, template) in notes.items():
+        match = re.search(pattern, nodes[key]["text"])
+        if match:
+            nodes[key]["note"] = template.format(match.group(1))
+
+    flow = next((i for h, i in blocks.items() if h.startswith('Flow "Generate"')), None)
+    if flow is None:
+        raise SystemExit('The example no longer declares Flow "Generate".')
+    found = []  # (item, in the Repeat loop)
+    for child in flow.children:
+        if child.kind == "sentence":
+            found.append((child, False))
+        elif child.kind == "block" and child.tokens[0].text == "Repeat":
+            if any(inner.kind != "sentence" for inner in child.children):
+                raise SystemExit(
+                    "The Repeat block of the flow has a nested block; update the figure."
+                )
+            found.extend((inner, True) for inner in child.children)
+        elif child.kind == "block" and child.words() != "On cancellation of R":
+            raise SystemExit(
+                f'Flow "Generate" has a block the figure does not know: {child.words()!r}.'
+            )
+    if len(found) != len(SYSTEM_STEPS):
+        raise SystemExit(
+            f'Flow "Generate" has {len(found)} steps on its main path and SYSTEM_STEPS has '
+            f"{len(SYSTEM_STEPS)}; update SYSTEM_STEPS."
+        )
+    steps = []
+    for (item, loop), (prefix, at, touch) in zip(found, SYSTEM_STEPS, strict=True):
+        sentence = source(item)
+        if not sentence.startswith(prefix):
+            raise SystemExit(f"Flow step {sentence!r} does not start with {prefix!r}.")
+        steps.append(
+            {
+                "text": sentence,
+                "start": item.line,
+                "end": last_line(item),
+                "at": at,
+                "touch": touch,
+                "loop": loop,
+            }
+        )
+    return {
+        "anchor": "specification-L",
+        "nodes": nodes,
+        "steps": steps,
+        "flow": {"start": flow.line, "end": last_line(flow)},
+    }
+
+
+def numbered_listing(text: str, ident: str) -> str:
+    """Highlighted text with one addressable span for each line."""
+    rows = highlight.to_html(text).split("\n")
+    return "\n".join(
+        f'<span class="ln" id="{ident}-L{n}">{row}</span>' for n, row in enumerate(rows, start=1)
+    )
+
+
 def example_page() -> Rendered:
     """The reference specification and its evaluation profile, highlighted."""
     files = [
@@ -285,14 +419,26 @@ def example_page() -> Rendered:
         '<li><code class="vse-invalid">should</code> rejected word</li>'
         "</ul>\n",
     ]
-    toc = []
+    spec_text = (ROOT / files[0][0]).read_text(encoding="utf-8")
+    data = json.dumps(system_figure_data(spec_text)).replace("</", "<\\/")
+    parts.append(
+        '<h2 id="system">The system at a glance</h2>\n'
+        '<figure class="viz" data-figure="system" id="fig-system">'
+        "<figcaption><strong>The serving path that the specification declares</strong>"
+        "<span>Select a part to read its block. Play a request to follow the steps of "
+        'Flow "Generate". The figure is built from the listing below.</span></figcaption>'
+        f'<script type="application/json">{data}</script>'
+        '<div class="viz-body"><p class="fallback">This figure is interactive and needs '
+        "JavaScript. The specification below states everything it shows.</p></div></figure>\n"
+    )
+    toc = [(2, "system", "The system at a glance")]
     for path, title, ident in files:
         text = (ROOT / path).read_text(encoding="utf-8")
         toc.append((2, ident, title))
         parts.append(
             f'<h2 id="{ident}">{title}</h2>\n'
             f'<p><a href="{REPO_URL}/blob/main/{path}"><code>{path}</code></a></p>\n'
-            f'<pre class="vse listing"><code>{highlight.to_html(text)}</code></pre>\n'
+            f'<pre class="vse listing"><code>{numbered_listing(text, ident)}</code></pre>\n'
         )
     return Rendered("".join(parts), toc)
 

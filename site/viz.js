@@ -914,12 +914,414 @@ if (typeof document !== "undefined") {
     update("Reference");
   };
 
+  /* 7. The system of the reference example ----------------------------------- */
+  figures.system = (body, figure) => {
+    const raw = figure.querySelector('script[type="application/json"]');
+    if (!raw) return;
+    const data = JSON.parse(raw.textContent);
+    const LOOPS = 3; // times the Repeat block is played
+    const STEP_MS = 1100;
+    const KEYS = ["client", "pq", "prefill", "fabric", "dq", "decode"];
+
+    // The order of play: steps before the loop, the loop LOOPS times, then the rest.
+    const seq = [];
+    const firstLoop = data.steps.findIndex((s) => s.loop);
+    data.steps.forEach((step, index) => {
+      if (!step.loop) seq.push({ index, round: 0 });
+      if (index === firstLoop) {
+        const loop = data.steps.map((s, i) => (s.loop ? i : -1)).filter((i) => i >= 0);
+        for (let round = 1; round <= LOOPS; round += 1) loop.forEach((i) => seq.push({ index: i, round }));
+      }
+    });
+    const streams = (entry) => data.steps[entry.index].loop && data.steps[entry.index].touch === "client";
+
+    let pos = -1; // index into seq; -1 before the request is submitted
+    let frac = 1; // progress of the current step, 0 to 1
+    let selected = null;
+    let frame = 0;
+    let timer = 0;
+    let playing = false;
+    let geometry = null;
+    let parts = null;
+
+    const svg = h("svg", { role: "group", "aria-label": "Diagram of the serving path" });
+    const plot = h("div", { class: "viz-plot" }, svg);
+    const caption = h("p", { class: "sys-caption", role: "status", "aria-live": "polite" });
+    const detail = h("div", { class: "sys-detail" });
+    const play = h("button", { type: "button" }, "▶ Play a request");
+    const next = h("button", { type: "button" }, "Next step");
+    const reset = h("button", { type: "button" }, "Reset");
+    const stepButtons = data.steps.map((step, index) =>
+      h(
+        "li",
+        { class: step.loop ? "in-loop" : null },
+        h("button", { type: "button", onclick: () => jump(seq.findIndex((e) => e.index === index)) }, step.text),
+      ),
+    );
+    const list = h("ol", { class: "sys-steps", "aria-label": 'Steps of Flow "Generate"' }, stepButtons);
+
+    /* Mark lines of the listing below the figure. */
+    const marked = { "ln-step": [], "ln-block": [] };
+    const mark = (name, start, end) => {
+      marked[name].forEach((el) => el.classList.remove(name));
+      marked[name] = [];
+      for (let n = start; n <= end; n += 1) {
+        const el = document.getElementById(`${data.anchor}${n}`);
+        if (el) {
+          el.classList.add(name);
+          marked[name].push(el);
+        }
+      }
+    };
+
+    const layoutFor = (W) => {
+      const tight = W < 560;
+      const gap = tight ? 14 : 34;
+      const clientW = tight ? 50 : 84;
+      const fabricW = tight ? 68 : 96;
+      const colW = (W - clientW - fabricW - 3 * gap) / 2;
+      const rowH = 86;
+      const top = 10;
+      const bottom = top + rowH + 46;
+      const ty = top + rowH / 2;
+      const by = bottom + rowH / 2;
+      const xA = clientW + gap;
+      const xB = xA + colW + gap;
+      const xF = xB + colW + gap;
+      const fx = xF + fabricW / 2;
+      const rect = {
+        client: { x: 0, y: top, w: clientW, h: bottom + rowH - top },
+        pq: { x: xA, y: top, w: colW, h: rowH },
+        prefill: { x: xB, y: top, w: colW, h: rowH },
+        fabric: { x: xF, y: ty + 24, w: fabricW, h: by - ty - 48 },
+        dq: { x: xB, y: bottom, w: colW, h: rowH },
+        decode: { x: xA, y: bottom, w: colW, h: rowH },
+      };
+      // Where the request sits when it is at a part.
+      const enter = {
+        client: [clientW, ty],
+        pq: [xA, ty],
+        prefill: [xB, ty],
+        fabric: [fx, rect.fabric.y],
+        dq: [xB + colW, by],
+        decode: [xA + colW, by],
+      };
+      const edges = [
+        [[clientW, ty], [xA, ty]],
+        [[xA + colW, ty], [xB, ty]],
+        [[xB + colW, ty], [fx, ty], [fx, rect.fabric.y]],
+        [[fx, rect.fabric.y + rect.fabric.h], [fx, by], [xB + colW, by]],
+        [[xB, by], [xA + colW, by]],
+        [[xA, by], [clientW, by]],
+      ];
+      const routes = {
+        "client>pq": [enter.client, enter.pq],
+        "pq>prefill": [enter.pq, enter.prefill],
+        "prefill>fabric": [enter.prefill, [fx, ty], enter.fabric],
+        "fabric>dq": [enter.fabric, [fx, by], enter.dq],
+        "dq>decode": [enter.dq, enter.decode],
+      };
+      return { W, H: bottom + rowH + 10, tight, rect, enter, edges, routes, stream: [[xA, by], [clientW, by]] };
+    };
+
+    /* The point at fraction t of the way along a polyline. */
+    const along = (points, t) => {
+      const lengths = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
+      let rest = t * lengths.reduce((a, b) => a + b, 0);
+      for (let i = 0; i < lengths.length; i += 1) {
+        if (rest <= lengths[i] || i === lengths.length - 1) {
+          const k = lengths[i] ? Math.min(1, rest / lengths[i]) : 1;
+          return [points[i][0] + (points[i + 1][0] - points[i][0]) * k, points[i][1] + (points[i + 1][1] - points[i][1]) * k];
+        }
+        rest -= lengths[i];
+      }
+      return points[points.length - 1];
+    };
+
+    const arrow = (points) => {
+      const [x2, y2] = points[points.length - 1];
+      const [x1, y1] = points[points.length - 2];
+      const a = Math.atan2(y2 - y1, x2 - x1);
+      const tip = (da, r) => `${x2 - r * Math.cos(a + da)},${y2 - r * Math.sin(a + da)}`;
+      return [
+        h("path", { d: `M${points.map((p) => p.join(",")).join("L")}`, class: "sys-edge" }),
+        h("path", { d: `M${x2},${y2}L${tip(0.45, 8)}L${tip(-0.45, 8)}Z`, class: "sys-head" }),
+      ];
+    };
+
+    /* Workers and their GPUs inside a pool. */
+    const workers = (box, count, gpus) => {
+      const out = [];
+      const pad = 8;
+      const gapW = 6;
+      const ww = (box.w - 2 * pad - (count - 1) * gapW) / count;
+      const wh = 36;
+      const wy = box.y + box.h - wh - 8;
+      let rows = 1;
+      let size = 0;
+      for (const r of [1, 2]) {
+        const cols = Math.ceil(gpus / r);
+        const s = Math.min(10, (ww - 8 - (cols - 1) * 3) / cols, (wh - 8 - (r - 1) * 3) / r);
+        if (s > size) [rows, size] = [r, s];
+      }
+      const cols = Math.ceil(gpus / rows);
+      for (let w = 0; w < count; w += 1) {
+        const wx = box.x + pad + w * (ww + gapW);
+        out.push(h("rect", { x: wx, y: wy, width: ww, height: wh, rx: 4, class: "sys-worker" }));
+        const gx = wx + (ww - cols * size - (cols - 1) * 3) / 2;
+        const gy = wy + (wh - rows * size - (rows - 1) * 3) / 2;
+        for (let g = 0; g < gpus; g += 1) {
+          out.push(
+            h("rect", {
+              x: gx + (g % cols) * (size + 3),
+              y: gy + Math.floor(g / cols) * (size + 3),
+              width: size,
+              height: size,
+              rx: 2,
+              class: "sys-gpu",
+            }),
+          );
+        }
+      }
+      return out;
+    };
+
+    const describe = (key) => {
+      const node = data.nodes[key];
+      const [name, kind] = node.label;
+      const extra = node.workers ? `, ${node.workers} workers with ${node.gpus} GPUs each` : node.note ? `, ${node.note}` : "";
+      return `${kind} ${name}${extra}. Show its block.`;
+    };
+
+    const build = (W) => {
+      geometry = layoutFor(W);
+      const { rect, tight } = geometry;
+      svg.setAttribute("viewBox", `0 0 ${W} ${geometry.H}`);
+      const kids = geometry.edges.flatMap(arrow);
+      const focused = KEYS.find((key) => parts && parts.nodes[key].g === document.activeElement);
+      parts = { nodes: {} };
+      for (const key of KEYS) {
+        const box = rect[key];
+        const node = data.nodes[key];
+        const [name, kind] = node.label;
+        const cx = box.x + box.w / 2;
+        const label = [
+          h("text", { x: cx, y: box.y + 18, "text-anchor": "middle", class: "strong" }, name),
+          h("text", { x: cx, y: box.y + 32, "text-anchor": "middle" }, kind),
+        ];
+        const inside = [];
+        if (node.note && node.note.length * 6 <= box.w - 8) {
+          label.push(h("text", { x: cx, y: box.y + 50, "text-anchor": "middle" }, node.note));
+        }
+        if (node.workers) {
+          inside.push(...workers(box, node.workers, node.gpus));
+        }
+        const count = key === "client" ? h("text", { x: cx, y: box.y + box.h - 28, "text-anchor": "middle", class: "strong sys-count" }, "0") : null;
+        if (count) inside.push(count, h("text", { x: cx, y: box.y + box.h - 14, "text-anchor": "middle" }, "tokens"));
+        const g = h(
+          "g",
+          {
+            class: `sys-node${tight ? " tight" : ""}`,
+            role: "button",
+            tabindex: "0",
+            "aria-label": describe(key),
+            "aria-pressed": "false",
+            onclick: () => select(key),
+            onkeydown: (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                select(key);
+              }
+            },
+          },
+          h("rect", { x: box.x, y: box.y, width: box.w, height: box.h, rx: 8, class: "sys-box" }),
+          h("rect", { x: box.x + 4, y: box.y + 4, width: box.w - 8, height: box.h - 8, rx: 5, class: "sys-ring" }),
+          label,
+          inside,
+        );
+        parts.nodes[key] = { g, count };
+        kids.push(g);
+      }
+      parts.dot = h("circle", { r: 4, class: "sys-dot" });
+      parts.token = h("circle", { r: 7, class: "sys-token" });
+      kids.push(parts.dot, parts.token);
+      svg.replaceChildren(...kids);
+      if (focused) parts.nodes[focused].g.focus({ preventScroll: true });
+      update();
+    };
+
+    const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+    const update = () => {
+      if (!parts) return;
+      const entry = pos >= 0 ? seq[pos] : null;
+      const step = entry ? data.steps[entry.index] : null;
+      const at = step ? step.at : "client";
+      const before = pos > 0 ? data.steps[seq[pos - 1].index].at : "client";
+      // The request moves during the first part of a step and then rests.
+      const move = ease(Math.min(1, frac / 0.6));
+      const route = geometry.routes[`${before}>${at}`];
+      const here = before === at || !route || move >= 1 ? geometry.enter[at] : along(route, move);
+      parts.token.setAttribute("cx", here[0]);
+      parts.token.setAttribute("cy", here[1]);
+      const sending = entry && streams(entry) && frac < 1;
+      parts.dot.style.display = sending ? "" : "none";
+      if (sending) {
+        const [x, y] = along(geometry.stream, frac);
+        parts.dot.setAttribute("cx", x);
+        parts.dot.setAttribute("cy", y);
+      }
+      const received = seq.filter((e, i) => streams(e) && (i < pos || (i === pos && frac >= 1))).length;
+      for (const [key, node] of Object.entries(parts.nodes)) {
+        node.g.classList.toggle("is-at", Boolean(step) && key === at);
+        node.g.classList.toggle("is-touch", Boolean(step) && key === step.touch);
+        node.g.classList.toggle("is-selected", key === selected);
+        node.g.setAttribute("aria-pressed", String(key === selected));
+        if (node.count) node.count.textContent = String(received);
+      }
+    };
+
+    /* Everything that changes when the step changes, not on every frame. */
+    const announce = () => {
+      const entry = pos >= 0 ? seq[pos] : null;
+      // A screen reader hears the start, a pause and the end, not every step of a play.
+      caption.setAttribute("aria-live", playing ? "off" : "polite");
+      stepButtons.forEach((li, index) => {
+        const current = Boolean(entry) && entry.index === index;
+        if (current) li.setAttribute("aria-current", "step");
+        else li.removeAttribute("aria-current");
+        if (current) {
+          // Keep the current step in view inside the list without scrolling the page.
+          const topEdge = li.offsetTop; // the list is the offset parent
+          if (topEdge < list.scrollTop) list.scrollTop = topEdge;
+          else if (topEdge + li.offsetHeight > list.scrollTop + list.clientHeight) {
+            list.scrollTop = topEdge + li.offsetHeight - list.clientHeight;
+          }
+        }
+      });
+      if (!entry) {
+        caption.textContent = "A request waits at the client. Play it, or choose a step.";
+        mark("ln-step", 1, 0);
+      } else {
+        const step = data.steps[entry.index];
+        const round = entry.round ? ` Repeat ${entry.round} of ${LOOPS} shown.` : "";
+        caption.replaceChildren(h("b", {}, `Step ${entry.index + 1} of ${data.steps.length}. `), `${step.text}${round}`);
+        mark("ln-step", step.start, step.end);
+      }
+      play.textContent = playing ? "⏸ Pause" : pos >= seq.length - 1 ? "↻ Play again" : pos >= 0 ? "▶ Continue" : "▶ Play a request";
+      next.disabled = pos >= seq.length - 1;
+    };
+
+    const stop = () => {
+      playing = false;
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+
+    const jump = (index) => {
+      stop();
+      pos = index;
+      frac = 1;
+      update();
+      announce();
+    };
+
+    const run = () => {
+      // Advance one step at a time until the end or until stopped.
+      if (pos >= seq.length - 1) {
+        stop();
+        announce();
+        return;
+      }
+      pos += 1;
+      if (reducedMotion()) {
+        frac = 1;
+        update();
+        announce();
+        timer = setTimeout(run, STEP_MS);
+        return;
+      }
+      frac = 0;
+      announce();
+      const started = performance.now();
+      const tick = (time) => {
+        frac = Math.min(1, (time - started) / STEP_MS);
+        update();
+        frame = requestAnimationFrame(frac < 1 ? tick : run);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+
+    play.addEventListener("click", () => {
+      if (playing) {
+        stop();
+        frac = 1;
+        update();
+        announce();
+        return;
+      }
+      if (pos >= seq.length - 1) pos = -1;
+      playing = true;
+      run();
+    });
+    next.addEventListener("click", () => jump(Math.min(seq.length - 1, pos + 1)));
+    reset.addEventListener("click", () => jump(-1));
+
+    const select = (key) => {
+      selected = selected === key ? null : key;
+      update();
+      if (!selected) {
+        detail.replaceChildren(h("p", { class: "sys-hint" }, "Select a part of the diagram to read the block that declares it."));
+        mark("ln-block", 1, 0);
+        return;
+      }
+      const node = data.nodes[selected];
+      const code = highlightSegments(node.text).map(([text, name]) => (name ? h("span", { class: `vse-${name}` }, text) : text));
+      const lead =
+        selected === "client"
+          ? [h("p", { class: "sys-hint" }, "The specification does not declare the client. This workload states what clients send.")]
+          : [];
+      detail.replaceChildren(
+        ...lead,
+        h("pre", { class: "vse" }, h("code", {}, code)),
+        h("p", {}, h("a", { href: `#${data.anchor}${node.start}` }, `Show in the listing, line ${node.start}`)),
+      );
+      mark("ln-block", node.start, node.end);
+    };
+
+    body.replaceChildren(
+      plot,
+      h(
+        "ul",
+        { class: "legend" },
+        h("li", {}, h("i", { class: "sys-key-token" }), "the request"),
+        h("li", {}, h("i", { class: "sys-key-at" }), "where it is"),
+        h("li", {}, h("i", { class: "sys-key-touch" }), "what the step also touches"),
+        h("li", {}, h("i", { class: "sys-key-gpu" }), "one GPU"),
+        h("li", {}, h("i", { class: "sys-key-loop" }), "step inside Repeat"),
+      ),
+      h("div", { class: "viz-row" }, play, next, reset),
+      caption,
+      h("div", { class: "sys-panels" }, list, detail),
+      h(
+        "p",
+        { class: "sys-note" },
+        `The figure plays the path without failures. It runs the Repeat block ${LOOPS} times; the example fixes the ` +
+          "output length per request class. The cancellation handler is not played.",
+      ),
+    );
+    select(null);
+    selected = null;
+    announce();
+    responsive(plot, build);
+  };
+
   /* ---------- Page behavior ---------- */
   const start = () => {
     for (const figure of document.querySelectorAll("figure.viz[data-figure]")) {
       const build = figures[figure.dataset.figure];
       const body = figure.querySelector(".viz-body");
-      if (build && body) build(body);
+      if (build && body) build(body, figure);
     }
     const toggle = document.querySelector("[data-theme-toggle]");
     if (toggle) {
