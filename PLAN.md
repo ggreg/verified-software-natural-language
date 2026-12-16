@@ -15,7 +15,7 @@ The project succeeds at M5 if all four hold:
 
 ## Status
 
-Updated 2026-12-15. The project is in M0.
+Updated 2026-12-15. M0 is open and waits on people. M1 has started.
 
 | M0 deliverable | State |
 |---|---|
@@ -30,6 +30,8 @@ Updated 2026-12-15. The project is in M0.
 | Owner decisions on Q1 to Q8 | Open (issue #15). Work proceeds on the recommendations. |
 
 M0 cannot exit until the reading test has been run and the owner has decided Q1 to Q8.
+
+M1 is broken into tasks #28 to #42. The architecture, the design decisions and the task order are in [docs/implementation-plan.md](docs/implementation-plan.md). M1 tasks start before M0 exits, for the reason given in section 5 of that file. No M1 sentence form is marked Frozen until the reading test has run.
 
 ## 2. What changed from the original roadmap
 
@@ -56,6 +58,8 @@ Estimates assume one engineer working with coding agents. They are planning figu
 | M6 | Read-only views | 2–3 weeks | M2 |
 | M7 | Simulation, GPU targets, visual editing, optimization, unbounded proof | Not scheduled | M4, M5 |
 
+How each milestone is built is in [docs/implementation-plan.md](docs/implementation-plan.md).
+
 M2, M3 and M4 are independent of each other once M1 is done. Done in sequence, M0 to M5 is roughly 16 to 23 weeks.
 
 ### M0 — Foundations and reading test
@@ -78,7 +82,7 @@ Exit evidence:
 - Reading-test report: agreement per requirement, and every disagreement traced to a specific word or rule.
 - Owner decisions on Q1 to Q8 in SPEC.md section 15 recorded.
 
-A reading-test disagreement is a defect in the language, not in the reviewer. Rules marked Frozen in SPEC.md can still change at this stage, by a recorded decision, before M1 builds on them.
+A reading-test disagreement is a defect in the language, not in the reviewer. Rules marked Frozen in SPEC.md can still change at this stage, by a recorded decision. M1 tasks may start before the test has run. A rule the test changes is then changed in the code as well, in the same pull request.
 
 ### M1 — Language core
 
@@ -208,10 +212,10 @@ SPEC.md              language definition
 PLAN.md              this plan
 examples/            reference specification and profile
 conformance/         listings/, manifest.json, reject.json, golden.json (M0); accept files with model snapshots (M1)
-src/vse/             compiler, modules, backends                     (M1 onward)
-modules/             core, performance, systems, inference           (M1)
+src/vse/             compiler and backends                           (M1 onward)
+src/vse/modules/     core, performance, systems, inference           (M1)
 tests/
-docs/                user guide                                      (M3)
+docs/                implementation plan, reading test; user guide   (M3)
 ```
 
 ## 5. Risks
@@ -224,7 +228,7 @@ docs/                user guide                                      (M3)
 | The generated formal model does not mean what the English means. | Divergence from the hand-written model in M4. | Keep the hand-written model as an oracle. Report translation validation status on every formal result. |
 | Statistical gates are miscalibrated on small runs. | Self-comparison failure rate differs from the declared level in M5. | Calibrate on the stub before any real target. Report `Inconclusive` rather than widen tolerances. |
 | The agent overreaches: accepts its own guess or approximates an inexpressible intent. | Adversarial cases in M3. | Approval is impossible through the tool interface. Rule 9 of SPEC.md section 11 is tested. |
-| Scope grows toward the full vision before the slices work. | Work starts on M7 items before M5 exits. | Each milestone has exit evidence. No milestone starts on a dependency that has not exited. |
+| Scope grows toward the full vision before the slices work. | Work starts on M7 items before M5 exits. | Each milestone has exit evidence. No milestone exits before its dependency has exited. Work on a milestone may start earlier only when the implementation plan says what waits. |
 
 ## 6. First two weeks
 
@@ -235,4 +239,4 @@ docs/                user guide                                      (M3)
 5. Write `conformance/golden.json` from SPEC.md section 14.
 6. Prepare the ten reading-test items and run the test with three reviewers.
 7. Run the authoring trial by hand and write up what the agent got wrong.
-8. Revise SPEC.md sections 5 and 6 from the findings, each change as a recorded decision, then start M1.
+8. Revise SPEC.md sections 5 and 6 from the findings, each change as a recorded decision. M1 tasks that do not freeze a rule may already be under way (docs/implementation-plan.md, section 5).

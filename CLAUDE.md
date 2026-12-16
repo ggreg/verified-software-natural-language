@@ -26,6 +26,7 @@ This project is developed continuously by AI agents. The owner reviews outcomes,
 | Language rules or semantics | `SPEC.md` and `conformance/` (`manifest.json`, `reject.json`, `golden.json`, `outcomes.json`) |
 | Layout rules | `src/vse/layout.py` and `site/viz.js` together |
 | Scope, order or exit evidence of a milestone | `PLAN.md` |
+| Architecture, a design decision, or the tasks of a milestone | `docs/implementation-plan.md` |
 | Commands, layout or setup | `README.md` |
 | How agents work here | this file |
 
