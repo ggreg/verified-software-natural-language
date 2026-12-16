@@ -140,6 +140,76 @@ def test_a_specific_count_never_becomes_another_or_the_general_one():
         q("5 prompt tokens").compare(q("5 output tokens"))
 
 
+def test_a_specific_count_cancels_against_its_general_count():
+    assert (q("100 output tokens") / q("5 tokens")).compare(q("20")) == 0
+    rate = q("8960 output tokens") / q("2 seconds")
+    assert rate.unit.dimension == R.lookup("output tokens/second").dimension
+    with pytest.raises(UnitError):  # two different specific counts do not cancel
+        (q("100 output tokens") / q("5 prompt tokens")).compare(q("20"))
+
+
+def test_narrowing_matches_base_by_base():
+    ratio = R.lookup("output tokens/prompt token")
+    for text in ("5", "5 percent", "5 tokens"):
+        with pytest.raises(UnitError):
+            R.narrow(q(text), ratio)
+    with pytest.raises(UnitError):
+        R.narrow(q("5 tokens") * q("2 tokens"), R.lookup("output tokens").per(R.lookup("second")))
+    assert R.narrow(q("500 milliseconds"), R.lookup("seconds")).value == Fraction(1, 2)
+
+
+def test_kinds_of_kinds():
+    registry = standard_registry()
+    cached = registry.add_count("cached prompt token", "cached prompt tokens", "prompt tokens")
+    for text in ("5 tokens", "5 prompt tokens"):
+        number, *unit = text.split()
+        assert registry.narrow(quantity(registry, number, unit), cached).value == 5
+    with pytest.raises(UnitError):
+        registry.narrow(quantity(registry, "5", ["output", "tokens"]), cached)
+
+
+@pytest.mark.parametrize("general", ["GiB", "hours", "percentage points", "percent", "furlongs"])
+def test_only_a_count_can_be_generalized(general):
+    registry = standard_registry()
+    with pytest.raises(UnitError):
+        registry.add_count("blob", "blobs", kind_of=general)
+    assert registry.parse(["blobs"]) is None  # a failed declaration leaves nothing behind
+
+
+def test_a_failed_declaration_changes_nothing():
+    registry = standard_registry()
+    with pytest.raises(UnitError):
+        registry.add_count("datum", "bytes", kind_of="tokens")
+    assert registry.parse(["datum"]) is None
+    registry.add_count("datum", "data", kind_of="tokens")  # the name is still free
+
+
+def test_percent_is_not_part_of_a_rate():
+    assert R.parse(["percent", "/", "second"])[1] == 1
+    assert R.parse(["requests", "per", "percent"])[1] == 1
+    with pytest.raises(UnitError):
+        R.lookup("percent/second")
+
+
+def test_floating_point_is_refused():
+    with pytest.raises(TypeError):
+        Quantity(0.1)
+    with pytest.raises(TypeError):
+        q("5 seconds") * 0.1
+    with pytest.raises(TypeError):
+        q("5 seconds") / 0.5
+    with pytest.raises(UnitError):
+        q("5 seconds") + 5
+
+
+def test_unit_equality_ignores_the_text():
+    assert (q("5 GiB") * q("2")).unit != R.lookup("GiB")  # bytes, a different factor
+    assert (q("5 bytes") * q("2")).unit == R.lookup("bytes")
+    assert q("1 GiB") != q("1024 MiB") and q("1 GiB").compare(q("1024 MiB")) == 0
+    with pytest.raises(UnitError):
+        R.lookup("GiB").per(R.lookup("requests/second"))  # only a unit-term follows "/"
+
+
 # ---- Percent, relative change, logical and physical -----------------------------------
 
 
@@ -162,6 +232,8 @@ def test_logical_and_physical_quantities_do_not_mix():
     for operation in (logical.compare, logical.__add__, logical.__mul__):
         with pytest.raises(UnitError):
             operation(physical)
+    half = Quantity(Fraction(5), R.lookup("GiB"), "logical") / logical
+    assert half.nature is None and half.compare(q("50 percent")) == 0
     assert (logical * 2).nature == "logical"
     assert (logical * q("20 requests/second")).nature == "logical"
 
@@ -179,17 +251,20 @@ def test_golden_unit_conversions():
     gb = q("140 GB")
     assert gb.value == GOLDEN["weights-gb"]["expected"]
     gib = gb.to(R.lookup("GiB"))
-    assert round(float(gib.value), 2) == GOLDEN["weights-gib"]["expected"]
-    assert (
-        round(float((gb / 4).to(R.lookup("GiB")).value), 2)
-        == (GOLDEN["weight-shard-gib"]["expected"])
-    )
+    assert gib.value == Fraction(140 * 10**9, 2**30)
+    # The table gives these two to two decimals. Round the exact value, not a float.
+    assert round(gib.value, 2) == Fraction(str(GOLDEN["weights-gib"]["expected"]))
+    shard = (gb / 4).to(R.lookup("GiB")).value
+    assert round(shard, 2) == Fraction(str(GOLDEN["weight-shard-gib"]["expected"]))
     per_token = q(f"{GOLDEN['kv-bytes-per-token']['expected']} bytes/token")
     assert per_token.to(R.lookup("KiB/token")).value == GOLDEN["kv-kib-per-token"]["expected"]
     per_gpu = (per_token / q("4 GPUs")).to(R.lookup("KiB/token/GPU"))
     assert per_gpu.value == GOLDEN["kv-kib-per-token-per-gpu"]["expected"]
     payload = (q("2048 tokens") * per_token).to(R.lookup("GiB"))
     assert payload.value == Fraction(str(GOLDEN["payload-interactive"]["expected"]))
+    # The example multiplies an input token count, in prompt tokens, by bytes per token.
+    prompt = (q("2048 prompt tokens") * per_token).to(R.lookup("GiB"))
+    assert prompt.value == payload.value
     demand = q("20 requests/second") * q("1.25 GiB/request")
     assert demand.to(R.lookup("GiB/second")).value == GOLDEN["demand-reference"]["expected"]
     assert demand.compare(q("40 GiB/second")) == -1
@@ -202,6 +277,7 @@ def test_golden_unit_conversions():
 def test_canonical_text():
     assert str(q("50_000 requests")) == "50,000 requests"
     assert str(q("1 request")) == "1 request"
+    assert str(q("1 request/second")) == "1 request/second"
     assert str(q("99%")) == "99 percent"
     assert str(q("40.625 GiB/second")) == "40.625 GiB/second"
     assert str(q("20 requests/second") * q("1.25 GiB/request")) == "26,843,545,600 bytes/second"

@@ -12,7 +12,7 @@ diagnostic and UndefinedError into the `Undefined` outcome.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 
 
@@ -24,22 +24,45 @@ class UndefinedError(Exception):
     """The value has no meaning, such as a change relative to zero."""
 
 
-@dataclass(frozen=True, order=True)
+@dataclass(frozen=True)
 class Base:
-    """A base dimension, named by the unit that measures it."""
+    """A base dimension, named by the unit that measures it.
+
+    A count may be a kind of a more general count: prompt tokens are a kind of tokens.
+    """
 
     singular: str
     plural: str
+    kind_of: Base | None = None
+
+    def ancestors(self) -> list[Base]:
+        out, base = [], self.kind_of
+        while base is not None:
+            out.append(base)
+            base = base.kind_of
+        return out
 
 
-Dimension = tuple[tuple[Base, int], ...]  # sorted, no zero exponents
+Dimension = tuple[tuple[Base, int], ...]  # sorted by name, no zero exponents
 
 
 def _combine(a: Dimension, b: Dimension, sign: int) -> Dimension:
+    """Multiply (sign 1) or divide (sign -1) two dimensions.
+
+    A specific count cancels against its general count (SPEC.md 7): prompt tokens times
+    bytes per token gives bytes.
+    """
     powers = dict(a)
     for base, exponent in b:
         powers[base] = powers.get(base, 0) + sign * exponent
-    return tuple(sorted((base, e) for base, e in powers.items() if e))
+    for base in list(powers):
+        for general in base.ancestors():
+            mine, theirs = powers.get(base, 0), powers.get(general, 0)
+            if mine * theirs < 0:
+                cancelled = min(abs(mine), abs(theirs)) * (1 if mine > 0 else -1)
+                powers[base] = mine - cancelled
+                powers[general] = theirs + cancelled
+    return tuple(sorted(((b, e) for b, e in powers.items() if e), key=lambda p: p[0].singular))
 
 
 def _symbol(dimension: Dimension) -> str:
@@ -51,16 +74,22 @@ def _symbol(dimension: Dimension) -> str:
 
 @dataclass(frozen=True)
 class Unit:
-    symbol: str  # as written after a number: "GiB", "requests/second"
+    """Two units are equal when their factor and dimension are. The text is not compared."""
+
+    symbol: str = field(compare=False)  # as written after a number: "GiB", "requests/second"
     factor: Fraction  # one of this unit, in base units
     dimension: Dimension
-    singular: str = ""  # as written after "/" or "per": "request"
+    singular: str = field(default="", compare=False)  # as written after "/" or "per"
 
-    def __truediv__(self, other: Unit) -> Unit:
+    def per(self, term: Unit) -> Unit:
+        """This unit divided by one unit-term, as the rate syntax of SPEC.md 7 writes it."""
+        if not term.singular or "/" in term.singular:
+            raise UnitError(f"'{term.symbol}' cannot follow '/' or 'per'")
         return Unit(
-            f"{self.symbol}/{other.singular or other.symbol}",
-            self.factor / other.factor,
-            _combine(self.dimension, other.dimension, -1),
+            f"{self.symbol}/{term.singular}",
+            self.factor / term.factor,
+            _combine(self.dimension, term.dimension, -1),
+            f"{self.singular}/{term.singular}" if self.singular else "",
         )
 
     def __str__(self) -> str:
@@ -84,7 +113,7 @@ class Registry:
 
     def __init__(self) -> None:
         self._units: dict[tuple[str, ...], Unit] = {}
-        self._general: dict[Base, Base] = {}  # a specific count -> the count it is a kind of
+        self._counts: dict[Base, Unit] = {}
         self._longest = 1
         scale = [("byte", "bytes", 1)]
         scale += [(n, n, 10 ** (3 * (i + 1))) for i, n in enumerate(("KB", "MB", "GB", "TB", "PB"))]
@@ -106,24 +135,28 @@ class Registry:
 
     def _add(self, singular: str, plural: str, factor: Fraction, dimension: Dimension) -> Unit:
         unit = Unit(plural, factor, dimension, singular)
-        for name in {singular, plural}:
-            words = tuple(name.split(" "))
+        names = [tuple(name.split(" ")) for name in {singular, plural}]
+        for words in names:  # check every name before changing anything
             if words in self._units:
                 # SPEC.md 7: core definitions cannot be redefined. Neither can a count.
-                raise UnitError(f"the unit '{name}' is already defined")
+                raise UnitError(f"the unit '{' '.join(words)}' is already defined")
+        for words in names:
             self._units[words] = unit
             self._longest = max(self._longest, len(words))
         return unit
 
     def add_count(self, singular: str, plural: str, kind_of: str | None = None) -> Unit:
         """Declare a kind of count. `kind_of` names a more general count it narrows."""
-        base = Base(singular, plural)
+        general = None
         if kind_of is not None:
-            general = self.lookup(kind_of)
-            if len(general.dimension) != 1 or general.dimension[0][1] != 1:
+            named = self._units.get(tuple(kind_of.split(" ")))
+            general = next((b for b, u in self._counts.items() if u == named), None)
+            if general is None:
                 raise UnitError(f"'{kind_of}' is not a count")
-            self._general[base] = general.dimension[0][0]
-        return self._add(singular, plural, Fraction(1), ((base, 1),))
+        base = Base(singular, plural, general)
+        unit = self._add(singular, plural, Fraction(1), ((base, 1),))
+        self._counts[base] = unit
+        return unit
 
     def parse(self, words: Sequence[str]) -> tuple[Unit, int] | None:
         """Read the longest unit at the start of `words`: token texts, with "/" as a token.
@@ -136,11 +169,12 @@ class Registry:
         if found is None:
             return None
         unit, used = found
-        while used < len(words) and words[used] in ("/", "per"):
+        # Percent is a ratio, not a unit-term: it neither starts nor joins a rate.
+        while unit is not PERCENT and used < len(words) and words[used] in ("/", "per"):
             following = self._term(words, used + 1)
-            if following is None:
+            if following is None or following[0] is PERCENT:
                 break
-            unit, used = unit / following[0], used + 1 + following[1]
+            unit, used = unit.per(following[0]), used + 1 + following[1]
         return unit, used
 
     def _term(self, words: Sequence[str], start: int) -> tuple[Unit, int] | None:
@@ -158,29 +192,26 @@ class Registry:
             raise UnitError(f"'{text}' is not a unit")
         return found[0]
 
-    def _generalize(self, dimension: Dimension) -> Dimension:
-        out: Dimension = ()
-        for base, exponent in dimension:
-            out = _combine(out, ((self._general.get(base, base), exponent),), 1)
-        return out
-
     def narrow(self, quantity: Quantity, unit: Unit) -> Quantity:
         """Convert, also accepting a general count where a specific one is expected.
 
         "2048 tokens" is accepted where prompt tokens are expected. Output tokens are not:
-        a specific count never converts to a different specific count.
+        a specific count never converts to a different specific count, or to the general one.
+        Each base of the quantity must match one base of the target with the same exponent:
+        the same base, or a kind of it.
         """
-        if quantity.unit.dimension == unit.dimension:
-            return quantity.to(unit)
-        target = dict(unit.dimension)
-        same_shape = self._generalize(quantity.unit.dimension) == self._generalize(unit.dimension)
-        specific_kept = all(
-            target.get(base) == exponent
-            for base, exponent in quantity.unit.dimension
-            if base in self._general
-        )
-        if not (same_shape and specific_kept):
-            raise UnitError(f"{quantity.unit.symbol or 'a number'} is not {unit.symbol}")
+        wanted = list(unit.dimension)
+        for base, exponent in quantity.unit.dimension:
+            exact = [w for w in wanted if w == (base, exponent)]
+            kinds = [w for w in wanted if w[1] == exponent and base in w[0].ancestors()]
+            if not exact and not kinds:
+                wanted = None
+                break
+            wanted.remove((exact or kinds)[0])
+        if wanted != []:
+            raise UnitError(
+                f"{quantity.unit.symbol or 'a number'} is not {unit.symbol or 'a number'}"
+            )
         return Quantity(quantity.base / unit.factor, unit, quantity.nature)
 
 
@@ -203,6 +234,13 @@ def standard_registry() -> Registry:
 Number = int | Fraction
 
 
+def _exact(value: Number) -> Fraction:
+    """Refuse floating point. Every value in the compiler is an exact rational."""
+    if isinstance(value, float) or not isinstance(value, int | Fraction):
+        raise TypeError(f"a quantity needs an exact number, not {type(value).__name__}")
+    return Fraction(value)
+
+
 @dataclass(frozen=True)
 class Quantity:
     """A value with a unit. `nature` is "logical", "physical" or None (SPEC.md 7)."""
@@ -214,7 +252,7 @@ class Quantity:
     def __post_init__(self) -> None:
         if self.nature not in (None, "logical", "physical"):
             raise ValueError(f"unknown nature: {self.nature}")
-        object.__setattr__(self, "value", Fraction(self.value))
+        object.__setattr__(self, "value", _exact(self.value))
 
     @property
     def base(self) -> Fraction:
@@ -227,6 +265,8 @@ class Quantity:
         return Quantity(self.base / unit.factor, unit, self.nature)
 
     def _same_kind(self, other: Quantity, verb: str) -> None:
+        if not isinstance(other, Quantity):
+            raise UnitError(f"cannot {verb} a quantity and a bare Python number")
         if other.unit.dimension != self.unit.dimension:
             raise UnitError(
                 f"cannot {verb} {self.unit.symbol or 'a number'} "
@@ -238,10 +278,11 @@ class Quantity:
                 f"a {other.nature or 'plain'} quantity"
             )
 
-    def _nature_with(self, other: Quantity) -> str | None:
+    def _nature_with(self, other: Quantity, dimension: Dimension) -> str | None:
         if self.nature and other.nature and self.nature != other.nature:
             raise UnitError("cannot combine a logical quantity with a physical quantity")
-        return self.nature or other.nature
+        # A ratio of two quantities of one nature is a plain number: 5 GiB of 10 GiB is half.
+        return (self.nature or other.nature) if dimension else None
 
     def __add__(self, other: Quantity) -> Quantity:
         self._same_kind(other, "add")
@@ -253,9 +294,10 @@ class Quantity:
 
     def __mul__(self, other: Quantity | Number) -> Quantity:
         if not isinstance(other, Quantity):
-            return Quantity(self.value * other, self.unit, self.nature)
+            return Quantity(self.value * _exact(other), self.unit, self.nature)
         dimension = _combine(self.unit.dimension, other.unit.dimension, 1)
-        return Quantity(self.base * other.base, base_unit(dimension), self._nature_with(other))
+        nature = self._nature_with(other, dimension)
+        return Quantity(self.base * other.base, base_unit(dimension), nature)
 
     __rmul__ = __mul__
 
@@ -263,14 +305,19 @@ class Quantity:
         if not isinstance(other, Quantity):
             if other == 0:
                 raise UndefinedError("division by zero")
-            return Quantity(self.value / other, self.unit, self.nature)
+            return Quantity(self.value / _exact(other), self.unit, self.nature)
         if other.value == 0:
             raise UndefinedError("division by zero")
         dimension = _combine(self.unit.dimension, other.unit.dimension, -1)
-        return Quantity(self.base / other.base, base_unit(dimension), self._nature_with(other))
+        nature = self._nature_with(other, dimension)
+        return Quantity(self.base / other.base, base_unit(dimension), nature)
 
     def compare(self, other: Quantity) -> int:
-        """-1, 0 or 1 after conversion. Comparing different dimensions is an error."""
+        """-1, 0 or 1 after conversion. Comparing different dimensions is an error.
+
+        Use this, not `==`, to ask whether two quantities are the same amount: `==` is
+        structural, so 1 GiB and 1024 MiB are different values that compare as 0.
+        """
         self._same_kind(other, "compare")
         return (self.base > other.base) - (self.base < other.base)
 

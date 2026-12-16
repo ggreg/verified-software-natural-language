@@ -273,7 +273,7 @@ unit     = unit-term , { ( "/" | "per" ) , unit-term } ;
 - Bytes: 1 GB = 10⁹ bytes, 1 GiB = 2³⁰ bytes, 1 KiB = 2¹⁰ bytes. These are core definitions. A specification cannot redefine them.
 - Time: milliseconds, seconds, minutes, hours. Rates use `/` or `per`.
 - Counts are typed by what they count. Requests, output tokens, prompt tokens, GPUs, workers and replicas are distinct dimensions. Converting requests/second to tokens/second needs a named mean taken over the same population.
-- A count may be declared as a kind of a more general count. Prompt tokens and output tokens are kinds of tokens. A quantity in the general count is accepted where a specific one is expected: `Input length is 2048 tokens.` A specific count never converts to another specific count, or back to the general one.
+- A count may be declared as a kind of a more general count. Prompt tokens and output tokens are kinds of tokens. A quantity in the general count is accepted where a specific one is expected: `Input length is 2048 tokens.` A specific count never converts to another specific count, or back to the general one. In a product or quotient, a specific count cancels against its general count: prompt tokens multiplied by bytes per token gives bytes.
 - `99%` and `99 percent` are the same. Percent of a value and percentage points are distinct.
 - Number words zero to twelve are accepted in cardinality positions. Quantities with units use digits.
 - Probabilities of the classes of one workload must sum to exactly 100 percent.
