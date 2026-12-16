@@ -31,6 +31,8 @@ Updated 2026-12-15. The project is in M0.
 
 M0 cannot exit until the reading test has been run and the owner has decided Q1 to Q8.
 
+M1 is broken into tasks #28 to #42. The architecture, the design decisions and the task order are in [docs/implementation-plan.md](docs/implementation-plan.md). M1 tasks start before M0 exits, for the reason given in section 5 of that file. No M1 sentence form is marked Frozen until the reading test has run.
+
 ## 2. What changed from the original roadmap
 
 | Original (`SPEC.html` §13) | This plan | Why |
@@ -55,6 +57,8 @@ Estimates assume one engineer working with coding agents. They are planning figu
 | M5 | Empirical verification slice | 4–6 weeks | M1, M2 |
 | M6 | Read-only views | 2–3 weeks | M2 |
 | M7 | Simulation, GPU targets, visual editing, optimization, unbounded proof | Not scheduled | M4, M5 |
+
+How each milestone is built is in [docs/implementation-plan.md](docs/implementation-plan.md).
 
 M2, M3 and M4 are independent of each other once M1 is done. Done in sequence, M0 to M5 is roughly 16 to 23 weeks.
 
@@ -211,7 +215,7 @@ conformance/         listings/, manifest.json, reject.json, golden.json (M0); ac
 src/vse/             compiler, modules, backends                     (M1 onward)
 modules/             core, performance, systems, inference           (M1)
 tests/
-docs/                user guide                                      (M3)
+docs/                implementation plan, reading test; user guide   (M3)
 ```
 
 ## 5. Risks
@@ -224,7 +228,7 @@ docs/                user guide                                      (M3)
 | The generated formal model does not mean what the English means. | Divergence from the hand-written model in M4. | Keep the hand-written model as an oracle. Report translation validation status on every formal result. |
 | Statistical gates are miscalibrated on small runs. | Self-comparison failure rate differs from the declared level in M5. | Calibrate on the stub before any real target. Report `Inconclusive` rather than widen tolerances. |
 | The agent overreaches: accepts its own guess or approximates an inexpressible intent. | Adversarial cases in M3. | Approval is impossible through the tool interface. Rule 9 of SPEC.md section 11 is tested. |
-| Scope grows toward the full vision before the slices work. | Work starts on M7 items before M5 exits. | Each milestone has exit evidence. No milestone starts on a dependency that has not exited. |
+| Scope grows toward the full vision before the slices work. | Work starts on M7 items before M5 exits. | Each milestone has exit evidence. No milestone exits before its dependency has exited. Work on a milestone may start earlier only when the implementation plan says what waits. |
 
 ## 6. First two weeks
 
