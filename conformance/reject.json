@@ -234,6 +234,15 @@
       "checked_by": "sentence-forms",
       "source": "SPEC.html §10",
       "decided_in": "M1"
+    },
+    {
+      "id": "wrong-token-kind",
+      "text": "Workload \"W\":\n  Request class \"A\":\n    Input length is 2048 output tokens.",
+      "class": "TypeError",
+      "rule": "SPEC.md 7, general and specific counts",
+      "checked_by": "sentence-forms",
+      "source": "new",
+      "decided_in": "M1"
     }
   ]
 }
