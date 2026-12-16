@@ -921,14 +921,7 @@ if (typeof document !== "undefined") {
     const data = JSON.parse(raw.textContent);
     const LOOPS = 3; // times the Repeat block is played
     const STEP_MS = 1100;
-    const LABELS = {
-      client: ["Client", "Workload"],
-      pq: ["PrefillQueue", "Queue"],
-      prefill: ["Prefill", "Pool"],
-      fabric: ["KVFabric", "Resource"],
-      dq: ["DecodeQueue", "Queue"],
-      decode: ["Decode", "Pool"],
-    };
+    const KEYS = ["client", "pq", "prefill", "fabric", "dq", "decode"];
 
     // The order of play: steps before the loop, the loop LOOPS times, then the rest.
     const seq = [];
@@ -1095,7 +1088,7 @@ if (typeof document !== "undefined") {
 
     const describe = (key) => {
       const node = data.nodes[key];
-      const [name, kind] = LABELS[key];
+      const [name, kind] = node.label;
       const extra = node.workers ? `, ${node.workers} workers with ${node.gpus} GPUs each` : node.note ? `, ${node.note}` : "";
       return `${kind} ${name}${extra}. Show its block.`;
     };
@@ -1105,11 +1098,12 @@ if (typeof document !== "undefined") {
       const { rect, tight } = geometry;
       svg.setAttribute("viewBox", `0 0 ${W} ${geometry.H}`);
       const kids = geometry.edges.flatMap(arrow);
+      const focused = KEYS.find((key) => parts && parts.nodes[key].g === document.activeElement);
       parts = { nodes: {} };
-      for (const key of Object.keys(LABELS)) {
+      for (const key of KEYS) {
         const box = rect[key];
         const node = data.nodes[key];
-        const [name, kind] = LABELS[key];
+        const [name, kind] = node.label;
         const cx = box.x + box.w / 2;
         const label = [
           h("text", { x: cx, y: box.y + 18, "text-anchor": "middle", class: "strong" }, name),
@@ -1141,6 +1135,7 @@ if (typeof document !== "undefined") {
             },
           },
           h("rect", { x: box.x, y: box.y, width: box.w, height: box.h, rx: 8, class: "sys-box" }),
+          h("rect", { x: box.x + 4, y: box.y + 4, width: box.w - 8, height: box.h - 8, rx: 5, class: "sys-ring" }),
           label,
           inside,
         );
@@ -1151,6 +1146,7 @@ if (typeof document !== "undefined") {
       parts.token = h("circle", { r: 7, class: "sys-token" });
       kids.push(parts.dot, parts.token);
       svg.replaceChildren(...kids);
+      if (focused) parts.nodes[focused].g.focus({ preventScroll: true });
       update();
     };
 
@@ -1188,6 +1184,8 @@ if (typeof document !== "undefined") {
     /* Everything that changes when the step changes, not on every frame. */
     const announce = () => {
       const entry = pos >= 0 ? seq[pos] : null;
+      // A screen reader hears the start, a pause and the end, not every step of a play.
+      caption.setAttribute("aria-live", playing ? "off" : "polite");
       stepButtons.forEach((li, index) => {
         const current = Boolean(entry) && entry.index === index;
         if (current) li.setAttribute("aria-current", "step");
@@ -1300,6 +1298,7 @@ if (typeof document !== "undefined") {
         h("li", {}, h("i", { class: "sys-key-at" }), "where it is"),
         h("li", {}, h("i", { class: "sys-key-touch" }), "what the step also touches"),
         h("li", {}, h("i", { class: "sys-key-gpu" }), "one GPU"),
+        h("li", {}, h("i", { class: "sys-key-loop" }), "step inside Repeat"),
       ),
       h("div", { class: "viz-row" }, play, next, reset),
       caption,

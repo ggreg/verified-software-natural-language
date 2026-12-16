@@ -274,17 +274,17 @@ SYSTEM_NODES = {
 # Each step of Flow "Generate", in order: how it starts, where the request is, and the
 # other part it touches. The build fails when the flow in the example no longer matches.
 SYSTEM_STEPS = [
-    ("Admit R to", "pq", None),
+    ('Admit R to "PrefillQueue"', "pq", None),
     ('Schedule R on one worker of "Prefill"', "prefill", None),
     ("Reserve sufficient KV-cache capacity", "prefill", None),
     ("Allocate prompt KV-cache blocks", "prefill", None),
     ("Process the input tokens", "prefill", None),
     ("Reserve a destination slot", "prefill", "dq"),
-    ("Transfer the prompt KV-cache", "fabric", None),
+    ('Transfer the prompt KV-cache of R to "Decode" through "KVFabric"', "fabric", "decode"),
     ("Acknowledge completion", "fabric", "decode"),
     ("Transfer authoritative scheduling ownership", "fabric", "decode"),
     ("Release the source copy", "fabric", "prefill"),
-    ("Enqueue R in", "dq", None),
+    ('Enqueue R in "DecodeQueue"', "dq", None),
     ('Schedule R on one worker of "Decode"', "decode", None),
     ("Reserve capacity before each new", "decode", None),
     ("Generate one output token", "decode", None),
@@ -314,7 +314,9 @@ def system_figure_data(text: str) -> dict:
             raise SystemExit(f"The example no longer declares {header}; update SYSTEM_NODES.")
         item = blocks[header]
         end = last_line(item)
+        kind, _, name = header.partition(" ")
         nodes[key] = {
+            "label": ["Client", kind] if key == "client" else [name.strip('"'), kind],
             "start": item.line,
             "end": end,
             "text": "\n".join(lines[item.line - 1 : end]),
@@ -348,7 +350,15 @@ def system_figure_data(text: str) -> dict:
         if child.kind == "sentence":
             found.append((child, False))
         elif child.kind == "block" and child.tokens[0].text == "Repeat":
-            found.extend((inner, True) for inner in child.children if inner.kind == "sentence")
+            if any(inner.kind != "sentence" for inner in child.children):
+                raise SystemExit(
+                    "The Repeat block of the flow has a nested block; update the figure."
+                )
+            found.extend((inner, True) for inner in child.children)
+        elif child.kind == "block" and child.words() != "On cancellation of R":
+            raise SystemExit(
+                f'Flow "Generate" has a block the figure does not know: {child.words()!r}.'
+            )
     if len(found) != len(SYSTEM_STEPS):
         raise SystemExit(
             f'Flow "Generate" has {len(found)} steps on its main path and SYSTEM_STEPS has '
