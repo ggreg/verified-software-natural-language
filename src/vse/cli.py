@@ -3,26 +3,26 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from vse import __version__, layout
+from vse.compile import compile_text
+from vse.diagnostics import render
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="vse", description="Verifiable Systems English tools")
-    parser.add_argument("--version", action="version", version=__version__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    check = commands.add_parser("layout", help="check the layout rules of SPEC.md section 4")
-    check.add_argument("files", nargs="+", type=Path)
-    args = parser.parse_args(argv)
+def _read(path: Path) -> str:
+    # newline="" keeps line endings as written, so the file is checked as it is stored.
+    with path.open(encoding="utf-8", newline="") as source:
+        return source.read()
 
+
+def _layout(files: list[Path]) -> int:
     failures = 0
-    for path in args.files:
+    for path in files:
         try:
-            # newline="" keeps line endings as written, so the file is checked as it is stored.
-            with path.open(encoding="utf-8", newline="") as source:
-                items = layout.parse(source.read())
+            items = layout.parse(_read(path))
         except layout.LayoutError as error:
             failures += 1
             print(f"{path}:{error}", file=sys.stderr)
@@ -32,6 +32,49 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"{path}: ok, {layout.count(items)} items")
     return 1 if failures else 0
+
+
+def _check(files: list[Path], as_json: bool) -> int:
+    """Exit 0 when no file has a diagnostic, 1 when one has, 2 when a file cannot be read."""
+    status = 0
+    report = []
+    for path in files:
+        try:
+            text = _read(path)
+        except (OSError, UnicodeDecodeError) as error:
+            status = 2
+            print(f"{path}: cannot read: {error}", file=sys.stderr)
+            continue
+        result = compile_text(text)
+        if result.diagnostics:
+            status = max(status, 1)
+        if as_json:
+            entry = {"file": str(path), "items": layout.count(result.items)}
+            entry["diagnostics"] = [d.to_json() for d in result.diagnostics]
+            report.append(entry)
+        elif result.ok:
+            print(f"{path}: ok, {layout.count(result.items)} items")
+        else:
+            for diagnostic in result.diagnostics:
+                print(render(diagnostic, text, str(path)))
+    if as_json:
+        print(json.dumps(report, indent=2))
+    return status
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="vse", description="Verifiable Systems English tools")
+    parser.add_argument("--version", action="version", version=__version__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check", help="run every compiler stage and print diagnostics")
+    check.add_argument("files", nargs="+", type=Path)
+    check.add_argument("--json", action="store_true", help="print diagnostics as JSON")
+    only_layout = commands.add_parser("layout", help="check only the layout rules of SPEC.md 4")
+    only_layout.add_argument("files", nargs="+", type=Path)
+    args = parser.parse_args(argv)
+    if args.command == "check":
+        return _check(args.files, args.json)
+    return _layout(args.files)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,8 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync                              # install
 uv run pytest                        # tests
 uv run ruff check . && uv run ruff format --check .
-uv run vse layout examples/*.vse     # check layout rules
+uv run vse check examples/*.vse      # run every compiler stage that exists; today that is layout
+uv run vse check --json FILE         # diagnostics as JSON
 uv run --group docs python scripts/build_site.py   # build the website, PDF and EPUB into _site/
 ```
 

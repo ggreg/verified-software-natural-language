@@ -28,11 +28,12 @@ TOKEN = re.compile(
 class LayoutError(Exception):
     """A violation of SPEC.md section 4. Reported as the NoParse diagnostic class."""
 
-    def __init__(self, line: int, column: int, message: str) -> None:
+    def __init__(self, line: int, column: int, message: str, length: int = 1) -> None:
         super().__init__(f"{line}:{column}: {message}")
         self.line = line
         self.column = column
         self.message = message
+        self.length = length  # code points the violation covers, for the diagnostic span
 
 
 @dataclass(frozen=True)
@@ -113,7 +114,10 @@ def _flat_items(text: str) -> list[Item]:
                 indent = token.column - 1 if first_on_line else items[-1].indent
                 if token.kind == "WORD" and token.text[0].islower():
                     raise LayoutError(
-                        token.line, token.column, "the first word of an item is capitalized"
+                        token.line,
+                        token.column,
+                        "the first word of an item is capitalized",
+                        len(token.text),
                     )
                 current = Item("sentence", token.line, indent)
             if token.kind == "PERIOD":
