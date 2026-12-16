@@ -254,7 +254,6 @@ body.print.mobile pre { white-space: pre-wrap; font-size: 0.8em; }
 .vse-variable { font-style: italic; }
 .vse-comment { color: var(--hl-comment); font-style: italic; }
 .vse-invalid { text-decoration: underline wavy var(--critical); text-decoration-skip-ink: none; }
-pre.vse.listing { max-height: none; }
 .code-edit { position: relative; }
 .code-edit .code-layer, .code-edit textarea.code {
   margin: 0; padding: 0.7rem 0.8rem; border: 1px solid var(--axis); border-radius: 8px;
@@ -262,7 +261,14 @@ pre.vse.listing { max-height: none; }
   font: 0.875em/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0;
 }
 .code-edit .code-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-color: transparent; background: var(--code-bg); }
-.code-edit textarea.code { position: relative; display: block; background: transparent; color: transparent; caret-color: var(--ink); overflow: auto; }
+.code-edit textarea.code { position: relative; display: block; overflow: auto; }
+.code-edit .code-layer { visibility: hidden; }
+.code-edit.painted .code-layer { visibility: visible; }
+.code-edit.painted textarea.code { background: transparent; color: transparent; caret-color: var(--ink); }
+@media (forced-colors: active) {
+  /* The system paints the textarea's text itself. Hide the colored copy so it is not drawn twice. */
+  .code-edit.painted .code-layer { visibility: hidden; }
+}
 .code-edit textarea.code::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .hl-legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.9rem; color: var(--ink-2, inherit); }
 .hl-legend code { margin-right: 0.3rem; }

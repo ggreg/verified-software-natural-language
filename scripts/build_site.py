@@ -278,7 +278,7 @@ def example_page() -> Rendered:
         '<li><code class="vse-keyword">Contract</code> block kind or type noun</li>'
         '<li><code class="vse-string">"Interactive"</code> name</li>'
         '<li><code class="vse-modal">must</code> modal</li>'
-        '<li><code class="vse-function">at least</code> function word (section 6.1)</li>'
+        '<li><code class="vse-function">at least</code> function word</li>'
         '<li><code class="vse-number">500 milliseconds</code> number and unit</li>'
         '<li><code class="vse-variable">R</code> variable</li>'
         '<li><code class="vse-comment">Note:</code> commentary</li>'

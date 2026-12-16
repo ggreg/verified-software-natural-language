@@ -2,6 +2,7 @@
 
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -96,6 +97,37 @@ def test_continuation_line_is_not_a_declaration():
     assert classed('Each worker\n  serves\n  "M".\nPool "P":\n')[-2] == ("Pool", "keyword")
 
 
+def test_only_listed_kinds_open_a_one_line_declaration():
+    # A verb, a participle or an article before a name is not a kind.
+    assert classed('Enable "PrefillAutoscaler" only for "PrefillBurst".')[0][1] == "string"
+    assert classed('Increasing "BatchTenant" load is fine.')[0][1] == "string"
+    assert classed('A "Shard" call is fine.')[0][1] == "string"
+    assert classed('Request class "A" has it.')[:2] == [
+        ("Request", "keyword"),
+        ("class", "keyword"),
+    ]
+    # In a header, any words before the name are the kind.
+    assert classed('Game server "G":')[:2] == [("Game", "keyword"), ("server", "keyword")]
+
+
+def test_on_and_repeat_headers_color_only_the_first_word():
+    assert classed('On failure of "Prefill":') == [("On", "keyword"), ('"Prefill"', "string")]
+    assert classed('Repeat until "Decode" is ready:') == [
+        ("Repeat", "keyword"), ("until", "function"), ('"Decode"', "string"),
+    ]  # fmt: skip
+
+
+def test_several_items_on_one_line():
+    assert classed('System "S". Pool "P":') == [
+        ("System", "keyword"), ('"S"', "string"), ("Pool", "keyword"), ('"P"', "string"),
+    ]  # fmt: skip
+    text = "A is 1. Note:\n  free must text\nB is 2.\n"
+    assert classed(text) == [
+        ("1", "number"), ("Note:", "comment"), ("  free must text", "comment"),
+        ("B", "variable"), ("2", "number"),
+    ]  # fmt: skip
+
+
 def test_note_block_is_a_comment_until_the_indentation_returns():
     text = 'Note:\n  Costs $5, must not parse.\n\n  More.\nSystem "S".\n'
     assert classed(text) == [
@@ -156,6 +188,25 @@ def word_cases() -> list[str]:
     return cases
 
 
+def random_cases(count: int) -> list[str]:
+    """Random lines from the token alphabet, with a fixed seed."""
+    rng = random.Random(45)
+    words = list(highlight.FUNCTION_WORDS + highlight.MODALS + highlight.REJECTED)
+    words += list(highlight.CORE_UNITS) + sorted(highlight.DECLARED_KINDS)
+    words += ["Note", "R", "R2", "A", "worker", "Workers", "no-op", "fleet's", "TTFT"]
+    atoms = words + ['"x"', '"a b"', "5", "1,000", "0.5", "99%", ".", ":", ",", "/", "(", ")"]
+    atoms += ["\n", "\n  ", "\n    ", "\r\n", "\t", "≤", "😀", "\u2028", "$", " ", "  "]
+    cases = []
+    for _ in range(count):
+        parts = []
+        for _ in range(rng.randint(1, 30)):
+            atom = rng.choice(atoms)
+            parts.append(atom if rng.random() < 0.8 else atom[:1].upper() + atom[1:])
+            parts.append(rng.choice([" ", " ", " ", ""]))
+        cases.append("".join(parts))
+    return cases
+
+
 def test_javascript_highlighter_matches_python():
     if shutil.which("node") is None:
         if os.environ.get("CI"):
@@ -163,6 +214,8 @@ def test_javascript_highlighter_matches_python():
         pytest.skip("node is not installed")
     cases = EXAMPLES + LISTINGS + [c["text"] for c in REJECT] + word_cases()
     cases += ["", "\n", "A is 1.\r\nB is 2.\r\n", 'Name is "😀" $ R.', "Note:\n\n  x\n y\nNote:\n"]
+    cases += ['"😀" is 1. Note:\n      inside\n   outside.\n', 'On failure of "P":\n  Stop R.\n']
+    cases += random_cases(400)
     run = subprocess.run(
         ["node", "-e", SCRIPT, str(ROOT / "site" / "viz.js")],
         input=json.dumps(cases), capture_output=True, text=True, check=True,
@@ -204,15 +257,31 @@ def test_grammar_patterns_compile_and_match():
 
     assert first("storage.type.block.vse", 'Request class "Interactive":') == "Request class"
     assert first("storage.type.block.vse", "On cancellation of R:") == "On"
+    assert first("storage.type.block.vse", 'On failure of "Prefill":') == "On"
     assert first("storage.type.block.vse", 'System "S".') == "System"
-    assert first("storage.type.block.vse", 'Under "Interactive", it is 5.') is None
+    assert first("storage.type.block.vse", 'Tenant "T" uses it.') == "Tenant"
+    for text in ('Under "Interactive", it is 5.', 'Enable "X" now.', 'May "X" do it.'):
+        assert first("storage.type.block.vse", text) is None
     assert first("string.quoted.double.vse", 'Pool "Prefill":') == '"Prefill"'
     assert first("keyword.control.modal.vse", "It must not fail.") == "must not"
     assert first("invalid.illegal.rejected-word.vse", "It may not fail.") == "may not"
     assert first("keyword.operator.word.vse", "Hold at most 5.") == "at most"
     assert first("variable.parameter.vse", "Schedule R2 on it.") == "R2"
+    assert first("invalid.illegal.character.vse", "Latency ≤ 5 $.") == "≤"
+    # A word may contain hyphens and apostrophes. Nothing matches inside one.
+    assert first("keyword.operator.word.vse", "A no-op is read-after-write.") is None
+    assert first("variable.parameter.vse", "Use R's copy.") is None
+    assert first("invalid.illegal.rejected-word.vse", "A can-do plan.") is None
     [number] = by_scope["constant.numeric.vse"]
     assert number.search("Rate is 20 requests/second.").groups() == ("20", "requests/second")
     assert number.search("Limit is 1,000.5 GiB per token.").groups() == ("1,000.5", "GiB per token")
+    assert number.search("Limit is 5 GB / GPU.").groups() == ("5", "GB / GPU")
     assert number.search("Contains 2 workers.").groups() == ("2", None)
     assert number.search("TTFT p99 is fine.") is None
+    assert number.search("Step a-2 is fine.") is None
+
+
+def test_indentation_pattern_never_matches():
+    config = json.loads((GRAMMAR.parent.parent / "language-configuration.json").read_text())
+    pattern = re.compile(config["indentationRules"]["decreaseIndentPattern"])
+    assert not any(pattern.search(text) for text in ("", "  ", "Pool:", "x"))

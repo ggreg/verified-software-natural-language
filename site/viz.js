@@ -161,14 +161,14 @@ const HL_REJECTED = ["may not", "should", "shall", "will", "can"];
 // prettier-ignore
 const HL_FUNCTION_WORDS = [
   "exactly one of", "no faster than", "at least", "at most", "more than", "less than",
-  "greater than", "fall below", "for each", "every", "each", "any", "no", "exactly",
+  "greater than", "fall below", "for each", "increase by", "every", "each", "any", "no", "exactly",
   "exceed", "exceeds", "below", "above", "equals", "and", "or", "unless", "when", "if",
   "while", "as", "before", "after", "concurrently", "within", "until", "eventually",
   "assuming", "once", "twice", "under",
 ];
 // prettier-ignore
 const HL_CORE_UNITS = [
-  "percentage points", "percent",
+  "percentage points", "percentage point", "percent",
   "byte", "bytes", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB",
   "millisecond", "milliseconds", "second", "seconds", "minute", "minutes", "hour", "hours",
 ];
@@ -179,7 +179,15 @@ const HL_GROUPS = [
   ["function", hlPhrases(HL_FUNCTION_WORDS)],
 ];
 const HL_UNITS = hlPhrases(HL_CORE_UNITS);
-const HL_FUNCTION_FIRST = new Set(HL_GROUPS.flatMap(([, group]) => group.map((p) => p[0])));
+// prettier-ignore
+const HL_DECLARED_KINDS = new Set([
+  "System", "Reference", "Profile", "Workload", "Scenario", "Flow", "Concurrency", "Policy",
+  "Dependency", "Contract", "Invariant", "Liveness", "Regression", "Termination",
+  "Measurement", "Experiment", "Evaluation", "Baseline", "Binding",
+  "Service", "Replica", "Instance", "Database", "Store", "Queue", "Scheduler", "Resource",
+  "Hardware", "Placement", "Configuration", "Tenant", "Session", "Model", "Pool", "Worker",
+  "Request class",
+]);
 const HL_VARIABLE = /^[B-HJ-Z][0-9]*$/;
 
 function highlightLine(line, startsItem) {
@@ -212,15 +220,29 @@ function highlightLine(line, startsItem) {
     else if (kind === "NUMBER") classes[n] = "number";
   });
 
-  const isHeader = kinds.length > 0 && kinds[kinds.length - 1] === "COLON";
-  const firstString = kinds.indexOf("STRING");
-  if (kinds[0] === "WORD" && startsItem) {
-    if (isHeader && firstString !== -1 && kinds.slice(0, firstString).every((k) => k === "WORD")) {
-      fill(0, firstString, "keyword");
-    } else if (isHeader || (firstString === 1 && !HL_FUNCTION_FIRST.has(word(0)))) {
-      classes[0] = "keyword";
+  // Keywords. A line may hold several items, so look at each run of tokens that starts one.
+  let opensNote = false;
+  const starts = solid.map((_, n) => n).filter((n) => (n === 0 ? startsItem : kinds[n - 1] === "PERIOD"));
+  starts.forEach((start, at) => {
+    const last = at === starts.length - 1;
+    const end = last ? solid.length : starts[at + 1];
+    if (kinds[start] !== "WORD") return;
+    let firstString = -1;
+    for (let n = start; n < end && firstString === -1; n += 1) if (kinds[n] === "STRING") firstString = n;
+    const named = firstString !== -1 && kinds.slice(start, firstString).every((k) => k === "WORD");
+    if (last && kinds[kinds.length - 1] === "COLON") {
+      if (end - start === 2 && texts[start] === "Note") {
+        fill(start, end, "comment");
+        opensNote = true;
+      } else if (named && texts[start] !== "On" && texts[start] !== "Repeat") {
+        fill(start, firstString, "keyword");
+      } else {
+        classes[start] = "keyword";
+      }
+    } else if (named && HL_DECLARED_KINDS.has(texts.slice(start, firstString).join(" "))) {
+      fill(start, firstString, "keyword");
     }
-  }
+  });
 
   const chained = (at) =>
     at + 1 < solid.length && kinds[at + 1] === "WORD" && (texts[at] === "/" || texts[at] === "per");
@@ -251,7 +273,7 @@ function highlightLine(line, startsItem) {
 
   const byToken = new Map(solid.map((index, n) => [index, classes[n]]));
   const endsItem = kinds.length ? ["PERIOD", "COLON"].includes(kinds[kinds.length - 1]) : startsItem;
-  return { pieces: tokens.map((t, i) => [t.text, byToken.get(i) ?? null]), endsItem };
+  return { pieces: tokens.map((t, i) => [t.text, byToken.get(i) ?? null]), endsItem, opensNote };
 }
 
 /* Split text into [text, class] pieces. Joined, the pieces equal the input. */
@@ -259,6 +281,7 @@ function highlightSegments(text) {
   const out = [];
   let noteIndent = null;
   let startsItem = true;
+  let itemIndent = 0;
   const lines = text.split("\n");
   lines.forEach((raw, number) => {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
@@ -268,15 +291,12 @@ function highlightSegments(text) {
     if (noteIndent !== null && (blank || indent > noteIndent)) {
       out.push([line, blank ? null : "comment"]);
     } else {
-      noteIndent = null;
-      if (startsItem && line.replace(/^ +| +$/g, "") === "Note:") {
-        noteIndent = indent;
-        out.push([line.slice(0, indent), null], [line.slice(indent), "comment"]);
-      } else {
-        const result = highlightLine(line, startsItem);
-        out.push(...result.pieces);
-        startsItem = result.endsItem;
-      }
+      if (startsItem && !blank) itemIndent = indent;
+      const result = highlightLine(line, startsItem);
+      out.push(...result.pieces);
+      startsItem = result.endsItem;
+      // An item that starts in the middle of a line has the indentation of the one before.
+      noteIndent = result.opensNote ? itemIndent : null;
     }
     if (ending) out.push([ending, null]);
   });
@@ -429,12 +449,18 @@ if (typeof document !== "undefined") {
     const layer = h("pre", { class: "code-layer vse", "aria-hidden": "true" });
     const editor = h("div", { class: "code-edit" }, layer, input);
     const paint = () => {
-      const pieces = highlightSegments(input.value).map(([text, name]) =>
-        name ? h("span", { class: `vse-${name}` }, text) : text,
-      );
-      layer.replaceChildren(...pieces, input.value.endsWith("\n") ? " " : "");
-      layer.scrollTop = input.scrollTop;
-      layer.scrollLeft = input.scrollLeft;
+      try {
+        const pieces = highlightSegments(input.value).map(([text, name]) =>
+          name ? h("span", { class: `vse-${name}` }, text) : text,
+        );
+        layer.replaceChildren(...pieces, input.value.endsWith("\n") ? " " : "");
+        layer.scrollTop = input.scrollTop;
+        layer.scrollLeft = input.scrollLeft;
+        editor.classList.add("painted"); // the textarea's own text is hidden only while this holds
+      } catch (error) {
+        editor.classList.remove("painted");
+        console.error(error);
+      }
     };
     input.addEventListener("scroll", () => {
       layer.scrollTop = input.scrollTop;

@@ -8,7 +8,7 @@
   "surroundingPairs": [["\"", "\""], ["[", "]"], ["(", ")"]],
   "indentationRules": {
     "increaseIndentPattern": ":\\s*$",
-    "decreaseIndentPattern": "^\\s*$^"
+    "decreaseIndentPattern": "^(?!)"
   },
   "wordPattern": "[A-Za-z][A-Za-z0-9]*(?:['\\-][A-Za-z0-9]+)*"
 }

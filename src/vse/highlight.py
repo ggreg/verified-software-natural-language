@@ -22,7 +22,7 @@ CLASSES = (
     "number",
     "unit",
     "modal",  # must, must not, may
-    "function",  # quantifiers, comparators and connectives of SPEC.md 6.1
+    "function",  # function words of SPEC.md 6.1 and the fixed words of forms and headers
     "variable",
     "comment",  # a Note block
     "invalid",  # a rejected word or a character the lexer refuses
@@ -32,16 +32,27 @@ MODALS = ("must not", "must", "may")
 REJECTED = ("may not", "should", "shall", "will", "can")
 FUNCTION_WORDS = (
     "exactly one of", "no faster than", "at least", "at most", "more than", "less than",
-    "greater than", "fall below", "for each", "every", "each", "any", "no", "exactly",
-    "exceed", "exceeds", "below", "above", "equals", "and", "or", "unless", "when", "if",
+    "greater than", "fall below", "for each", "increase by", "every", "each", "any", "no",
+    "exactly", "exceed", "exceeds", "below", "above", "equals", "and", "or", "unless", "when", "if",
     "while", "as", "before", "after", "concurrently", "within", "until", "eventually",
     "assuming", "once", "twice", "under",
 )  # fmt: skip
 CORE_UNITS = (
-    "percentage points", "percent",
+    "percentage points", "percentage point", "percent",
     "byte", "bytes", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB",
     "millisecond", "milliseconds", "second", "seconds", "minute", "minutes", "hour", "hours",
 )  # fmt: skip
+
+# Words that open a one-line declaration: the roots and block kinds of SPEC.md 5.2 and the
+# type nouns of the 0.4 modules (section 9). In a header, any words before the name count.
+DECLARED_KINDS = frozenset((
+    "System", "Reference", "Profile", "Workload", "Scenario", "Flow", "Concurrency", "Policy",
+    "Dependency", "Contract", "Invariant", "Liveness", "Regression", "Termination",
+    "Measurement", "Experiment", "Evaluation", "Baseline", "Binding",
+    "Service", "Replica", "Instance", "Database", "Store", "Queue", "Scheduler", "Resource",
+    "Hardware", "Placement", "Configuration", "Tenant", "Session", "Model", "Pool", "Worker",
+    "Request class",
+))  # fmt: skip
 
 VARIABLE = re.compile(r"[B-HJ-Z][0-9]*")
 
@@ -56,16 +67,16 @@ _GROUPS = (
     ("function", _phrases(FUNCTION_WORDS)),
 )
 _UNITS = _phrases(CORE_UNITS)
-_FUNCTION_FIRST = {p[0] for _, group in _GROUPS for p in group}
 
 Segment = tuple[str, str | None]
 
 
-def _line(line: str, starts_item: bool) -> tuple[list[Segment], bool]:
+def _line(line: str, starts_item: bool) -> tuple[list[Segment], bool, bool]:
     """Classify one line that is not inside a Note.
 
     `starts_item` says whether the line begins a sentence or header, as opposed to continuing
-    one. The second result says whether the next line begins one.
+    one. The second result says whether the next line begins one. The third says whether the
+    line ends with a `Note:` header.
     """
     tokens = [(m.lastgroup, m.group()) for m in TOKEN.finditer(line)]
     solid = [i for i, (kind, _) in enumerate(tokens) if kind != "WS"]  # indexes of real tokens
@@ -95,18 +106,26 @@ def _line(line: str, starts_item: bool) -> tuple[list[Segment], bool]:
         elif kind == "NUMBER":
             classes[n] = "number"
 
-    # Keywords: the words of a header up to its name, or the first word of a declaration.
-    is_header = bool(kinds) and kinds[-1] == "COLON"
-    first_string = kinds.index("STRING") if "STRING" in kinds else None
-    if kinds and kinds[0] == "WORD" and starts_item:
-        if (
-            is_header
-            and first_string is not None
-            and all(k == "WORD" for k in kinds[:first_string])
-        ):
-            classes[:first_string] = ["keyword"] * first_string
-        elif is_header or (first_string == 1 and word(0) not in _FUNCTION_FIRST):
-            classes[0] = "keyword"
+    # Keywords. A line may hold several items, so look at each run of tokens that starts one.
+    opens_note = False
+    starts = [n for n in range(len(solid)) if (starts_item if n == 0 else kinds[n - 1] == "PERIOD")]
+    for at, start in enumerate(starts):
+        last = at == len(starts) - 1
+        end = len(solid) if last else starts[at + 1]
+        if kinds[start] != "WORD":
+            continue
+        strings = [n for n in range(start, end) if kinds[n] == "STRING"]
+        named = bool(strings) and all(k == "WORD" for k in kinds[start : strings[0]])
+        if last and kinds[-1] == "COLON":  # a block header
+            if texts[start:] == ["Note", ":"]:
+                classes[start:] = ["comment", "comment"]
+                opens_note = True
+            elif named and texts[start] not in ("On", "Repeat"):
+                classes[start : strings[0]] = ["keyword"] * (strings[0] - start)
+            else:
+                classes[start] = "keyword"
+        elif named and " ".join(texts[start : strings[0]]) in DECLARED_KINDS:
+            classes[start : strings[0]] = ["keyword"] * (strings[0] - start)
 
     # Units: after a number, a core unit, then any chain of "/ word" or "per word".
     for n, kind in enumerate(kinds):
@@ -141,7 +160,8 @@ def _line(line: str, starts_item: bool) -> tuple[list[Segment], bool]:
 
     by_token = dict(zip(solid, classes, strict=True))
     ends_item = kinds[-1] in ("PERIOD", "COLON") if kinds else starts_item
-    return [(text, by_token.get(i)) for i, (_, text) in enumerate(tokens)], ends_item
+    pieces = [(text, by_token.get(i)) for i, (_, text) in enumerate(tokens)]
+    return pieces, ends_item, opens_note
 
 
 def segments(text: str) -> list[Segment]:
@@ -149,6 +169,7 @@ def segments(text: str) -> list[Segment]:
     out: list[Segment] = []
     note_indent: int | None = None
     starts_item = True
+    item_indent = 0  # indentation of the last item that began a line, as the layout stage counts
     lines = text.split("\n")
     for number, raw in enumerate(lines):
         line = raw.removesuffix("\r")
@@ -158,14 +179,12 @@ def segments(text: str) -> list[Segment]:
         if note_indent is not None and (blank or indent > note_indent):
             out.append((line, None if blank else "comment"))
         else:
-            note_indent = None
-            if starts_item and line.strip(" ") == "Note:":
-                note_indent = indent
-                out.append((line[:indent], None))
-                out.append((line[indent:], "comment"))
-            else:
-                pieces, starts_item = _line(line, starts_item)
-                out.extend(pieces)
+            if starts_item and not blank:
+                item_indent = indent
+            pieces, starts_item, opens_note = _line(line, starts_item)
+            # An item that starts in the middle of a line has the indentation of the one before.
+            note_indent = item_indent if opens_note else None
+            out.extend(pieces)
         if ending:
             out.append((ending, None))
     return _merge(out)
@@ -208,13 +227,8 @@ ANSI = {
 
 
 def to_ansi(text: str) -> str:
-    """Terminal colors. A piece that spans lines is colored line by line."""
-    out = []
-    for piece, name in segments(text):
-        if name is None:
-            out.append(piece)
-        else:
-            out.append(
-                "\n".join(f"\x1b[{ANSI[name]}m{p}\x1b[0m" if p else p for p in piece.split("\n"))
-            )
-    return "".join(out)
+    """Terminal colors. A colored piece never spans lines."""
+    return "".join(
+        piece if name is None else f"\x1b[{ANSI[name]}m{piece}\x1b[0m"
+        for piece, name in segments(text)
+    )
