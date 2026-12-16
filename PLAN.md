@@ -15,7 +15,7 @@ The project succeeds at M5 if all four hold:
 
 ## Status
 
-Updated 2026-12-15. The project is in M0.
+Updated 2026-12-15. M0 is open and waits on people. M1 has started.
 
 | M0 deliverable | State |
 |---|---|
@@ -82,7 +82,7 @@ Exit evidence:
 - Reading-test report: agreement per requirement, and every disagreement traced to a specific word or rule.
 - Owner decisions on Q1 to Q8 in SPEC.md section 15 recorded.
 
-A reading-test disagreement is a defect in the language, not in the reviewer. Rules marked Frozen in SPEC.md can still change at this stage, by a recorded decision, before M1 builds on them.
+A reading-test disagreement is a defect in the language, not in the reviewer. Rules marked Frozen in SPEC.md can still change at this stage, by a recorded decision. M1 tasks may start before the test has run. A rule the test changes is then changed in the code as well, in the same pull request.
 
 ### M1 — Language core
 
@@ -212,8 +212,8 @@ SPEC.md              language definition
 PLAN.md              this plan
 examples/            reference specification and profile
 conformance/         listings/, manifest.json, reject.json, golden.json (M0); accept files with model snapshots (M1)
-src/vse/             compiler, modules, backends                     (M1 onward)
-modules/             core, performance, systems, inference           (M1)
+src/vse/             compiler and backends                           (M1 onward)
+src/vse/modules/     core, performance, systems, inference           (M1)
 tests/
 docs/                implementation plan, reading test; user guide   (M3)
 ```
@@ -239,4 +239,4 @@ docs/                implementation plan, reading test; user guide   (M3)
 5. Write `conformance/golden.json` from SPEC.md section 14.
 6. Prepare the ten reading-test items and run the test with three reviewers.
 7. Run the authoring trial by hand and write up what the agent got wrong.
-8. Revise SPEC.md sections 5 and 6 from the findings, each change as a recorded decision, then start M1.
+8. Revise SPEC.md sections 5 and 6 from the findings, each change as a recorded decision. M1 tasks that do not freeze a rule may already be under way (docs/implementation-plan.md, section 5).
