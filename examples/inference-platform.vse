@@ -6,6 +6,10 @@ Note:
 
 System "InferencePlatform".
 
+Import "performance" version "0.4".
+Import "systems" version "0.4".
+Import "inference" version "0.4".
+
 Model "Transformer70B":
   Architecture is DecoderOnlyTransformer.
   Parameter count is 70_000_000_000.
@@ -62,12 +66,12 @@ Workload "ProductionMix":
 
 Placement "ServingRack":
   Each worker occupies 4 exclusive GPUs on one host.
-  All worker hosts belong to "ServingRack".
-  Each GPU has a 35 GB weight shard.
-  Each GPU reserves 13 GB for non-weight runtime use.
-  Each GPU provides a 32 GB KV-cache arena.
+  Every worker host belongs to "ServingRack".
+  Weight shard per GPU is 35 GB.
+  Runtime reserve per GPU is 13 GB.
+  KV-cache arena per GPU is 32 GB.
   A block contains 16 tokens.
-  KV heads are sharded evenly without replication.
+  KV head sharding is EvenWithoutReplication.
 
 Queue "PrefillQueue":
   Order requests by admission sequence.
@@ -180,7 +184,7 @@ Dependency "KVTransfer":
 
   The sustained demand of "KVFabric" equals
     admitted request rate multiplied by
-    mean payload per request.
+    the mean of the payload per request over admitted requests.
 
 Contract "NetworkCapacity":
   The sustained demand of "KVFabric"
@@ -200,8 +204,8 @@ Invariant "RequestOwnership":
     authoritative scheduler.
 
 Invariant "PlacementSafety":
-  All GPUs assigned to a worker
-    belong to an allowed placement domain.
+  Every GPU assigned to a worker
+    belongs to an allowed placement domain.
 
 Invariant "ResourceConservation":
   No GPU may belong to more than one exclusive allocation.

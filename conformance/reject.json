@@ -1,5 +1,5 @@
 {
-  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error) or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved).",
+  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error) or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
   "cases": [
     {
       "id": "hyphenated-quantity",
@@ -89,7 +89,8 @@
       "rule": "SPEC.md 6.1, rejected words",
       "checked_by": "sentence-forms",
       "source": "SPEC.html §10",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "should",
@@ -98,7 +99,8 @@
       "rule": "SPEC.md 6.1, rejected words",
       "checked_by": "sentence-forms",
       "source": "SPEC.html L1",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent."
     },
     {
       "id": "may-not",
@@ -107,7 +109,8 @@
       "rule": "SPEC.md 6.1, rejected words",
       "checked_by": "sentence-forms",
       "source": "new",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "mixed-and-or",
@@ -116,7 +119,8 @@
       "rule": "SPEC.md 6.1, mixed operators",
       "checked_by": "sentence-forms",
       "source": "new",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "wrong-unit",
@@ -125,7 +129,8 @@
       "rule": "SPEC.md 7 and 13",
       "checked_by": "sentence-forms",
       "source": "SPEC.html L1",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent."
     },
     {
       "id": "wrong-count-kind",
@@ -134,7 +139,8 @@
       "rule": "SPEC.md 7, counts are typed",
       "checked_by": "sentence-forms",
       "source": "new",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "no-deadline",
@@ -152,7 +158,8 @@
       "rule": "SPEC.md 6.3, no sentence form has a measure without a comparator and quantity",
       "checked_by": "sentence-forms",
       "source": "SPEC.html §10",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "unbound-workload",
@@ -161,7 +168,8 @@
       "rule": "SPEC.md 5.3, unresolved reference",
       "checked_by": "sentence-forms",
       "source": "SPEC.html L1",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "probabilities",
@@ -170,7 +178,8 @@
       "rule": "SPEC.md 7 and 13",
       "checked_by": "sentence-forms",
       "source": "new",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "unbound-variable",
@@ -242,7 +251,8 @@
       "rule": "SPEC.md 7, general and specific counts",
       "checked_by": "sentence-forms",
       "source": "new",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     }
   ]
 }

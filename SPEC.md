@@ -55,7 +55,7 @@ Status: **Frozen**.
 
 ### 4.1 Characters and tokens
 
-Source text is UTF-8. Lines end with a line feed, optionally preceded by a carriage return. Tabs are rejected everywhere, including in strings and notes. Matching is case-sensitive, with one exception: the first word of a sentence or header is capitalized, and a function word in that position matches its lowercase form.
+Source text is UTF-8. Lines end with a line feed, optionally preceded by a carriage return. Tabs are rejected everywhere, including in strings and notes. Matching is case-sensitive, with one exception: the first word of a sentence or header is capitalized, and a function word in that position matches its lowercase form. A vocabulary term in that position matches with its first letter in lower case when it does not match as written.
 
 ```ebnf
 STRING   = '"' , { character - '"' - NEWLINE } , '"' ;
@@ -126,6 +126,7 @@ Status: **Frozen** for the list and the layer. Force follows section 6.2. Body g
 |---|---|---|
 | `System "N".` | Spec | The root. One per specification. A sentence, not a block. |
 | *TypeNoun* `"N":` | Spec | Declares an entity of a vocabulary type (`Model`, `Pool`, `Queue`, `Request class`, …). A type noun is one or more words from an imported module (section 9). Attributes, relations and rules of that entity. |
+| `Import "M" version "V".` | Spec | Imports vocabulary module M at version V (section 9). A sentence, not a block. |
 | `Reference "N".` | Spec | Names an approved evidence record that a `Regression` compares against. A sentence, not a block. The record itself is evidence, not specification. |
 | `Workload "N":` / `Scenario "N":` | Spec | Operating conditions that requirements name. A scenario is a stated change to a workload or configuration. |
 | `Flow "N" [for each` *TypeNoun* *Var*`]:` | Spec | Ordered steps of one execution. Binds *Var* for the block. |
@@ -154,12 +155,40 @@ Top-level sentences outside any block are allowed. They behave as members of an 
 
 A profile may refer to any name its specification declares. A specification never refers to a name declared in a profile.
 
+#### Productions for roots and headers
+
+Status: **Provisional**, frozen in M1. Words in capitals are terms from the term recognizer (section 5.3): `NAME` is a quoted name being declared, `REF` is a reference to a declared name, `TYPE` is a type noun, `VAR` is a variable.
+
+```ebnf
+root        = ( "System" | "Reference" ) , NAME , "."
+            | "Profile" , NAME , "for" , REF , "." ;
+import      = "Import" , STRING , "version" , STRING , "." ;
+block-header = kind , NAME , ":"
+            | TYPE , NAME , ":"
+            | "Flow" , NAME , [ "for" , "each" , TYPE , VAR ] , ":"
+            | "On" , event , ":"
+            | "Repeat" , "until" , stop-condition , ":"
+            | "Note" , ":" ;
+kind        = "Workload" | "Scenario" | "Concurrency" | "Policy" | "Dependency" | "Contract"
+            | "Invariant" | "Liveness" | "Regression" | "Termination"
+            | "Measurement" | "Experiment" | "Evaluation" | "Baseline" | "Binding" ;
+declaration = TYPE , NAME , predicate , "." ;
+predicate   = VERB , object , { PREPOSITION , object } ;      (* S2 without its subject, section 6.4 *)
+```
+
+- An `Import` sentence names a vocabulary module and its pinned version (section 9). It stands at the top level of a specification, after the `System` root. `core` is always imported. A profile uses the imports of its specification.
+- A `declaration` is a block with one body sentence. `predicate` is a relation (S2) without its subject: `Tenant "BatchTenant" uses request class "LongContext".` A type noun followed by a quoted name at the start of a sentence is always a declaration, never a reference.
+- `block-header` refines the lexical `header` of section 4.2.
+- `event` and `stop-condition` are defined in M4. In M1 the header is recognized and its content is reported as `Unsupported`.
+- Roots and imports are not sentences of section 6. They have no force.
+- Every header form is recognized from M1 on. A milestone gates sentence forms, not block kinds: a sentence of an M1 form is modeled in whatever block it stands.
+
 ### 5.3 Names, references and scope
 
 Status: **Frozen**.
 
 - A declaration introduces a name in quotes. Names are unique per type within a specification and its imports.
-- A reference is the quoted name, or the bare name when it is a single word that matches no vocabulary term (`ProductionMix`). A multi-word name may be referenced bare with an optional leading "the" (`the Session Store`).
+- A reference is the quoted name, or the bare name when it is a single word that matches no vocabulary term (`ProductionMix`). A multi-word name may be referenced bare with an optional leading "the" (`the Session Store`). A reference may follow the type noun of what it names: `request class "Interactive"`.
 - Term recognition is longest-match over declared names and vocabulary terms. A declaration whose words equal an existing term or function-word sequence is rejected. If two terms of equal length match at one position, the reference is ambiguous and the sentence is rejected.
 - A variable is one capital letter with optional digits (`R`, `R2`). `A` and `I` are English words and cannot be variables. A variable is bound by a header or a quantifier and visible only inside that block or sentence.
 - A nested item inherits the subject, workload and conditions of its enclosing block unless it narrows them explicitly.
@@ -175,6 +204,7 @@ Status: **Frozen**. This is the table in `SPEC.html` L1 with its gaps closed.
 | Words | Meaning |
 |---|---|
 | every, each, any (in subject or trigger position) | For all members of the stated domain. |
+| a, an | In subject position: for all members, like "every". In object position: at least one. |
 | no *X* may | Equivalent to "every *X* must not". |
 | at least *n*, at most *n*, exactly *n*, more than *n* | Cardinality ≥, ≤, =, >. "At most one" permits zero. A bare number in a cardinality position means exactly that many, so a prohibition is written "more than one", not "two". |
 | at most, must not exceed, within | ≤ |
@@ -230,9 +260,9 @@ A sentence is accepted only if it matches exactly one form. Each form maps to on
 
 | # | Form | Example | Frozen in |
 |---|---|---|---|
-| S1 | Attribute: *attribute* [`of` *entity*] `is` *value* | Layer count is 80. | M1 |
+| S1 | Attribute: *attribute* [`of` *entity*] `is` / `are` *value* | Layer count is 80. | M1 |
 | S2 | Relation: *quantified subject* *verb* *quantified object* | Every session belongs to exactly one player. | M1 |
-| S3 | Threshold: [*scope*`,`] *measure* `must` *comparator* *quantity* | Under Interactive, TTFT p99 must be at most 500 milliseconds. | M1 |
+| S3 | Threshold: [*scope*`,`] *measure* `must` *limit* | Under Interactive, TTFT p99 must be at most 500 milliseconds. | M1 |
 | S4 | Attainment: [*scope*`,`] `at least` *p* `of` *population* `must` *predicate* {`and`/`with` *predicate*} | At least 99 percent of offered requests must complete successfully with TTFT at most 500 milliseconds and TPOT at most 40 milliseconds. | M1 |
 | S5 | State constraint: *quantified subject* `must` / `must not` / `may` *verb phrase* | No operation may access a released block. | M1 |
 | S6 | Definition: *term* `equals` *expression* | The payload per request equals input token count multiplied by logical KV-cache bytes per token. | M1 |
@@ -258,6 +288,81 @@ Rules that apply across forms. Status: **Frozen**.
 <!-- figure: attainment -->
 
 Expressions in S6 use `plus`, `minus`, `multiplied by`, `divided by`, `the sum of … over …`, `the mean of … over …`. Mixed operators need explicit grouping with parentheses.
+
+### 6.4 Productions for the M1 forms
+
+Status: **Provisional**, frozen in M1. The productions are written over terms, not words. The term recognizer (section 5.3) has already joined the words of each vocabulary term and declared name.
+
+| Term | What it is | Example |
+|---|---|---|
+| `REF` | A reference to a declared name, optionally after its type noun. | `"KVFabric"`, `ProductionMix`, `request class "Interactive"` |
+| `TYPE` | A type noun, singular or plural. | `worker`, `GPUs`, `request class` |
+| `ATTRIBUTE` | An attribute of an entity type. | `Layer count`, `sustained payload budget` |
+| `SYMBOL` | A value that an attribute's vocabulary entry enumerates. | `Disabled`, `BF16` |
+| `MEASURE` | A measure with defined event boundaries. | `TTFT`, `sustainable capacity` |
+| `AGGREGATE` | A statistic of a measure. | `p99`, `interval-weighted p99` |
+| `VERB` | A relation verb in a finite or passive form its entry lists. | `uses`, `belongs to`, `shared by` |
+| `VERB-BASE` | The base form of a relation verb, after a modal or as an imperative. | `access`, `belong to`, `complete` |
+| `PREPOSITION` | A preposition that the verb's entry allows, with the type of its object. | `on`, `through` |
+| `QUALIFIER` | A state or class of an entity, from the vocabulary. | `admitted`, `successful`, `exclusive` |
+| `TERM` | A derived quantity that an S6 sentence defines. | `payload per request` |
+
+```ebnf
+amount      = quantity | NUMBER ;                               (* quantity: section 7 *)
+cardinal    = NUMBER | "zero" | "one" | … | "twelve" ;
+count       = [ "exactly" | "at least" | "at most" | "more than" ] , cardinal | "a" | "an" ;
+nouns       = { QUALIFIER } , [ REF ] , TYPE ;                   (* successful Interactive requests *)
+subject     = ( "every" | "each" | "any" | "a" | "an" ) , nouns | REF ;
+object      = count , nouns , [ "of" , "type" , REF ] | REF | ref-list ;
+ref-list    = REF , { "," , REF } , "and" , REF ;
+owner       = "of" , REF ;
+comparator  = "at most" | "at least" | "below" | "above" | "less than" | "more than"
+            | "greater than" | "exactly" ;
+bound       = amount | "its" , ATTRIBUTE | ATTRIBUTE , owner ;
+measure     = [ "the" ] , [ AGGREGATE , "of" ] , ( MEASURE | TERM ) , [ AGGREGATE ] , [ owner ]
+              , [ "over" , nouns ] ;
+scope       = "under" , REF , "," ;
+
+S1  = ATTRIBUTE , [ owner ] , ( "is" | "are" ) , ( amount | SYMBOL | REF ) , "." ;
+S2  = [ subject ] , VERB , object , { PREPOSITION , object } , "." ;
+S3  = [ scope ] , measure , "must" , limit , "." ;
+limit = "be" , comparator , bound | "not" , "exceed" , bound | "not" , "fall" , "below" , bound ;
+S4  = [ scope ] , "at least" , quantity , "of" , nouns , "must" , criterion
+      , { ( "and" | "with" ) , criterion } , "." ;
+criterion = VERB-BASE , [ "successfully" ] | MEASURE , comparator , quantity ;
+S5  = ( subject | "no" , nouns ) , ( "must" | "must" , "not" | "may" ) , VERB-BASE , [ object ]
+      , { PREPOSITION , object } , "." ;
+S6  = [ "the" ] , TERM , [ owner ] , "equals" , expression , "." ;
+expression = operand , { operator , operand } ;
+operator   = "plus" | "minus" | "multiplied by" | "divided by" ;
+operand    = amount | [ "the" ] , ( TERM | ATTRIBUTE | MEASURE ) , [ owner ]
+           | "(" , expression , ")"
+           | "the" , ( "sum" | "mean" ) , "of" , operand , "over" , nouns ;
+S16 = "applies" , "to" , [ REF , "in" ] , REF , "."
+    | "evaluate" , "under" , REF , "." ;
+```
+
+Rules for these productions:
+
+- **Elided subject.** S2 may omit its subject only inside a block that declares an entity, or in a one-line declaration. The subject is then that entity: `Contains 2 workers.` in `Pool "Prefill":`.
+- **Verb forms.** A vocabulary entry lists each form of its verb that may be written: `uses`, `use`, `used by`. `VERB` is a finite or passive form. `VERB-BASE` is the base form. A passive form swaps the two arguments, so `Shared by "Prefill" and "Decode".` relates the pools to the block's entity. S2 takes only `VERB`, so a sentence that begins with the base form (`Hold at most 256 waiting requests.`) is an imperative. It is a step (S14), not an S2 with an elided subject.
+- **A word in two classes.** `workers`, `GPUs`, `tokens` and `requests` are type nouns and also count units (section 7). The position in the production decides: after a number inside `amount` or `quantity` the word is a unit, inside `nouns` it is a type noun. This is not the ambiguity that section 5.3 rejects.
+- **`is` and `are`.** S1 accepts either. The compiler does not check agreement.
+- **Articles.** `a` and `an` in subject position mean every. In object position they mean at least one.
+- **The quantity in S4 is a percentage.** Any other quantity is a `TypeError`.
+- **`must not exceed` and `must be at most` are the same limit.** Both permit equality (section 6.1).
+- **A bound may be a named quantity.** `must not exceed its sustained payload budget` compares the measure with an attribute of the entity the measure belongs to.
+- **One operator kind per expression.** `expression` repeats a single operator. A second kind needs parentheses.
+- **A definition names its term.** The words between the optional `the` and `equals` (or `of`) become a `TERM`. Term recognition collects them before sentences are parsed.
+- **Prepositions** are those the verb's vocabulary entry allows, each with the type of its object: `occupies … on one host`.
+
+What M1 reports for other sentences. A sentence that matches none of S1 to S6 and S16 is `Unsupported`, with the milestone that will decide it, when one of these holds:
+
+- It stands in a `Flow`, `On`, `Repeat`, `Policy`, `Termination`, `Concurrency`, `Invariant` or `Liveness` block (M4), a `Scenario` or `Dependency` block (M2), a `Regression` block or a profile block (M5).
+- It begins with the fixed words of a later form: `as`, `increasing`, `preserve` (M2), `when`, `if two`, `following` (M4), `allow`, `require` (M5).
+- It begins with the base form of a vocabulary verb and stands in a block that declares an entity (S14, M4).
+
+Any other sentence that matches no form is `NoParse`. `conformance/forms.json` records the expected form or milestone of every sentence in `examples/`.
 
 ## 7. Quantities and units
 
@@ -395,7 +500,7 @@ The reference protocol for the inference example is `SPEC.html` L3. It is one pr
 
 ## 13. Diagnostics and conformance
 
-Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, and `golden.json` holds the reference calculations. Until M1 only the layout stage is checked. Accept files with model snapshots are added in M1.
+Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, and `golden.json` holds the reference calculations. Until M1 only the layout stage is checked. Accept files with model snapshots are added in M1.
 
 | Class | Condition | Example |
 |---|---|---|
@@ -418,7 +523,7 @@ An implementation conforms to VSE 0.4 when:
 
 ## 14. Corrections to SPEC.html
 
-Found while preparing this draft. `examples/inference-platform.vse` and `examples/inference-platform.eval.vse` are the L2 listing, split into specification and profile (D2), with corrections 1 to 7 and 13 to 16 applied, a `Note` header added, and a `Profile` root sentence added to the profile. Nothing else changed.
+Found while preparing this draft. `examples/inference-platform.vse` and `examples/inference-platform.eval.vse` are the L2 listing, split into specification and profile (D2), with corrections 1 to 7, 13 to 16 and 19 to 23 applied, a `Note` header added, and a `Profile` root sentence added to the profile. Nothing else changed.
 
 | # | Where | Problem | Resolution |
 |---|---|---|---|
@@ -440,6 +545,13 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 16 | L2 | "Compare balanced 2/2 to 4/4 and 4/4 to 8/8 worker pools." uses an unquantified quality and a slash notation for a pair. | Two sentences that name the worker count per pool. |
 | 17 | §12 | The outcomes do not say what applies when a log gives two events the same timestamp and the requirement orders them. | Section 12 ordering rule: `Inconclusive` on the declared clock, `Invalid` otherwise. Added 2026-12-15 (issue #24). |
 | 18 | L2 | "Input length is 2048 tokens." does not say which kind of token, while §4 treats prompt and output tokens as different quantities. | Section 7: general and specific counts. Added 2026-12-16 (issue #48). |
+| 19 | L2 | "All worker hosts belong to …" and "All GPUs assigned to a worker belong to …" use "all", which the reading rules do not list. | "Every worker host belongs to …", "Every GPU assigned to a worker belongs to …". "All" is not a quantifier in subject position (issue #50). Its other uses, as in "Release all resources owned by R.", are in sentences of later milestones and are decided there. |
+| 20 | L2 | "Each GPU has a 35 GB weight shard.", "Each GPU reserves 13 GB for non-weight runtime use." and "Each GPU provides a 32 GB KV-cache arena." put a quantity inside a noun phrase. No form reads that. | Three attributes: "Weight shard per GPU is 35 GB." and so on. |
+| 21 | L2 | "KV heads are sharded evenly without replication." matches no form. | "KV head sharding is EvenWithoutReplication." |
+| 22 | L2, §5 | "mean payload per request" does not say what the mean is taken over. | "the mean of the payload per request over admitted requests". |
+| 23 | L2 | The listing imports no vocabulary, though L1 says modules are imported by version. | `Import "inference" version "0.4".` and two more (section 5.2). |
+| 24 | L1 | "A session must …" and "access a released block" use "a" without a stated reading. A sentence may start with a vocabulary term, which the case rule did not cover. | Sections 6.1 and 4.1 (issue #50). |
+| 25 | L2 | `Tenant "BatchTenant" uses request class "LongContext".` refers to a name after its type noun. The naming rules allowed only the quoted or bare name. | Section 5.3: a reference may follow its type noun. At the start of a sentence, a type noun and a quoted name are a declaration (section 5.2). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 
