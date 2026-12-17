@@ -4,15 +4,16 @@ A parser is a function from a position to every way of reading the terms from th
 is tried first and nothing wins: `parses` returns all distinct trees, so a sentence with two
 readings is found and not guessed. Two parses differ when their trees differ.
 
-Forms built so far: S1 (attribute), S2 (relation), S5 (state constraint), S6 (definition) and
-S16 (scope). A sentence of another form is returned without a tree and without a diagnostic,
-because this stage cannot judge it yet.
+Forms built so far: S1 (attribute), S2 (relation), S3 (threshold), S4 (attainment), S5 (state
+constraint), S6 (definition) and S16 (scope). A sentence of another form is returned without a
+tree and without a diagnostic, because this stage cannot judge it yet.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any, ClassVar
 
 from vse.diagnostics import Diagnostic
@@ -343,7 +344,94 @@ class RelationSentence:
         return " ".join(str(w) for w in words if w is not None)
 
 
-Tree = AttributeSentence | RelationSentence | DefinitionSentence | ScopeSentence
+@dataclass(frozen=True)
+class Its:
+    """`its sustained payload budget`: an attribute of what the measure belongs to."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    attribute: Entry
+
+    def __str__(self) -> str:
+        return f"its {self.attribute.id}"
+
+
+@dataclass(frozen=True)
+class Measure:
+    """`the p99 of TTFT over successful requests`, `the sustained demand of "Fabric"`."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    aggregate: Entry | None
+    quantity: Named
+    over: Nouns | None
+
+    def __str__(self) -> str:
+        words = f"{self.aggregate.id} of {self.quantity}" if self.aggregate else str(self.quantity)
+        return words + (f" over {self.over}" if self.over else "")
+
+
+@dataclass(frozen=True)
+class ThresholdSentence:
+    """S3. `comparison` is one of at most, at least, below, above and exactly."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    under: Ref | None
+    measure: Measure
+    comparison: str
+    bound: Amount | Named | Its
+    form = "S3"
+
+    def __str__(self) -> str:
+        return f"{self.measure} must be {self.comparison} {self.bound}"
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """A criterion of S4 with a verb: `complete successfully`."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    verb: Entry
+    successfully: bool
+
+    def __str__(self) -> str:
+        return self.verb.id + (" successfully" if self.successfully else "")
+
+
+@dataclass(frozen=True)
+class Limit:
+    """A criterion of S4 with a measure: `TTFT at most 500 milliseconds`."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    measure: Entry
+    comparison: str
+    bound: Amount
+
+    def __str__(self) -> str:
+        return f"{self.measure.id} {self.comparison} {self.bound}"
+
+
+@dataclass(frozen=True)
+class AttainmentSentence:
+    """S4. Every criterion applies to the same member of the population."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    under: Ref | None
+    share: Amount
+    of: Nouns
+    criteria: tuple[Outcome | Limit, ...]
+    form = "S4"
+
+    def __str__(self) -> str:
+        return f"at least {self.share} of {self.of} must {' and '.join(map(str, self.criteria))}"
+
+
+Tree = (
+    ThresholdSentence
+    | AttainmentSentence
+    | AttributeSentence
+    | RelationSentence
+    | DefinitionSentence
+    | ScopeSentence
+)
 
 
 # ---------------------------------------------------------------------------
@@ -672,7 +760,100 @@ S5 = alt(
         ),
     ),
 )
-SENTENCE = alt(S1, S2, S5, S6, S16)
+
+_under = build(
+    seq(word("under"), ref, term(lambda t: t.text if t.text == "," else None, "','")),
+    lambda _, under, found, comma: found,
+)
+_aggregate = entry_of("AGGREGATE", "a statistic such as p99")
+_measured = build(
+    seq(alt(defined, _named("MEASURE", "a measure")), opt(owner)),
+    lambda tokens, found, of: Named(tokens, *found, of),
+)
+_measured_then_aggregate = build(
+    seq(alt(defined, _named("MEASURE", "a measure")), _aggregate, opt(owner)),
+    lambda tokens, found, aggregate, of: (aggregate, Named(tokens, *found, of)),
+)
+measure = build(
+    seq(
+        opt(word("the")),
+        alt(
+            build(seq(_aggregate, word("of"), _measured), lambda _, found, of, what: (found, what)),
+            _measured_then_aggregate,
+            build(seq(_measured), lambda _, what: (None, what)),
+        ),
+        opt(build(seq(word("over"), nouns), lambda _, over, found: found)),
+    ),
+    lambda tokens, _, found, over: Measure(tokens, *found, over),
+)
+# Every comparator of SPEC.md 6.1, with the one word that the model keeps for it.
+COMPARISONS = {
+    "at most": "at most",
+    "at least": "at least",
+    "below": "below",
+    "less than": "below",
+    "above": "above",
+    "more than": "above",
+    "greater than": "above",
+    "exactly": "exactly",
+}
+comparator = build(seq(word(*COMPARISONS)), lambda _, found: COMPARISONS[found])
+bound = alt(
+    amount,
+    build(
+        seq(word("its"), entry_of("ATTRIBUTE", "an attribute")),
+        lambda tokens, _, attribute: Its(tokens, attribute),
+    ),
+    build(
+        seq(opt(word("the")), _named("ATTRIBUTE", "an attribute"), owner),
+        lambda tokens, _, found, of: Named(tokens, *found, of),
+    ),
+)
+limit = alt(
+    build(seq(word("must"), word("be"), comparator, bound), lambda _, must, be, *rest: rest),
+    build(seq(word("must not"), word("exceed"), bound), lambda _, *rest: ("at most", rest[-1])),
+    build(
+        seq(word("must not"), word("fall below"), bound), lambda _, *rest: ("at least", rest[-1])
+    ),
+)
+S3 = build(
+    seq(opt(_under), measure, limit),
+    lambda tokens, under, found, rest: ThresholdSentence(tokens, under, found, *rest),
+)
+_successfully = term(
+    lambda t: True if "ADVERB" in t.classes and t.text == "successfully" else None,
+    "'successfully'",
+)
+criterion = alt(
+    build(
+        seq(entry_of("VERB-BASE", "the base form of a verb"), opt(_successfully)),
+        lambda tokens, verb, adverb: Outcome(tokens, verb, bool(adverb)),
+    ),
+    build(seq(entry_of("MEASURE", "a measure"), comparator, amount), Limit),
+)
+
+
+def _criteria(source: Input, at: int) -> Iterator[tuple[tuple[Outcome | Limit, ...], int]]:
+    """criterion {("and" | "with") criterion}."""
+    kept: dict[int, int] = {}
+    reading: list[tuple[Any, int]] = [((None, c), end) for c, end in criterion(source, at)]
+    while reading:
+        link, end = reading.pop()
+        kept[end] = kept.get(end, 0) + 1
+        if kept[end] > 2:  # as in `_expression`
+            continue
+        yield _unlink(link), end
+        for _, after in word("and", "with")(source, end):
+            reading.extend(((link, c), stop) for c, stop in criterion(source, after))
+
+
+S4 = build(
+    seq(opt(_under), word("at least"), amount, word("of"), nouns, word("must"), _criteria),
+    lambda tokens, under, _, share, of, who, must, found: AttainmentSentence(
+        tokens, under, share, who, found
+    ),
+)
+SENTENCE = alt(S1, S2, S3, S4, S5, S6, S16)
 
 
 # ---------------------------------------------------------------------------
@@ -752,10 +933,7 @@ def defined_term(sentence: Sentence, vocabulary: Vocabulary) -> Named | None:
 
 
 def _form(terms: list[Recognized]) -> Parser | None:
-    """The form that a sentence without a parse tried to be.
-
-    None when it may be S3 or S4, which are not built yet, or when nothing decides.
-    """
+    """The form that a sentence without a parse tried to be. None when nothing decides."""
     texts = [t.text for t in terms]
     first = texts[0].lower()
     if "equals" in texts:
@@ -767,17 +945,30 @@ def _form(terms: list[Recognized]) -> Parser | None:
         return S1
     if any(r.role == "rejected" for t in terms for r in t.readings if r.cls == "FUNCTION"):
         return None  # `should`, `may not` and others: issue #39
-    names = bool(start) and bool(start[0].classes & {"REF", "TYPE"})
-    if names and start[0].classes & {"TERM", "MEASURE", "AGGREGATE"}:
-        names = False  # it may be the measure of an S3: `Load must be at most ...`
+    must = "must" in texts or "must not" in texts
+    if first == "under":
+        after = texts.index(",") + 1 if "," in texts else 0
+        return S4 if texts[after : after + 1] == ["at least"] else S3
+    if first == "at least":
+        return S4
     quantified = first in ("every", "each", "any", "a", "an", "no", "it", "they", "that")
     quantified = quantified or "VAR" in terms[0].classes
-    if "may" in texts or ("must" in texts or "must not" in texts) and (quantified or names):
+    classes = start[0].classes if start else frozenset()
+    measured = bool(classes & {"TERM", "MEASURE", "AGGREGATE"})
+    if must and not quantified:
+        limited = any(
+            pair in (("must", "be"), ("must not", "exceed"), ("must not", "fall below"))
+            for pair in pairwise(texts)
+        )
+        if limited or measured and not classes & {"REF", "TYPE"}:
+            return S3
+    named = measured or bool(classes & {"REF", "TYPE"})
+    if "may" in texts or must and (quantified or named):
         return S5
-    if "must" in texts or "must not" in texts:
+    if must:
         return None
     verb = any("VERB" in t.classes for t in terms)
-    return S2 if verb and (quantified or names or "VERB" in terms[0].classes) else None
+    return S2 if verb and (quantified or named or "VERB" in terms[0].classes) else None
 
 
 def _later(document: Document, sentence: Sentence) -> bool:

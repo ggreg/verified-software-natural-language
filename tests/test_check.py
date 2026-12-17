@@ -139,7 +139,7 @@ def test_check_passes_the_examples(capsys):
     files = sorted(str(p) for p in (ROOT / "examples").glob("*.vse"))
     assert main(["check", *files]) == 0
     out = capsys.readouterr().out
-    assert "inference-platform.vse: ok, 178 items" in out
+    assert "inference-platform.vse: ok, 179 items" in out
     assert "inference-platform.eval.vse: ok, 48 items" in out
 
 

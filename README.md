@@ -35,7 +35,7 @@ The site build needs Chrome or Chromium for the PDF files. Pass `--no-pdf` to sk
 | [editors/](editors/) | Syntax highlighting for editors: a TextMate grammar, packaged for Visual Studio Code. |
 | [docs/implementation-plan.md](docs/implementation-plan.md) | How the software is built: architecture, design decisions, task order. |
 | [docs/reading-test/](docs/reading-test/) | A kit for testing whether reviewers read requirements the same way. Not yet run. |
-| [src/vse/](src/vse/) | The compiler. Built: layout, document structure, names and term recognition, the parser for forms S1, S2, S5, S6 and S16, the semantic model, diagnostics, units, vocabulary modules, highlighter. |
+| [src/vse/](src/vse/) | The compiler. Built: layout, document structure, names and term recognition, the parser for forms S1 to S6 and S16, the semantic model, diagnostics, units, vocabulary modules, highlighter. |
 | [site/](site/), [scripts/build_site.py](scripts/build_site.py) | Styles, interactive figures and the build that publishes `SPEC.md` as a website, PDF and EPUB. |
 | [CLAUDE.md](CLAUDE.md) | How AI agents develop this project. |
 

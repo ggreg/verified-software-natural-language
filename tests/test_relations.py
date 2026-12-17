@@ -301,15 +301,17 @@ def test_a_verb_without_an_object():
     assert found.cls == "TypeError" and "takes no object" in found.message
 
 
-def test_sentences_that_other_tasks_decide_are_pending():
-    for text in (
-        '"Prefill" should use "Fabric".',
-        "Every pool should use requests.",  # `requests` can be a verb
-        "Load equals 5 requests/second.\nLoad must be at most 6 requests/second.",
-        "Load equals 5 requests/second.\nThe load must be at most 6 requests/second.",
-    ):
+def test_rejected_words_are_pending():
+    for text in ('"Prefill" should use "Fabric".', "Every pool should use requests."):
         result = compile_text(WORLD + text)
         assert result.ok and result.pending == 1
+
+
+def test_only_a_sentence_with_a_limit_can_be_a_threshold():
+    load = "Load equals 5 requests/second.\n"
+    assert problem(f"{load}Load uses a queue.").cls == "NoParse"
+    assert problem(f'{load}Load must use "Fabric".').cls == "NoParse"
+    assert problem(f"{load}Load must be at most 6 requests/second.").cls == "Incomplete"
 
 
 def test_a_scope_outside_any_block_holds_for_a_requirement_there():

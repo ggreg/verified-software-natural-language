@@ -2,8 +2,8 @@
 
 The parser's trees become typed nodes that refer to each other by ID. Nodes are immutable.
 Every node knows the sentence it comes from. A kind of node is added with the sentence form
-that fills it: S1 gives Attribute, S2 gives Relation, S5 gives Requirement, S6 gives
-Definition, S16 gives Scope. Measure comes with forms S3 and S4.
+that fills it: S1 gives Attribute, S2 gives Relation, S3, S4 and S5 give Requirement,
+S6 gives Definition, S16 gives Scope.
 
 A node ID is the path of enclosing blocks, each as type and name, then the form and an ordinal
 among the sentences of that form in the block: `workload "Mix"/S1.2`. A name holds no double
@@ -22,8 +22,11 @@ from vse.diagnostics import Diagnostic, Span
 from vse.document import HANDLERS, PROFILE, Document, Node, span_of
 from vse.modules import Module, Vocabulary
 from vse.names import Declaration, Names
-from vse.relations import Block, Population, Problem, Reader, Statement
-from vse.units import PERCENT, Quantity, Unit, base_unit
+from vse.relations import Block, Population, Problem, Reader, Statement, population
+from vse.thresholds import Attainment, Place, Stop, Threshold, Under
+from vse.thresholds import Reader as Limits
+from vse.units import Unit
+from vse.values import Operand, Value, canonical
 
 # Types with a meaning in the language: (module, base form).
 WORKLOAD, SCENARIO = ("core", "workload"), ("core", "scenario")
@@ -56,15 +59,6 @@ class Entity:
 
 
 @dataclass(frozen=True)
-class Value:
-    """A quantity in canonical units, or one of the symbols that the attribute permits."""
-
-    quantity: Quantity | None = None
-    symbol: str | None = None
-    provenance: str = "declared"
-
-
-@dataclass(frozen=True)
 class Attribute:
     """S1: the owner has this value."""
 
@@ -94,17 +88,6 @@ class Scope:
     @property
     def depends_on(self) -> tuple[str, ...]:
         return tuple(i for i in (self.request_class, self.workload) if i is not None)
-
-
-@dataclass(frozen=True)
-class Operand:
-    """A quantity with a name. A defined term has the ID of its definition as `target`."""
-
-    kind: str  # "definition", "attribute" or "measure"
-    target: str | None
-    module: str | None
-    name: str
-    owner: str | None
 
 
 @dataclass(frozen=True)
@@ -150,12 +133,16 @@ class Relation:
 
 @dataclass(frozen=True)
 class Requirement:
-    """S5: what must, must not or may hold. `no X may` is stored as `every X must not`."""
+    """S3, S4 and S5: what must, must not or may hold.
+
+    `no X may` is stored as `every X must not`.
+    """
 
     id: str
     modality: str
     scope: str | None  # the Scope that holds in its block
-    predicate: Statement
+    under: Under | None  # a narrower scope that the sentence states itself
+    predicate: Statement | Threshold | Attainment
     depends_on: tuple[str, ...]
     source: Source = field(compare=False)
 
@@ -269,7 +256,10 @@ class _Builder:
         self.nodes: dict[str, Node] = {}  # sentences of the definitions, by ID
         self.definitions: list[Definition] = []
         self.relations: list[Relation] = []
-        self.constraints: list[tuple[Node, str, str, Statement, list[str]]] = []
+        self.constraints: list[tuple[Node, str, str, Statement | None, list[str]]] = []
+        self.limits: dict[str, grammar.ThresholdSentence | grammar.AttainmentSentence] = {}
+        self.requirements: list[Requirement] = []
+        self.stopped: list[Node] = []  # sentences that use something with a diagnostic
         self.holds: dict[str | None, str | None] = {}  # the scope in each block
         self.unparsed: list[Unparsed] = []
         self.ordinals: Counter[tuple[str | None, str]] = Counter()
@@ -290,6 +280,10 @@ class _Builder:
                 self.attribute(node, tree, parsed.sentence.terms[0].tokens)
             elif isinstance(tree, grammar.RelationSentence):
                 self.relation(node, tree)
+            elif isinstance(tree, grammar.ThresholdSentence | grammar.AttainmentSentence):
+                ident = self.sentence_id(node, tree.form)
+                self.limits[ident] = tree  # read when all scopes and definitions are known
+                self.constraints.append((node, ident, "must", None, []))
             elif isinstance(tree, grammar.DefinitionSentence):
                 self.definition(node, tree)
             elif isinstance(tree, grammar.ScopeSentence):
@@ -301,9 +295,11 @@ class _Builder:
                 self.later(node, "header")
         for draft in self.terms.resolve():
             self.definitions.append(self.defined(draft))
+        entities = self.entities()
+        self.require()
         self.diagnostics += self.terms.diagnostics
         self.account()
-        return self.entities()
+        return entities
 
     def report(self, cls: str, tokens: tuple, message: str, hint: str | None = None) -> None:
         self.diagnostics.append(Diagnostic(cls, span_of(list(tokens)), message, hint))
@@ -403,14 +399,44 @@ class _Builder:
         else:
             self.constraints.append((node, ident, tree.modality, statement, needs))
 
-    def requirements(self) -> list[Requirement]:
-        out = []
+    def require(self) -> None:
+        """The requirements, in the order of the document."""
+        scopes = {s.id: Under(s.request_class, s.workload) for s in self.scopes.values()}
         for node, ident, modality, statement, needs in self.constraints:
-            scope = self.holds.get(self.paths.of(named_block(node)))
-            needs = [*needs, scope] if scope is not None else needs
-            source = _source(node)
-            out.append(Requirement(ident, modality, scope, statement, tuple(needs), source))
-        return out
+            block = named_block(node)
+            scope = self.holds.get(self.paths.of(block))
+            under, predicate = None, statement
+            if predicate is None:
+                entity = self.entity_of(block)
+                reader = Limits(
+                    self.vocabulary,
+                    self.terms,
+                    lambda d: self.paths.of(d.node) or "",
+                    self.under,
+                    lambda part, into: self.operand(
+                        part, self.terms.find(part) if part.entry is None else None, into
+                    ),
+                    Place(scopes.get(scope), entity),
+                )
+                try:
+                    under, predicate = reader.read(self.limits[ident])
+                except Problem as problem:
+                    self.diagnostics.append(problem.diagnostic)
+                    continue
+                except Stop:
+                    self.stopped.append(node)
+                    continue
+                needs = list(reader.needs)
+            needs = tuple(dict.fromkeys([*needs, scope] if scope is not None else needs))
+            self.requirements.append(
+                Requirement(ident, modality, scope, under, predicate, needs, _source(node))
+            )
+
+    def entity_of(self, block: Node | None) -> Declaration | None:
+        """The entity that a block declares, if it declares one."""
+        if block is None or not block.vocabulary_type or block.name is None:
+            return None
+        return Declaration(type_of(block), block.name, block)
 
     # S6 --------------------------------------------------------------------------------
 
@@ -440,18 +466,18 @@ class _Builder:
         self.terms.add(Draft(ident, words, owner, tree, line=node.item.line))
 
     def account(self) -> None:
-        """No definition may be missing from the model without a diagnostic."""
-        failed = any(p.tree is None and not p.pending for p in self.parsed)
-        if failed or self.diagnostics or len(self.definitions) == len(self.nodes):
+        """No sentence may be missing from the model without a diagnostic."""
+        if self.diagnostics or any(p.tree is None and not p.pending for p in self.parsed):
             return
         modeled = {d.id for d in self.definitions}
-        node = next(n for ident, n in self.nodes.items() if ident not in modeled)
-        message = "the meaning of this definition cannot be determined"
-        self.report("Incomplete", tuple(node.body), message)
+        lost = [n for ident, n in self.nodes.items() if ident not in modeled] + self.stopped
+        if lost:
+            message = "the meaning of this sentence cannot be determined"
+            self.report("Incomplete", tuple(lost[0].body), message)
 
     def defined(self, draft: Draft) -> Definition:
         needs: dict[str, None] = {draft.owner: None} if draft.owner is not None else {}
-        expression = self.expression(draft, draft.tree.expression, needs)
+        expression = self.expression(draft.uses, draft.tree.expression, needs)
         return Definition(
             draft.id,
             draft.term,
@@ -463,23 +489,24 @@ class _Builder:
         )
 
     def expression(
-        self, draft: Draft, part: grammar.Expression, needs: dict[str, None]
+        self, uses: dict[int, Draft], part: grammar.Expression, needs: dict[str, None]
     ) -> Expression:
         """The expression with IDs in place of names. Collects in `needs` what it depends on."""
         if isinstance(part, grammar.Amount):
             return Value(canonical(part.quantity))
         if isinstance(part, grammar.Operation):
-            operands = tuple(self.expression(draft, p, needs) for p in part.operands)
+            operands = tuple(self.expression(uses, p, needs) for p in part.operands)
             return Operation(part.operator, operands)
         if isinstance(part, grammar.Total):
             name = self.owner_id(part.over.name)
             if name is not None:
                 needs[name] = None
-            qualifiers = tuple((q.module, q.kind, q.id) for q in part.over.qualifiers)
-            over = Population(qualifiers, name, (part.over.type.module, part.over.type.id))
-            return Total(part.function, self.expression(draft, part.operand, needs), over)
-        if part.entry is None:
-            target = draft.uses[id(part)]
+            over = population(part.over, name)
+            return Total(part.function, self.expression(uses, part.operand, needs), over)
+        return self.operand(part, uses.get(id(part)), needs)
+
+    def operand(self, part: grammar.Named, target: Draft | None, needs: dict[str, None]) -> Operand:
+        if target is not None:
             needs[target.id] = None
             return Operand("definition", target.id, None, target.term, target.owner)
         owner = self.owner_id(part.owner)
@@ -542,6 +569,19 @@ class _Builder:
             _source(node),
         )
 
+    def under(self, ref: grammar.Ref) -> Under:
+        """A workload, a scenario or a class by itself. A class belongs to one workload."""
+        declared = ref.declaration
+        ident = self.paths.of(declared.node) or ""
+        if any(self.vocabulary.is_kind(declared.type, *k) for k in (WORKLOAD, SCENARIO)):
+            return Under(None, ident)
+        if self.is_class(declared):
+            for block in declared.node.ancestors():
+                if any(self.vocabulary.is_kind(type_of(block), *k) for k in (WORKLOAD, SCENARIO)):
+                    return Under(ident, self.paths.of(block) or "")
+            raise Problem("Incomplete", ref.tokens, f"no workload declares {ref}")
+        raise Problem("TypeError", ref.tokens, f"{ref} is not a workload")
+
     def is_class(self, declaration: Declaration) -> bool:
         return self.vocabulary.is_kind(declaration.type, *CLASS)
 
@@ -573,13 +613,6 @@ class _Builder:
         return out
 
 
-def canonical(quantity: Quantity) -> Quantity:
-    """One form for equal amounts: 2 minutes and 120 seconds. Percent stays percent."""
-    if quantity.unit is PERCENT:
-        return quantity
-    return Quantity(quantity.base, base_unit(quantity.unit.dimension), quantity.nature)
-
-
 def _source(node: Node) -> Source:
     return Source(span_of(node.item.tokens), node.item.words())
 
@@ -605,7 +638,7 @@ def build(
         tuple(builder.attributes.values()),
         tuple(builder.relations),
         tuple(builder.definitions),
-        tuple(builder.requirements()),
+        tuple(builder.requirements),
         tuple(builder.scopes.values()),
         tuple(builder.unparsed),
     )

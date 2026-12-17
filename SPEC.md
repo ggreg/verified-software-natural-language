@@ -330,9 +330,9 @@ ref-list    = REF , { "," , REF } , "and" , REF ;
 owner       = "of" , reference ;
 comparator  = "at most" | "at least" | "below" | "above" | "less than" | "more than"
             | "greater than" | "exactly" ;
-bound       = amount | "its" , ATTRIBUTE | ATTRIBUTE , owner ;
-measure     = [ "the" ] , [ AGGREGATE , "of" ] , ( MEASURE | TERM ) , [ AGGREGATE ] , [ owner ]
-              , [ "over" , nouns ] ;
+bound       = amount | "its" , ATTRIBUTE | [ "the" ] , ATTRIBUTE , owner ;
+measure     = [ "the" ] , ( AGGREGATE , "of" , ( MEASURE | TERM ) | ( MEASURE | TERM ) , [ AGGREGATE ] )
+              , [ owner ] , [ "over" , nouns ] ;
 scope       = "under" , REF , "," ;
 
 S1  = ATTRIBUTE , [ owner ] , ( "is" | "are" ) , ( amount | SYMBOL | reference ) , "." ;
@@ -367,9 +367,15 @@ Rules for these productions:
 - **S16 scopes.** The target is a workload or a scenario. A request class needs its workload: `Applies to "Interactive" in "ProductionMix"`. The workload must declare the class. A block has at most one scope. A nested block inherits the scope of the block around it unless it has its own. A scope outside any block holds for no block.
 - **Long numbers.** A number with more than 1,000 digits is `Unsupported`.
 - **Articles.** `a` and `an` in subject position mean every. In object position they mean at least one.
-- **The quantity in S4 is a percentage.** Any other quantity is a `TypeError`.
+- **The quantity in S4 is a percentage** between 0 and 100. Any other quantity is a `TypeError`.
+- **Workload of S3 and S4.** It comes from the `under` clause, or else from the scope of the block. Without either, the sentence is `Incomplete`. `Under` takes a workload, a scenario or a class. A class alone is enough there, because one workload declares it. An `under` clause may narrow the scope of its block. Outside that scope it is a `Conflict`.
+- **Population of S3 and S4.** S4 states it. In S3 it follows `over`, or else it is every member of the workload or class. A class or workload named in it must lie inside the scope, or the sentence is a `Conflict`. A defined term has no population of its own, so a statistic of it needs `over`.
+- **Statistics.** A measure of a request or an operation has a value for each one. In S3 it needs an `AGGREGATE`, or the sentence is `Incomplete`. Any other measure has one value for a run. A statistic of it is a `TypeError`, and so is its use as a criterion of S4.
+- **Event boundaries.** The vocabulary entry of a measure states them in its definition, which every entry must have. The compiler does not read that text.
+- **Criteria of S4.** `and` and `with` mean the same: every criterion applies to the same member. The measure and the verb must fit the type noun of the population.
+- **Limits.** A limit has the dimension of its measure, or the sentence is a `TypeError`. A general count takes the specific one.
 - **`must not exceed` and `must be at most` are the same limit.** Both permit equality (section 6.1).
-- **A bound may be a named quantity.** `must not exceed its sustained payload budget` compares the measure with an attribute of the entity the measure belongs to.
+- **A bound may be a named quantity.** `must not exceed its sustained payload budget` compares the measure with an attribute of the entity the measure belongs to. A measure without `of` belongs to the entity that the block declares. If there is none, `its` is `Incomplete`.
 - **One operator kind per expression.** `expression` repeats a single operator and applies it from left to right. A second kind needs parentheses: `plus` and `minus` are two kinds. A sentence with more than 32 parentheses, sums and means is `Unsupported`.
 - **Units of expressions.** The compiler infers the unit of every S6 sentence. `plus` and `minus` need operands of one dimension. A general count takes the specific one, as in section 7: `input length plus 5 tokens` is in prompt tokens. Percent and a plain number do not add. A sum or a mean has the unit of its operand. An attribute whose values are symbols is not a quantity. An attribute without `of` in an expression stands for any entity that has it, also inside a block of such an entity.
 - **Terms and owners.** A term has one definition for each owner. A use without an owner means the only definition, or the one without an owner. When several remain, the sentence is `Ambiguous`. A definition that depends on itself is a `Conflict`.
@@ -378,7 +384,7 @@ Rules for these productions:
 - **Prepositions** are those the verb's vocabulary entry allows, each with the type of its object: `occupies … on one host`. Another one is a `TypeError`. One that stands twice is a `Conflict`.
 - **Arguments of verbs.** Each argument of S2 and S5 must have a type that the verb's entry lists, or a narrower one. Anything else is a `TypeError`. The name after `of type` is declared with that type noun or a more general one: `GPUs of type "H100"`, where H100 is a `Hardware`.
 - **Number of objects.** A verb whose entry says `objects = "one"` relates each subject to one object. A fact, a `must` or a `may` that states another number is a `TypeError`: `Each worker serves 2 models.` A prohibition of several agrees with the entry.
-- **Pronouns in S2 and S5.** Only the types that the verb takes decide whether an earlier entity is compatible. Every name counts, also one in a list, after `of type` or before a type noun. One entity named twice counts once. Two compatible ones make the sentence `Ambiguous`. None makes it `Incomplete`. A pronoun means the enclosing block only when that block declares an entity.
+- **Pronouns in S2 and S5.** Only the types that the verb takes decide whether an earlier entity is compatible. Every name counts, also one in a list, after `of type` or before a type noun. One entity named twice counts once. Two compatible ones make the sentence `Ambiguous`. None makes it `Incomplete`. A pronoun means the enclosing block only when that block declares an entity. An elided subject is not named, so it does not count: `Transfers a queue to it.` means the queue.
 - **Variables in S2 and S5.** A variable means what its own sentence binds, or else what the nearest flow binds.
 - **Not decided yet** (issue #66): which verbs need an object, and whether the order of names or a passive form may change the hash.
 - **`no X may`** is stored as `every X must not`.
@@ -437,7 +443,7 @@ The compiler produces one typed model. Every other tool reads it.
 
 Every node records the source sentence, its span and the IDs of the nodes it depends on. The model has a canonical serialization and a content hash. `vse model` prints both. `src/vse/schema/model-0.1.json` describes the output.
 
-- Built so far: Entity, Quantity, Attribute, Relation, Definition, Scope, and Requirement for S5. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text.
+- Built so far: Entity, Quantity, Attribute, Relation, Definition, Scope and Requirement. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text.
 - Only a file without diagnostics has a model.
 - A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`. In the model of a profile, the IDs of its specification begin with `specification/`.
 - The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.
@@ -609,7 +615,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 3 | L2 | "120-second deadline" is a hyphenated quantity and restates a value declared elsewhere. | "its request deadline" (D9). |
 | 4 | §3.3, L2 | Warmup and measurement durations appear in the workload and again in the measurement. | Stated once, in the profile's `Measurement` block (D2). |
 | 5 | §3.2, L2 | `Concurrency:` has no name, so nothing can refer to it. | `Concurrency "Generate":`. |
-| 6 | §4, L2 | `Contract "ResourceEfficiency"` names no workload. By the document's own rule in L1 it is incomplete. It also needs a price schedule, which no block supplies. | Scoped to `ProductionMix`. The price schedule is an open binding for the profile. |
+| 6 | §4, L2 | `Contract "ResourceEfficiency"` names no workload. By the document's own rule in L1 it is incomplete. It also needs a price schedule, which no block supplies. | Scoped to `ProductionMix`. The price schedule is an open binding for the profile. `Contract "NetworkCapacity"` had the same gap and is scoped in the same way (issue #38). |
 | 7 | §6, L2 | "When GPU count doubles" does not say which pools grow. §6 itself notes that total GPU count does not determine performance. | "As the worker count of both pools doubles". `When` is reserved for events (section 6.1). |
 | 8 | §§3 to 9 vs L2 | The same blocks appear twice with different wording (`RequestCompletion`, `TenantIsolation`, `KVTransfer`, `Generate`). | The files in `examples/` are the single source. |
 | 9 | §10 | The EBNF `requirement` production covers only the simple threshold form. Attainment, relative-change and isolation sentences have no production. | Replaced by sections 4 to 7. |

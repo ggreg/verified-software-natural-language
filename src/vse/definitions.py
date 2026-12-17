@@ -96,14 +96,14 @@ class Definitions:
         complete = True
         for part in operands(draft.tree.expression):
             if isinstance(part, grammar.Named) and part.entry is None:
-                found = self._find(part)
+                found = self.find(part)
                 if found is None:
                     complete = False
                 else:
                     draft.uses[id(part)] = found
         return complete
 
-    def _find(self, part: grammar.Named) -> Draft | None:
+    def find(self, part: grammar.Named) -> Draft | None:
         """The parsed definition that a use means. Without one, the cause is reported."""
         known = self.by_words.get(part.words, {})
         term = " ".join(part.words)
@@ -175,25 +175,19 @@ class Definitions:
         if isinstance(part, grammar.Named):
             if part.entry is None:
                 return draft.uses[id(part)].unit
-            return self._entry_unit(part, part.entry)
+            return self.entry_unit(part, part.entry)
         if isinstance(part, grammar.Total):
-            for qualifier in part.over.qualifiers:
-                if not self.vocabulary.describes(qualifier, part.over.type):
-                    word = qualifier.fields.get("past", qualifier.id)
-                    message = f"'{word}' does not describe {a(part.over.type.id)}"
-                    self.report("TypeError", part.over.tokens, message)
-                    return None
+            message = misdescribed(self.vocabulary, part.over)
+            if message is not None:
+                self.report("TypeError", part.over.tokens, message)
+                return None
             return self._unit(draft, part.operand)  # a sum or a mean of seconds is in seconds
         return self._operation(draft, part)
 
-    def _entry_unit(self, part: grammar.Named, entry: Entry) -> Unit | None:
+    def entry_unit(self, part: grammar.Named, entry: Entry) -> Unit | None:
         if part.owner is not None:
             kind = part.owner.declaration.type
-            nouns = [
-                t.entries[0]
-                for t in self.vocabulary.terms.get(tuple(kind.split(" ")), ())
-                if t.cls == "TYPE"
-            ]
+            nouns = self.vocabulary.nouns(kind)
             if not any(self.vocabulary.accepts(entry, "of", noun) for noun in nouns):
                 types = " or ".join(entry.fields["of"])
                 message = f"'{entry.id}' is {a(entry.kind)} of {types}, not of {kind}"
@@ -208,7 +202,7 @@ class Definitions:
         return unit if unit is PERCENT else base_unit(unit.dimension)
 
     @staticmethod
-    def _common(one: Unit, other: Unit) -> Unit | None:
+    def common(one: Unit, other: Unit) -> Unit | None:
         """The unit of a sum. A general count takes the specific one (SPEC.md 7)."""
         # Percent and a plain number have the same dimension and are still different.
         if (one is PERCENT) != (other is PERCENT):
@@ -227,10 +221,10 @@ class Definitions:
                 total = unit
                 continue
             if part.operator in ("plus", "minus"):
-                total, before = self._common(total, unit), total
+                total, before = self.common(total, unit), total
                 if total is None:
                     verb = "add" if part.operator == "plus" else "subtract"
-                    message = f"cannot {verb} {_name(before)} and {_name(unit)}"
+                    message = f"cannot {verb} {unit_name(before)} and {unit_name(unit)}"
                     self.report("TypeError", operand.tokens, message)
                     return None
                 continue
@@ -248,7 +242,16 @@ def _narrower(general: Unit, specific: Unit) -> bool:
     return True
 
 
-def _name(unit: Unit) -> str:
+def misdescribed(vocabulary: Vocabulary, nouns: grammar.Nouns) -> str | None:
+    """What is wrong when a qualifier cannot stand before the type noun."""
+    for qualifier in nouns.qualifiers:
+        if not vocabulary.describes(qualifier, nouns.type):
+            word = qualifier.fields.get("past", qualifier.id)
+            return f"'{word}' does not describe {a(nouns.type.id)}"
+    return None
+
+
+def unit_name(unit: Unit) -> str:
     return unit.symbol or "a number"
 
 
