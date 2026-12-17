@@ -178,11 +178,16 @@ class Recognizer:
         """Whether a variable here is bound by its sentence: `every admitted request R`."""
         if not before or "TYPE" not in before[-1].classes:
             return False
+        after = before[-1]
         for term in reversed(before[:-1]):
             if term.text.lower() in QUANTIFIERS:
                 return True
-            if not term.classes & {"QUALIFIER", "REF", "TYPE"}:
+            # One type noun, and another only before a name. In `every tenant stores Q` the
+            # word `stores` is therefore a verb.
+            noun = "TYPE" in term.classes and "REF" in after.classes
+            if not noun and not term.classes & {"QUALIFIER", "REF"}:
                 return False
+            after = term
         return False
 
     def _unit(

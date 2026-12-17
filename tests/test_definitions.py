@@ -414,3 +414,17 @@ def test_a_base_verb_is_a_step_only_in_an_entity_block():
     assert problem('Contract "C":\n  Release it when load equals 5.').cls == "NoParse"
     text = 'Pool "P":\n  Share equals 5 plus.'  # `share` is a verb, and here a defined term
     assert problem(text).cls == "NoParse"
+
+
+def test_an_owner_is_a_reference_in_each_of_its_forms():
+    """Review of pull request 65: these crashed or defined a term with the owner in its name."""
+    pools = (
+        'Pool "Zone B":\n  Tensor parallelism is 4.\nPool "Prefill":\n  Tensor parallelism is 4.\n'
+    )
+    first = f'{pools}The x share of "Prefill" equals 5.\n'
+    for owner in ("Prefill", "pool Prefill", "the pool Prefill", 'pool "Prefill"'):
+        assert problem(f"{first}The x share of {owner} equals 6.").cls == "Conflict"
+    for owner in ("pool Zone B", "the Zone B", "the pool Zone B"):
+        [_, found] = definitions(f"{first}The x share of {owner} equals 6.")
+        assert (found.term, found.owner) == ("x share", 'pool "Zone B"')
+    assert problem(f"{first}The x share of pool Nowhere equals 6.").cls == "Incomplete"

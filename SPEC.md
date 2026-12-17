@@ -342,7 +342,7 @@ limit = "be" , comparator , bound | "not" , "exceed" , bound | "not" , "fall" , 
 S4  = [ scope ] , "at least" , quantity , "of" , nouns , "must" , criterion
       , { ( "and" | "with" ) , criterion } , "." ;
 criterion = VERB-BASE , [ "successfully" ] | MEASURE , comparator , quantity ;
-S5  = ( subject | "no" , nouns ) , ( "must" | "must" , "not" | "may" ) , VERB-BASE , [ object ]
+S5  = ( subject | "no" , nouns , [ VAR ] ) , ( "must" | "must" , "not" | "may" ) , VERB-BASE , [ object ]
       , { PREPOSITION , object } , "." ;
 S6  = [ "the" ] , TERM , [ owner ] , "equals" , expression , "." ;
 expression = operand , { operator , operand } ;
@@ -377,8 +377,10 @@ Rules for these productions:
 - **A definition names its term.** The words between the optional `the` and `equals` (or `of`) become a `TERM`. Term recognition collects them before sentences are parsed.
 - **Prepositions** are those the verb's vocabulary entry allows, each with the type of its object: `occupies … on one host`. Another one is a `TypeError`. One that stands twice is a `Conflict`.
 - **Arguments of verbs.** Each argument of S2 and S5 must have a type that the verb's entry lists, or a narrower one. Anything else is a `TypeError`. The name after `of type` is declared with that type noun or a more general one: `GPUs of type "H100"`, where H100 is a `Hardware`.
-- **Number of objects.** A verb whose entry says `objects = "one"` relates each subject to one object. A fact or a `must` that states another number is a `TypeError`: `Each worker serves 2 models.` A prohibition of several agrees with the entry.
-- **Pronouns in S2 and S5.** Only the types that the verb takes decide whether an earlier entity is compatible. Two compatible ones make the sentence `Ambiguous`. None makes it `Incomplete`.
+- **Number of objects.** A verb whose entry says `objects = "one"` relates each subject to one object. A fact, a `must` or a `may` that states another number is a `TypeError`: `Each worker serves 2 models.` A prohibition of several agrees with the entry.
+- **Pronouns in S2 and S5.** Only the types that the verb takes decide whether an earlier entity is compatible. Every name counts, also one in a list, after `of type` or before a type noun. One entity named twice counts once. Two compatible ones make the sentence `Ambiguous`. None makes it `Incomplete`. A pronoun means the enclosing block only when that block declares an entity.
+- **Variables in S2 and S5.** A variable means what its own sentence binds, or else what the nearest flow binds.
+- **Not decided yet** (issue #66): which verbs need an object, and whether the order of names or a passive form may change the hash.
 - **`no X may`** is stored as `every X must not`.
 - **Members inside a block.** Which workers `Each worker` means inside a `Pool` block is not decided yet (issue #64). The ID of the node names the block.
 

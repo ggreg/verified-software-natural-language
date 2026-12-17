@@ -661,9 +661,14 @@ S5 = alt(
         ),
     ),
     build(  # `no X may` is `every X must not` (SPEC.md 6.1)
-        seq(word("no"), nouns, word("may"), _infinitive),
-        lambda tokens, _, who, modal, rest: RelationSentence(
-            tokens, "must not", Members(who.tokens, None, who), rest[0], False, *rest[1:]
+        seq(word("no"), nouns, opt(_letter), word("may"), _infinitive),
+        lambda tokens, _, who, letter, modal, rest: RelationSentence(
+            tokens,
+            "must not",
+            Members(who.tokens, None, who, None, letter),
+            rest[0],
+            False,
+            *rest[1:],
         ),
     ),
 )
@@ -763,6 +768,8 @@ def _form(terms: list[Recognized]) -> Parser | None:
     if any(r.role == "rejected" for t in terms for r in t.readings if r.cls == "FUNCTION"):
         return None  # `should`, `may not` and others: issue #39
     names = bool(start) and bool(start[0].classes & {"REF", "TYPE"})
+    if names and start[0].classes & {"TERM", "MEASURE", "AGGREGATE"}:
+        names = False  # it may be the measure of an S3: `Load must be at most ...`
     quantified = first in ("every", "each", "any", "a", "an", "no", "it", "they", "that")
     quantified = quantified or "VAR" in terms[0].classes
     if "may" in texts or ("must" in texts or "must not" in texts) and (quantified or names):

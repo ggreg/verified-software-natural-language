@@ -6,8 +6,8 @@ how many objects it can have. Finds what a pronoun means.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
 
 from vse import grammar
 from vse.definitions import a
@@ -43,7 +43,7 @@ class Members:
 
 @dataclass(frozen=True)
 class Same:
-    """What an earlier argument of the sentence means: a pronoun, or a variable bound there."""
+    """The members that an earlier argument means: a pronoun, or a variable bound there."""
 
     role: str
 
@@ -78,6 +78,16 @@ class Block:
     nouns: tuple[Entry, ...]
     declares: bool  # whether it is declared with a type noun, so that S2 may omit it
     variables: tuple[tuple[str, str, str], ...] = ()  # (variable, type noun, flow), innermost first
+    named_here: bool = False  # whether the sentence itself declares it, on one line
+
+
+@dataclass(frozen=True)
+class Mention:
+    """Something named in the sentence, which a later pronoun can mean."""
+
+    label: str
+    meaning: Argument
+    nouns: tuple[Entry, ...] = field(compare=False)
 
 
 class Problem(Exception):
@@ -100,7 +110,7 @@ class Reader:
         self.vocabulary = vocabulary
         self.entity_id = entity_id
         self.block = block
-        self.earlier: list[tuple[str, list[Entry]]] = []  # (role, types) of what was named
+        self.earlier: list[Mention] = []
         self.letters: dict[str, tuple[str, Entry]] = {}  # variables bound in the sentence
         self.needs: dict[str, None] = {}  # IDs, in the order of the sentence
 
@@ -140,11 +150,19 @@ class Reader:
         names = verb.fields.get(role)
         if names is None or not self._fits(verb, names, list(self.block.nouns)):
             raise self._wrong_type(verb, tree.tokens[:1], names, list(self.block.nouns))
+        if self.block.named_here:
+            return self._name("the subject", self.block.id, self.block.nouns)
         return self._entity(self.block.id)
 
     def _entity(self, ident: str) -> Entities:
         self.needs[ident] = None
         return Entities((ident,))
+
+    def _name(self, label: str, ident: str, nouns: Iterable[Entry]) -> Entities:
+        """An entity that the sentence names."""
+        meaning = self._entity(ident)
+        self.earlier.append(Mention(label, meaning, tuple(nouns)))
+        return meaning
 
     # Arguments ---------------------------------------------------------------------------
 
@@ -157,17 +175,15 @@ class Reader:
         if isinstance(part, grammar.Variable):
             return self._variable(part, role, verb, names)
         if isinstance(part, grammar.Names):
-            types = []
             for one in part.refs:
                 nouns = self.vocabulary.nouns(one.declaration.type)
                 if not self._fits(verb, names, nouns):
                     raise self._wrong_type(verb, one.tokens, names, nouns)
-                types += nouns
             ids = tuple(self.entity_id(one) for one in part.refs)
             if len(set(ids)) < len(ids):
                 raise Problem("Conflict", part.tokens, "this list names one entity twice")
-            self.needs.update(dict.fromkeys(ids))
-            self.earlier.append((role, types))
+            for one, ident in zip(part.refs, ids, strict=True):
+                self._name(str(one), ident, self.vocabulary.nouns(one.declaration.type))
             return Entities(ids)
         nouns = part.nouns
         if not self._fits(verb, names, [nouns.type]):
@@ -179,8 +195,10 @@ class Reader:
                 raise Problem("TypeError", nouns.tokens, message)
         kind = self._kind(part) if part.kind is not None else None
         name = self.entity_id(nouns.name) if nouns.name is not None else None
-        self.needs.update(dict.fromkeys(i for i in (name, kind) if i is not None))
-        self.earlier.append((role, [nouns.type]))
+        for ref, ident in ((nouns.name, name), (part.kind, kind)):
+            if ident is not None:
+                self._name(str(ref), ident, self.vocabulary.nouns(ref.declaration.type))
+        self.earlier.append(Mention(f"the {role}", Same(role), (nouns.type,)))
         if part.variable is not None:
             self.letters[part.variable] = (role, nouns.type)
         qualifiers = tuple((q.module, q.kind, q.id) for q in nouns.qualifiers)
@@ -207,11 +225,15 @@ class Reader:
             nouns = [noun]
         else:
             around = self.block.variables if self.block is not None else ()
-            type_noun, flow = next((t, f) for v, t, f in around if v == part.name)
+            binder = next(((t, f) for v, t, f in around if v == part.name), None)
+            if binder is None:
+                message = f"the variable {part.name} is not bound"
+                raise Problem("Incomplete", part.tokens, message)
+            type_noun, flow = binder
             meaning = Bound(flow, part.name)
             nouns = self.vocabulary.nouns(type_noun)
             self.needs[flow] = None
-            self.earlier.append((role, nouns))
+            self.earlier.append(Mention(part.name, meaning, tuple(nouns)))
         if not self._fits(verb, names, nouns):
             raise self._wrong_type(verb, part.tokens, names, nouns)
         return meaning
@@ -221,20 +243,22 @@ class Reader:
     ) -> Argument:
         """What was named before it in the sentence, or else the entity of the block (5.3)."""
         if not self.earlier:
-            if self.block is None:
+            if self.block is None or not self.block.declares:
                 message = f"nothing says what '{part.word}' means"
                 raise Problem("Incomplete", part.tokens, message, "Write the name.")
             if not self._fits(verb, names, list(self.block.nouns)):
                 raise self._wrong_type(verb, part.tokens, names, list(self.block.nouns))
-            return self._entity(self.block.id)
-        fitting = [role for role, types in self.earlier if self._fits(verb, names, types)]
+            return self._name("the subject", self.block.id, self.block.nouns)
+        # One entity named twice is still one.
+        found = [m for m in self.earlier if self._fits(verb, names, list(m.nouns))]
+        fitting = list({m.meaning: m for m in found}.values())
         if len(fitting) > 1:
-            message = f"'{part.word}' can mean the {' or the '.join(fitting)} of this sentence"
+            message = f"'{part.word}' can mean {' or '.join(m.label for m in fitting)}"
             raise Problem("Ambiguous", part.tokens, message, "Write the name.")
         if not fitting:
             message = f"nothing before '{part.word}' in this sentence fits '{verb.id}'"
             raise Problem("Incomplete", part.tokens, message, "Write the name.")
-        return Same(fitting[0])
+        return fitting[0].meaning
 
     # Signatures --------------------------------------------------------------------------
 
@@ -254,7 +278,7 @@ class Reader:
         """A verb with `objects = "one"` relates each subject to exactly one object."""
         if tree.verb.fields.get("objects") != "one" or tree.passive:
             return
-        if tree.modality not in (None, "must"):
+        if tree.modality == "must not":
             return  # `No worker may serve more than one model` agrees with the signature
         part = tree.object
         if isinstance(part, grammar.Names):

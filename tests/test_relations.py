@@ -165,7 +165,8 @@ def test_a_qualifier_must_describe_its_noun():
         ("Each worker serves at most 2 models.", True),
         ("Each worker must serve exactly one model.", True),
         ("No worker may serve more than one model.", True),
-        ("Each worker may serve 2 models.", True),
+        ("Each worker may serve 2 models.", False),
+        ("Each worker may serve a model.", True),
         ('Each worker serves "M1x" and "M2x".', False),
         ("Each worker serves 2 models.", False),
         ("Each worker serves zero models.", False),
@@ -203,13 +204,50 @@ def test_the_elided_subject_is_the_entity_of_the_block():
 def test_a_pronoun_means_the_one_that_fits():
     ambiguous = problem('"Prefill" transfers a queue to it.')
     assert ambiguous.cls == "Ambiguous"
-    assert "the subject or the object" in ambiguous.message
-    assert relation('"Prefill" uses it.').object == Same("subject")
+    assert 'can mean pool "Prefill" or the object' in ambiguous.message
+    assert relation('"Prefill" uses it.') == relation('"Prefill" uses "Prefill".')
+    assert relation("Every pool uses it.").object == Same("subject")
     # Only a resource can stand after `through`, and a model is none.
     none = problem('"M1x" transfers a model through it.')
     assert none.cls == "Incomplete" and "nothing before 'it'" in none.message
     only = relation('"M1x" transfers "Fabric" through it.')
-    assert only.arguments == (("through", Same("object")),)
+    assert only.arguments == (("through", Entities(('resource "Fabric"',))),)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'Pool "P" transfers a queue to it.',
+        '"Prefill" transfers "Fabric" and "H100" through it.',
+        'Each worker transfers 4 GPUs of type "H100" through it.',
+        'Every "Prefill" worker uses it.',
+        'Pool "P":\n  It transfers a queue to it.',
+        'Flow "F" for each request R:\n  R transfers a queue to it.',
+    ],
+)
+def test_every_name_before_a_pronoun_counts(text):
+    assert problem(text).cls == "Ambiguous"
+
+
+def test_a_pronoun_takes_the_member_of_a_list_that_fits():
+    found = relation('"Prefill" transfers "Fabric" and "M1x" through it.')
+    assert found.arguments == (("through", Entities(('resource "Fabric"',))),)
+
+
+def test_one_entity_named_twice_is_not_ambiguous():
+    found = relation('"Prefill" transfers "Prefill" to it.')
+    assert found.arguments == (("to", Entities(('pool "Prefill"',))),)
+    flow = relation('Flow "F" for each request R:\n  R transfers R to it.')
+    assert flow.arguments == (("to", Bound('flow "F"', "R")),)
+
+
+@pytest.mark.parametrize("word", ["It", "They", "That"])
+def test_a_pronoun_does_not_mean_a_block_without_an_entity(word):
+    found = problem(f'Contract "C":\n  {word} contains 2 workers.')
+    assert found.cls == "Incomplete"
+    assert relation(f'Pool "P":\n  {word} contains 2 workers.').subject.ids == ('pool "P"',)
+    nested = 'Pool "P":\n  Contract "C":\n    It must contain 2 workers.'
+    assert problem(nested).cls == "Incomplete"
 
 
 def test_a_pronoun_without_an_earlier_name_means_the_block():
@@ -228,6 +266,55 @@ def test_variables():
     assert 'flow "F"' in model(flow).relations[-1].depends_on
     wrong = problem('Flow "F" for each request R:\n  R serves "M1x".')
     assert wrong.cls == "TypeError" and "not a request" in wrong.message
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Every tenant stores Q.",
+        "Every policy requests Q.",
+        "Every queue orders Q.",
+        "Every network counts R2.",
+    ],
+)
+def test_a_verb_that_is_also_a_noun_binds_nothing(text):
+    found = problem(text)
+    assert found.cls == "Incomplete" and "bound" in found.message
+    # `network` is also a qualifier, so there only the parse shows that `counts` is the verb.
+    found_with_the_terms = not compile_text(WORLD + text).sentences[-1].complete
+    assert found_with_the_terms == ("network" not in text)
+
+
+def test_which_variable_is_meant():
+    flow = 'Flow "F" for each request R:\n'
+    assert relation(f"{flow}  Every queue R uses R.").object == Same("subject")
+    assert requirement("No queue Q may use Q.").predicate.object == Same("subject")
+
+
+def test_names_inside_an_argument_are_dependencies():
+    found = model('Every "Prefill" worker uses 4 GPUs of type "H100".').relations[-1]
+    assert found.depends_on == ('pool "Prefill"', 'hardware "H100"')
+
+
+def test_a_verb_without_an_object():
+    found = problem("Every pool waits a queue.")
+    assert found.cls == "TypeError" and "takes no object" in found.message
+
+
+def test_sentences_that_other_tasks_decide_are_pending():
+    for text in (
+        '"Prefill" should use "Fabric".',
+        "Every pool should use requests.",  # `requests` can be a verb
+        "Load equals 5 requests/second.\nLoad must be at most 6 requests/second.",
+        "Load equals 5 requests/second.\nThe load must be at most 6 requests/second.",
+    ):
+        result = compile_text(WORLD + text)
+        assert result.ok and result.pending == 1
+
+
+def test_a_scope_outside_any_block_holds_for_a_requirement_there():
+    world = 'Workload "W":\n  Arrival rate is 5 requests/second.\nApplies to "W".\n'
+    assert requirement(f"{world}Every worker must serve a model.").scope == "S16.1"
 
 
 # Robustness ------------------------------------------------------------------------------

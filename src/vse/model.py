@@ -384,7 +384,13 @@ class _Builder:
                 for b in node.ancestors()
                 if b.variable is not None
             )
-            block = Block(self.paths.of(around) or "", nouns, around.vocabulary_type, variables)
+            block = Block(
+                self.paths.of(around) or "",
+                nouns,
+                around.vocabulary_type,
+                variables,
+                around is node,
+            )
         reader = Reader(self.vocabulary, lambda r: self.paths.of(r.declaration.node) or "", block)
         try:
             statement = reader.read(tree)
@@ -429,7 +435,7 @@ class _Builder:
     def definition(self, node: Node, tree: grammar.DefinitionSentence) -> None:
         ident = self.sentence_id(node, "S6")
         self.nodes[ident] = node
-        words = self.names.terms_of[id(node)]
+        words = self.names.terms_of.get(id(node), tree.term.words)
         owner = self.owner_id(tree.term.owner)
         self.terms.add(Draft(ident, words, owner, tree, line=node.item.line))
 
