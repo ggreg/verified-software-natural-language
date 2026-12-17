@@ -238,6 +238,7 @@ def test_a_rejected_word_may_be_part_of_a_term():
         "Every request must use a queue and a worker, use a host or a pool.",
         "When a request fails, it must use a queue and a worker or a pool.",
         "When a request fails, a worker uses a queue and a host or a pool.",
+        "Between a request and a host, a worker uses a queue and a host or a pool.",
         "When a request fails unless a host fails, a worker uses a queue and a host or a pool.",
         "When a request, a worker or a host fails, it must use a queue and a worker or a pool.",
         "When a request fails, it must use a queue or a worker and a pool.",
@@ -306,6 +307,7 @@ def test_a_name_is_no_operator():
             )
         ),
         "Under a request and a host, a worker must use a queue or a pool.",
+        "Between a request and a host, a worker must use a queue or a pool.",
         *(
             f"Every request must use a queue and a host {word} a worker or a pool fails."
             for word in ("when", "if", "while", "unless", "assuming")

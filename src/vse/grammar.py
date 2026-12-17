@@ -930,7 +930,7 @@ def parse(
 
 
 CLAUSES = ("when", "if", "while", "unless", "assuming")
-OPENINGS = (*CLAUSES, "as", "under", "following", "after", "before", "until", "within")
+OPENINGS = (*CLAUSES, "as", "under", "following", "after", "before", "until", "within", "between")
 
 
 @dataclass(frozen=True)
@@ -952,7 +952,8 @@ def _mixed(terms: list[Recognized]) -> Diagnostic | None:
     (`a, b and c` or `a, b, and c`) is no operator.
     """
     words = [t.text for t in terms]  # a name keeps its quotation marks
-    opening = words[0].lower() in OPENINGS
+    words[0] = words[0].lower()
+    opening = words[0] in OPENINGS
     readings = {_Clause(main=not opening, inside=opening)}
     split = False  # whether some comma can end the clause in front
     last = 0  # where the last reading ended
