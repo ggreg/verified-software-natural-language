@@ -1,0 +1,459 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VSE semantic model, version 0.1",
+  "description": "What `vse model` prints. SPEC.md section 8. Kinds of nodes are added with the sentence forms that fill them.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "0.1"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the canonical form: this object without `hash` and without every `source`, keys sorted, no optional whitespace, UTF-8."
+    },
+    "layer": {
+      "enum": [
+        "specification",
+        "profile"
+      ]
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "specification": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "description": "The specification that a profile evaluates.",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "name",
+            "hash"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "description": "A vocabulary module. The digest covers its entries, not its formatting.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "digest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entity"
+      }
+    },
+    "attributes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/attribute"
+      }
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/scope"
+      }
+    },
+    "unparsed": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unparsed"
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "hash",
+    "layer",
+    "name",
+    "specification",
+    "modules",
+    "entities",
+    "attributes",
+    "scopes",
+    "unparsed"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "source": {
+      "description": "Where a node comes from. Lines and columns start at 1. The end is exclusive.",
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_column": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "column",
+        "end_line",
+        "end_column",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "quantity": {
+      "description": "An exact amount in canonical units. `nature` separates logical from physical quantities.",
+      "type": "object",
+      "properties": {
+        "numerator": {
+          "type": "string",
+          "pattern": "^-?[0-9]+$"
+        },
+        "denominator": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "dimension": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "items": false,
+            "minItems": 2
+          }
+        },
+        "nature": {
+          "enum": [
+            "logical",
+            "physical",
+            null
+          ]
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator",
+        "unit",
+        "dimension",
+        "nature"
+      ],
+      "additionalProperties": false
+    },
+    "entity": {
+      "description": "A named block, root or one-line declaration.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "binds": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "The variable that a flow binds.",
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "variable": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "variable"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "name",
+        "parent",
+        "scope",
+        "binds",
+        "depends_on",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "attribute": {
+      "description": "Form S1.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attribute": {
+          "description": "A term of the vocabulary.",
+          "type": "object",
+          "properties": {
+            "module": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "oneOf": [
+            {
+              "description": "A quantity.",
+              "type": "object",
+              "properties": {
+                "quantity": {
+                  "$ref": "#/$defs/quantity"
+                },
+                "provenance": {
+                  "enum": [
+                    "declared",
+                    "derived",
+                    "measured"
+                  ]
+                }
+              },
+              "required": [
+                "quantity",
+                "provenance"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "description": "A permitted symbol.",
+              "type": "object",
+              "properties": {
+                "symbol": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "enum": [
+                    "declared",
+                    "derived",
+                    "measured"
+                  ]
+                }
+              },
+              "required": [
+                "symbol",
+                "provenance"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      },
+      "required": [
+        "id",
+        "attribute",
+        "owner",
+        "value",
+        "depends_on",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "scope": {
+      "description": "Form S16. `block` is null for the unnamed block of the document.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verb": {
+          "enum": [
+            "applies to",
+            "evaluate under"
+          ]
+        },
+        "block": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "class": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "workload": {
+          "type": "string",
+          "minLength": 1
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      },
+      "required": [
+        "id",
+        "verb",
+        "block",
+        "class",
+        "workload",
+        "depends_on",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "unparsed": {
+      "description": "Text whose meaning is not modeled yet.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "what": {
+          "enum": [
+            "sentence",
+            "header"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      },
+      "required": [
+        "id",
+        "what",
+        "text",
+        "source"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

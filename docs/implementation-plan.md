@@ -2,7 +2,7 @@
 
 [PLAN.md](../PLAN.md) says what each milestone delivers and what evidence ends it. This file says how the software is built: the architecture, the design decisions, the order of work and the task issues.
 
-Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules, the document structure stage, term recognition and the parser for forms S1 and S16 exist. Every other row in section 2 is planned, not built.
+Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules, the document structure stage, term recognition the parser for forms S1 and S16, and the model exist. Every other row in section 2 is planned, not built.
 
 ## 1. Constraints the design must meet
 
@@ -32,9 +32,9 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 4 | Term recognition | tokens → terms, by longest match | 5.3, 9 | `vse.terms` | Built, #33 |
 | 5 | Sentence parsing | terms → all parses per sentence | 6.3 | `vse.grammar` | Engine, S1 and S16 built, #34 |
 | 6 | Force | parse and block kind → force | 6.2 | `vse.force` | Planned, #39 |
-| 7 | Model building | parses → typed nodes, references resolved | 8 | `vse.model` | Planned, #35 |
-| 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Planned, with each form |
-| 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Planned, #35 |
+| 7 | Model building | parses → typed nodes, references resolved | 8 | `vse.model` | Built for S1 and S16, #35 |
+| 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Class probabilities built, #35. Others with each form. |
+| 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Built, #35 |
 
 Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. It keeps its own word lists, because `site/viz.js` and the editor grammar repeat them. A test checks that they agree with the `core` module.
 
@@ -147,7 +147,7 @@ Each is resolved by the task named, and the answer is written into SPEC.md.
 | Is an unknown bare word an undeclared reference (`Incomplete`) or not a sentence (`NoParse`)? | SPEC.md 5.3 allows bare single-word references, so a typo and a missing declaration look alike. Recommendation: `Incomplete`, with the nearest declared name suggested. | Resolved in #33 (SPEC.md 5.3): `Incomplete` for a word that looks like a name, `NoParse` for any other. |
 | What does a one-line declaration parse as? | `Tenant "BatchTenant" uses request class "LongContext".` is a header and a sentence at once. | Resolved in #28 (SPEC.md 5.2): a block with one body sentence, an S2 without its subject. Implemented in #32. |
 | How are plurals and verb agreement handled? "2 workers", "Each worker uses". | Recommendation: modules list the plural and the third-person form of each term. No general morphology. | Resolved in #31: each entry lists its forms. |
-| What is the node ID scheme? | The ledger (M3) and stale-marking (M2) depend on it. Decision I6 is the starting point. | #35 |
+| What is the node ID scheme? | The ledger (M3) and stale-marking (M2) depend on it. Decision I6 is the starting point. | Resolved in #35: I6 as written. |
 | How does a specification import a module? | SPEC.md 9 says modules are imported by pinned version. Section 5.2 has no header for it. | Resolved in #28 (syntax) and #31 (loader). |
 | How is a term matched at the start of a sentence? | SPEC.md 4.1 folds case only for function words. "Probability is" and "Contains" begin with module terms. | Resolved in #28 (SPEC.md 4.1): it matches with its first letter in lower case. Implemented in #33. |
 | What dimension is a bare "tokens"? | SPEC.md 7 names prompt tokens and output tokens. The examples write "2048 tokens". | Resolved in #30: tokens is a general count, and prompt and output tokens are kinds of it (SPEC.md 7). |

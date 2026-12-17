@@ -8,7 +8,7 @@ import pytest
 
 from vse import grammar
 from vse.cli import main
-from vse.compile import compile_text
+from vse.compile import parse_text as compile_text  # stages that read one sentence
 from vse.grammar import Input, alt, build, opt, parses, seq, term
 from vse.modules import Vocabulary
 from vse.terms import Recognized
@@ -282,9 +282,12 @@ def test_units_resolve_in_the_module_of_the_attribute(tmp_path):
 
 def test_check_says_how_much_it_did_not_parse(tmp_path, capsys):
     path = tmp_path / "a.vse"
-    path.write_text(IMPORTS + "Layer count is 80.\nEvery worker uses two GPUs.\n", encoding="utf-8")
+    path.write_text(
+        IMPORTS + 'Model "M":\n  Layer count is 80.\n' + "Every worker uses two GPUs.\n",
+        encoding="utf-8",
+    )
     assert main(["check", str(path)]) == 0
-    assert capsys.readouterr().out.endswith("ok, 5 items, 1 sentence not parsed yet\n")
+    assert capsys.readouterr().out.endswith("ok, 6 items, 1 sentence not parsed yet\n")
     main(["check", "--json", str(path)])
     assert json.loads(capsys.readouterr().out)[0]["not_parsed"] == 1
 

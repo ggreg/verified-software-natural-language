@@ -1,7 +1,8 @@
 """The compile pipeline. Each stage adds to one result.
 
 Stages that exist: layout (SPEC.md section 4), document structure (5.1 and 5.2), names and
-term recognition (5.3), and sentence parsing (6.4) for the forms built so far. Later stages are
+term recognition (5.3), sentence parsing (6.4) for the forms built so far, the semantic model
+(8) and the checks that need several sentences. Later stages are
 added here as they are built, so that every tool runs the same pipeline.
 
 Known gap: the layout stage stops at its first violation, so a document with a layout error
@@ -10,10 +11,11 @@ yields one diagnostic and no items. Later stages report per item and do not stop
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from vse import document, grammar, layout, names, terms
+from vse import checks, document, grammar, layout, names, terms
+from vse import model as semantic
 from vse.diagnostics import Diagnostic, Span
 
 
@@ -26,6 +28,8 @@ class Result:
     names: names.Names | None = None
     sentences: list[terms.Sentence] = field(default_factory=list)
     parsed: list[grammar.Parsed] = field(default_factory=list)  # one for each sentence
+    model: semantic.Model | None = None  # only of a document without diagnostics
+    specification: Result | None = None  # of a profile
 
     @property
     def pending(self) -> int:
@@ -38,7 +42,21 @@ class Result:
 
 
 def compile_text(text: str, path: Path | None = None) -> Result:
-    """Run every stage on one document. Never raises for a problem in the document.
+    """Run every stage on one document. Never raises for a problem in the document."""
+    result = parse_text(text, path)
+    if result.document is None:
+        return result
+    above = result.specification.model if result.specification is not None else None
+    built, found = semantic.build(result.document, result.parsed, above)
+    diagnostics = [*result.diagnostics, *found]
+    if not diagnostics:
+        diagnostics = checks.check(built)
+    diagnostics.sort(key=lambda d: (d.span.line, d.span.column))
+    return replace(result, diagnostics=diagnostics, model=None if diagnostics else built)
+
+
+def parse_text(text: str, path: Path | None = None) -> Result:
+    """Run the stages that read one sentence at a time. The result has no model.
 
     The path decides the layer (SPEC.md 5.1), where user modules are found (section 9) and,
     for a profile, where its specification is. The sentences of a profile without a path are
@@ -67,7 +85,7 @@ def compile_text(text: str, path: Path | None = None) -> Result:
     diagnostics += found
     parsed, found = grammar.parse(structure, declared, sentences)
     diagnostics = sorted(diagnostics + found, key=lambda d: (d.span.line, d.span.column))
-    return Result(items, diagnostics, structure, declared, sentences, parsed)
+    return Result(items, diagnostics, structure, declared, sentences, parsed, None, specification)
 
 
 def _specification(
