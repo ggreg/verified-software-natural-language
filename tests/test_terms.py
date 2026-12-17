@@ -378,7 +378,7 @@ def test_an_empty_name():
 def test_units_after_numbers():
     named = last("Offer 15 ProductionMix requests/second.")
     assert named[-1].text == "requests / second"
-    word = last("Every worker uses two requests/second.", WORLD)
+    word = compile_text(WORLD + "Every worker uses two requests/second.").sentences[-1].terms
     assert word[-1].text != "requests / second"
     percent = compile_text(WORLD + "Probability is 5% requests.")
     assert "UNIT" not in percent.sentences[-1].terms[-1].classes

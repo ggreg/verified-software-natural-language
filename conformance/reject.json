@@ -117,10 +117,10 @@
       "text": "Every request must complete or fail and release its resources.",
       "class": "NoParse",
       "rule": "SPEC.md 6.1, mixed operators",
-      "checked_by": "sentence-forms",
+      "checked_by": "parser",
       "source": "new",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "found 'or'"
     },
     {
       "id": "wrong-unit",
@@ -623,6 +623,56 @@
       "checked_by": "model",
       "source": "new",
       "message": "is not a quantity",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "ambiguous-pronoun",
+      "text": "Every queue must start a worker with it.",
+      "class": "Ambiguous",
+      "rule": "SPEC.md 5.3, pronouns",
+      "checked_by": "model",
+      "source": "new",
+      "message": "can mean the subject or the object",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "cardinality-against-the-signature",
+      "text": "Pool \"P\":\n  Each worker serves 2 models.",
+      "class": "TypeError",
+      "rule": "SPEC.md 9, objects",
+      "checked_by": "model",
+      "source": "new",
+      "message": "relates each subject to one object",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "argument-of-another-type",
+      "text": "Every queue serves a model.",
+      "class": "TypeError",
+      "rule": "SPEC.md 9, subject",
+      "checked_by": "model",
+      "source": "new",
+      "message": "'serve' takes a worker or a pool here, not a queue",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "preposition-the-verb-does-not-take",
+      "text": "Every worker serves a model under a queue.",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, prepositions",
+      "checked_by": "model",
+      "source": "new",
+      "message": "does not take 'under'",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "relation-without-a-subject",
+      "text": "Contract \"C\":\n  Contains 2 workers.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 6.4, elided subject",
+      "checked_by": "model",
+      "source": "new",
+      "message": "has no subject",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     }
   ]

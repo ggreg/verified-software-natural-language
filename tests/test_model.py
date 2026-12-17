@@ -59,16 +59,16 @@ def example(path):
 def test_every_item_of_the_examples_is_in_the_model(path):
     """Each item is modeled once, or listed as unparsed. Only notes and imports are left out."""
     built = compile_text(example(path), ROOT / path).model
-    lines = {"S1": [], "S6": [], "S16": [], "named": [], "later": []}
+    lines = {"S1": [], "S2": [], "S5": [], "S6": [], "S16": [], "named": [], "later": []}
     for entry in FORMS["files"][path]:
         form = entry["form"]
-        if form in ("S1", "S6", "S16"):
+        if form in ("S1", "S2", "S5", "S6", "S16"):
             lines[form].append(entry["line"])
         elif form in ("root", "header", "declaration"):
             handler = entry["text"].startswith(("On ", "Repeat "))
             lines["later" if handler else "named"].append(entry["line"])
             if form == "declaration":
-                lines["later"].append(entry["line"])
+                lines["S2"].append(entry["line"])
         elif form not in ("import", "note"):
             lines["later"].append(entry["line"])
 
@@ -77,6 +77,7 @@ def test_every_item_of_the_examples_is_in_the_model(path):
 
     assert at(built.attributes) == lines["S1"] and at(built.scopes) == lines["S16"]
     assert at(built.definitions) == lines["S6"]
+    assert at(built.relations) == lines["S2"] and at(built.requirements) == lines["S5"]
     assert at(built.entities) == lines["named"] and at(built.unparsed) == sorted(lines["later"])
     ids = [
         n.id
@@ -84,6 +85,8 @@ def test_every_item_of_the_examples_is_in_the_model(path):
             *built.entities,
             *built.attributes,
             *built.definitions,
+            *built.relations,
+            *built.requirements,
             *built.scopes,
             *built.unparsed,
         )
@@ -301,7 +304,7 @@ def test_a_handler_has_the_scope_and_the_subject_of_its_flow():
 def test_a_one_line_declaration_contains_its_sentence():
     built = model(f'{MIX}Tenant "T" uses request class "A".')
     assert built.entities[-1].id == 'tenant "T"'
-    assert built.unparsed[-1].id == 'tenant "T"/unparsed.1'
+    assert built.relations[-1].id == 'tenant "T"/S2.1'
 
 
 def test_canonical_units():

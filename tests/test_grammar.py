@@ -25,6 +25,9 @@ WORLD = (
 )
 
 
+BUILT = ("S1", "S2", "S5", "S6", "S16", "declaration")
+
+
 def last(text, world=WORLD):
     result = compile_text(world + text)
     assert result.ok, result.diagnostics
@@ -98,15 +101,17 @@ def test_the_examples_parse_as_the_corpus_says(path):
     built = 0
     for parsed in result.parsed:
         form = expected[parsed.sentence.node.item.line]
-        if form in ("S1", "S6", "S16"):
+        one_line = form == "declaration"  # an S2 without its subject
+        if form in BUILT:
             built += 1
-            assert parsed.tree.form == form and not parsed.pending
+            assert parsed.tree.form == ("S2" if one_line else form) and not parsed.pending
             # The stage reports a second parse. Check the count here without its help.
             source = Input(parsed.sentence.terms, result.document.vocabulary)
-            assert len(parses(grammar.SENTENCE, source)) == 1
+            form_parser = grammar.S2_ELIDED if one_line else grammar.SENTENCE
+            assert len(parses(form_parser, source)) == 1
         else:
             assert parsed.tree is None and parsed.pending
-    assert built == sum(f in ("S1", "S6", "S16") for f in expected.values())
+    assert built == sum(f in BUILT for f in expected.values())
     assert result.pending == len(result.parsed) - built
 
 
@@ -241,16 +246,19 @@ def test_a_name_of_another_type_after_a_noun_that_is_also_a_verb():
 @pytest.mark.parametrize(
     "text",
     [
-        "Every worker uses two GPUs.",
+        "At least 99 percent of requests must complete.",
         "TTFT p99 must be at most 5 seconds.",
         'Flow "F":\n  Layer count is the queue.',
-        'Tenant "T" uses request class "Interactive".',
-        'Tenant "T" layer count is 80.',  # a one-line declaration holds an S2, not an S1
     ],
 )
 def test_a_sentence_of_a_later_form_is_pending_and_not_wrong(text):
     result = compile_text(WORLD + text)
     assert result.ok and result.parsed[-1].pending
+
+
+def test_a_one_line_declaration_holds_a_relation():
+    found = problem('Tenant "T" layer count is 80.')
+    assert (found.cls, found.message) == ("NoParse", "expected a verb, found 'layer count'")
 
 
 def test_a_profile_sentence_of_no_form_is_pending(tmp_path):
@@ -283,7 +291,7 @@ def test_units_resolve_in_the_module_of_the_attribute(tmp_path):
 def test_check_says_how_much_it_did_not_parse(tmp_path, capsys):
     path = tmp_path / "a.vse"
     path.write_text(
-        IMPORTS + 'Model "M":\n  Layer count is 80.\n' + "Every worker uses two GPUs.\n",
+        IMPORTS + 'Model "M":\n  Layer count is 80.\n' + "TTFT must be at most 5 seconds.\n",
         encoding="utf-8",
     )
     assert main(["check", str(path)]) == 0

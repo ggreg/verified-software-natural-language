@@ -542,10 +542,27 @@ class Vocabulary:
 
     def accepts(self, owner: Entry, field_name: str, given: Entry) -> bool:
         """Whether a type fits a signature field (`of`, `subject`, `object`) of an entry."""
-        wanted = [self.resolve(owner.module, i, "type") for i in owner.fields[field_name]]
+        return self.fits(owner, owner.fields[field_name], given)
+
+    def fits(self, owner: Entry, names: Iterable[str], given: Entry) -> bool:
+        """Whether a type is one of those that an entry names, or narrower."""
+        wanted = [self.resolve(owner.module, i, "type") for i in names]
         return any(w.id == "entity" for w in wanted) or any(
             kind in wanted for kind in (given, *self.ancestors(given))
         )
+
+    def describes(self, qualifier: Entry, noun: Entry) -> bool:
+        """Whether a qualifier can stand before a type noun.
+
+        A participle describes what its verb acts on: admitted requests.
+        """
+        names = next(f for f in ("of", "object", "subject") if f in qualifier.fields)
+        return self.accepts(qualifier, names, noun)
+
+    def nouns(self, declared: str) -> list[Entry]:
+        """The entries of a declared type, given by its noun."""
+        terms = self.terms.get(split_words(declared), ())
+        return [t.entries[0] for t in terms if t.cls == "TYPE"]
 
     def _check_values(self) -> None:
         """Each `value` is `number` or a unit that the module itself can name."""

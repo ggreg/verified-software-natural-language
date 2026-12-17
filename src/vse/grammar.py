@@ -4,8 +4,9 @@ A parser is a function from a position to every way of reading the terms from th
 is tried first and nothing wins: `parses` returns all distinct trees, so a sentence with two
 readings is found and not guessed. Two parses differ when their trees differ.
 
-Forms built so far: S1 (attribute), S6 (definition) and S16 (scope). A sentence of another form
-is returned without a tree and without a diagnostic, because this stage cannot judge it yet.
+Forms built so far: S1 (attribute), S2 (relation), S5 (state constraint), S6 (definition) and
+S16 (scope). A sentence of another form is returned without a tree and without a diagnostic,
+because this stage cannot judge it yet.
 """
 
 from __future__ import annotations
@@ -18,9 +19,10 @@ from vse.diagnostics import Diagnostic
 from vse.document import PROFILE, Document, span_of
 from vse.layout import Token
 from vse.modules import Entry, Vocabulary
-from vse.names import LATER_WORDS, Declaration, Names
+from vse.names import LATER_WORDS, Declaration
+from vse.names import Names as Declared
 from vse.terms import Recognized, Sentence
-from vse.units import PERCENT, Quantity, UnitError, parse_number
+from vse.units import NUMBER_WORDS, PERCENT, Quantity, UnitError, parse_number
 
 # ---------------------------------------------------------------------------
 # Engine
@@ -271,7 +273,77 @@ class DefinitionSentence:
         return f"{self.term} equals {self.expression}"
 
 
-Tree = AttributeSentence | DefinitionSentence | ScopeSentence
+@dataclass(frozen=True)
+class Names:
+    """One name, or several that are joined by `and`."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    refs: tuple[Ref, ...]
+
+    def __str__(self) -> str:
+        return " and ".join(map(str, self.refs))
+
+
+@dataclass(frozen=True)
+class Members:
+    """`every active request`, `at most 2 workers`, `4 GPUs of type "H100"`."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    count: tuple[str, int] | None  # (comparison, number); None means every
+    nouns: Nouns
+    kind: Ref | None = None
+    variable: str | None = None  # bound here: `every request R`
+
+    def __str__(self) -> str:
+        count = f"{self.count[0]} {self.count[1]}" if self.count else "every"
+        return f"{count} {self.nouns}" + (f" of type {self.kind}" if self.kind else "")
+
+
+@dataclass(frozen=True)
+class Pronoun:
+    tokens: Tokens = field(compare=False, repr=False)
+    word: str
+
+    def __str__(self) -> str:
+        return self.word
+
+
+@dataclass(frozen=True)
+class Variable:
+    tokens: Tokens = field(compare=False, repr=False)
+    name: str
+
+    def __str__(self) -> str:
+        return self.name
+
+
+Argument = Names | Members | Pronoun | Variable
+
+
+@dataclass(frozen=True)
+class RelationSentence:
+    """S2 without `modality`, S5 with it. No subject means the entity of the block."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    modality: str | None  # must, must not, may
+    subject: Argument | None
+    verb: Entry
+    passive: bool
+    object: Argument | None
+    arguments: tuple[tuple[str, Argument], ...]  # (preposition, argument)
+
+    @property
+    def form(self) -> str:
+        return "S2" if self.modality is None else "S5"
+
+    def __str__(self) -> str:
+        verb = self.verb.fields["passive"] if self.passive else self.verb.id
+        words: list[Any] = [self.subject, self.modality, verb]
+        words += [self.object, *(w for pair in self.arguments for w in pair)]
+        return " ".join(str(w) for w in words if w is not None)
+
+
+Tree = AttributeSentence | RelationSentence | DefinitionSentence | ScopeSentence
 
 
 # ---------------------------------------------------------------------------
@@ -473,12 +545,129 @@ S6 = build(
     ),
     lambda tokens, found, _, expression: DefinitionSentence(tokens, found, expression),
 )
-SENTENCE = alt(S1, S6, S16)
 
 
-def _form(terms: list[Recognized]) -> Parser:
-    """The forms to try. Only S6 has `equals`, and a message should name only what can follow."""
-    return S6 if any(t.text == "equals" for t in terms) else alt(S1, S16)
+def _whole(found: Recognized) -> int | None:
+    reading = found.reading("NUMBER")
+    if reading is None:
+        return None
+    if reading.role == "word":
+        return NUMBER_WORDS[found.tokens[0].text]
+    value = parse_number(found.tokens[0].text)
+    return int(value.value) if value.unit is not PERCENT and value.value.denominator == 1 else None
+
+
+cardinal = term(_whole, "a whole number")
+count = alt(
+    build(
+        seq(opt(word("exactly", "at least", "at most", "more than")), cardinal),
+        lambda _, comparison, number: (comparison or "exactly", number),
+    ),
+    build(seq(word("a", "an")), lambda _, article: ("at least", 1)),
+)
+_letter = term(lambda t: t.text if "VAR" in t.classes else None, "a variable")
+variable = build(seq(_letter), Variable)
+pronoun = build(seq(word("it", "they", "that")), Pronoun)
+one_name = build(seq(ref), lambda tokens, found: Names(tokens, (found,)))
+subject = alt(
+    build(
+        seq(word("every", "each", "any", "a", "an"), nouns, opt(_letter)),
+        lambda tokens, _, found, letter: Members(tokens, None, found, None, letter),
+    ),
+    one_name,
+    pronoun,
+    variable,
+)
+
+
+def _ref_list(source: Input, at: int) -> Iterator[tuple[Names, int]]:
+    """REF {"," REF} "and" REF."""
+    kept: dict[int, int] = {}
+    reading: list[tuple[tuple[Any, Ref], int]] = [((None, r), end) for r, end in ref(source, at)]
+    while reading:
+        link, end = reading.pop()
+        kept[end] = kept.get(end, 0) + 1
+        if kept[end] > 2:  # two are enough to show an ambiguity; see `_expression`
+            continue
+        for _, after in word("and")(source, end):
+            for found, stop in ref(source, after):
+                yield Names(_tokens(source, at, stop), _unlink((link, found))), stop
+        for _, after in term(lambda t: t.text if t.text == "," else None, "','")(source, end):
+            reading.extend(((link, found), stop) for found, stop in ref(source, after))
+
+
+object_ = alt(
+    build(
+        seq(count, nouns, opt(build(seq(word("of type"), ref), lambda _, of, found: found))),
+        lambda tokens, number, found, kind: Members(tokens, number, found, kind),
+    ),
+    one_name,
+    _ref_list,
+    pronoun,
+    variable,
+)
+
+
+def _preposition(found: Recognized) -> str | None:
+    reading = found.reading("FUNCTION")
+    return found.text if reading is not None and reading.role == "preposition" else None
+
+
+def _arguments(source: Input, at: int) -> Iterator[tuple[tuple[tuple[str, Argument], ...], int]]:
+    """{PREPOSITION object}."""
+    kept: dict[int, int] = {}
+    reading: list[tuple[Any, int]] = [(None, at)]
+    while reading:
+        link, end = reading.pop()
+        kept[end] = kept.get(end, 0) + 1
+        if kept[end] > 2:
+            continue
+        yield _unlink(link), end
+        for found, after in term(_preposition, "a preposition")(source, end):
+            reading.extend(((link, (found, o)), stop) for o, stop in object_(source, after))
+
+
+def _unlink(link: Any) -> tuple[Any, ...]:
+    out = []
+    while link is not None:
+        link, last = link
+        out.append(last)
+    return tuple(reversed(out))
+
+
+def _finite(found: Recognized) -> tuple[Entry, bool] | None:
+    reading = found.reading("VERB")
+    return (reading.entries[0], reading.role == "passive") if reading is not None else None
+
+
+_rest = seq(term(_finite, "a verb"), object_, _arguments)
+S2_ELIDED = build(
+    _rest,
+    lambda tokens, verb, found, others: RelationSentence(tokens, None, None, *verb, found, others),
+)
+S2 = alt(
+    S2_ELIDED,
+    build(
+        seq(subject, _rest),
+        lambda tokens, who, rest: RelationSentence(tokens, None, who, *rest[0], *rest[1:]),
+    ),
+)
+_infinitive = seq(entry_of("VERB-BASE", "the base form of a verb"), opt(object_), _arguments)
+S5 = alt(
+    build(
+        seq(subject, word("must", "must not", "may"), _infinitive),
+        lambda tokens, who, modal, rest: RelationSentence(
+            tokens, modal, who, rest[0], False, *rest[1:]
+        ),
+    ),
+    build(  # `no X may` is `every X must not` (SPEC.md 6.1)
+        seq(word("no"), nouns, word("may"), _infinitive),
+        lambda tokens, _, who, modal, rest: RelationSentence(
+            tokens, "must not", Members(who.tokens, None, who), rest[0], False, *rest[1:]
+        ),
+    ),
+)
+SENTENCE = alt(S1, S2, S5, S6, S16)
 
 
 # ---------------------------------------------------------------------------
@@ -503,7 +692,7 @@ class Parsed:
 
 
 def parse(
-    document: Document, names: Names, sentences: list[Sentence]
+    document: Document, names: Declared, sentences: list[Sentence]
 ) -> tuple[list[Parsed], list[Diagnostic]]:
     out: list[Parsed] = []
     diagnostics: list[Diagnostic] = []
@@ -514,9 +703,6 @@ def parse(
         if id(sentence.node) in names.refused:
             out.append(Parsed(sentence))  # a definition of a term that exists is reported
             continue
-        if sentence.node.form == "declaration":  # an S2 without its subject
-            out.append(Parsed(sentence, pending=True))
-            continue
         groups = sum(t.text in ("(", "sum", "mean") for t in sentence.terms)
         if groups > DEEPEST:
             message = f"a sentence with more than {DEEPEST} groups is not supported"
@@ -526,14 +712,21 @@ def parse(
             out.append(Parsed(sentence))
             continue
         source = Input(sentence.terms, document.vocabulary)
-        trees = parses(_form(sentence.terms), source)
+        one_line = sentence.node.form == "declaration"  # an S2 without its subject
+        trees = parses(S2_ELIDED if one_line else SENTENCE, source)
         if len(trees) == 1:
             problem = _check(trees[0], document.vocabulary)
             out.append(Parsed(sentence, trees[0] if problem is None else None))
         elif trees:
             problem = _ambiguous(sentence, trees)
             out.append(Parsed(sentence))
-        elif _attempted(sentence.terms) and not _later(document, sentence):
+        elif one_line or not _later(document, sentence):
+            form = S2_ELIDED if one_line else _form(sentence.terms)
+            if form is None:
+                out.append(Parsed(sentence, pending=True))
+                continue
+            source = Input(sentence.terms, document.vocabulary)
+            parses(form, source)  # again, so that the message names only what this form expects
             problem = _no_parse(source, names)
             out.append(Parsed(sentence))
         else:
@@ -553,25 +746,31 @@ def defined_term(sentence: Sentence, vocabulary: Vocabulary) -> Named | None:
     return found[0] if len(found) == 1 else None
 
 
-def _attempted(terms: list[Recognized]) -> bool:
-    """Whether the sentence can only be one of the forms built so far.
+def _form(terms: list[Recognized]) -> Parser | None:
+    """The form that a sentence without a parse tried to be.
 
-    No other M1 form has `equals`, begins with the words of S16, or begins with an attribute and
-    has `is` or `are`.
+    None when it may be S3 or S4, which are not built yet, or when nothing decides.
     """
-    if not terms:
-        return False
-    if any(t.text == "equals" for t in terms):
-        return True
-    first = terms[0].text.lower()
+    texts = [t.text for t in terms]
+    first = texts[0].lower()
+    if "equals" in texts:
+        return S6
     if first in ("applies to", "evaluate under"):
-        return True
+        return S16
     start = terms[1:] if first == "the" else terms
-    return (
-        bool(start)
-        and "ATTRIBUTE" in start[0].classes
-        and any(t.text in ("is", "are") for t in start[1:])
-    )
+    if start and "ATTRIBUTE" in start[0].classes and ("is" in texts or "are" in texts):
+        return S1
+    if any(r.role == "rejected" for t in terms for r in t.readings if r.cls == "FUNCTION"):
+        return None  # `should`, `may not` and others: issue #39
+    names = bool(start) and bool(start[0].classes & {"REF", "TYPE"})
+    quantified = first in ("every", "each", "any", "a", "an", "no", "it", "they", "that")
+    quantified = quantified or "VAR" in terms[0].classes
+    if "may" in texts or ("must" in texts or "must not" in texts) and (quantified or names):
+        return S5
+    if "must" in texts or "must not" in texts:
+        return None
+    verb = any("VERB" in t.classes for t in terms)
+    return S2 if verb and (quantified or names or "VERB" in terms[0].classes) else None
 
 
 def _later(document: Document, sentence: Sentence) -> bool:
@@ -593,7 +792,7 @@ def _ambiguous(sentence: Sentence, trees: list[Tree]) -> Diagnostic:
     return Diagnostic("Ambiguous", span_of(sentence.node.body), message, hint)
 
 
-def _no_parse(source: Input, names: Names) -> Diagnostic | None:
+def _no_parse(source: Input, names: Declared) -> Diagnostic | None:
     """What was expected where the reading that came furthest stopped."""
     at = source.furthest
     for place, noun, declared in source.misfits:
