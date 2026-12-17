@@ -31,7 +31,7 @@ Updated 2026-12-15. M0 is open and waits on people. M1 has started.
 
 M0 cannot exit until the reading test has been run and the owner has decided Q1 to Q8.
 
-M1 is broken into tasks #28 to #42. Done so far: #29 (diagnostics and `vse check`), #30 (quantities and units), #28 (productions and the expected form of every example sentence), #31 (vocabulary modules). The architecture, the design decisions and the task order are in [docs/implementation-plan.md](docs/implementation-plan.md). M1 tasks start before M0 exits, for the reason given in section 5 of that file. No M1 sentence form is marked Frozen until the reading test has run.
+M1 is broken into tasks #28 to #42. Done so far: #29 (diagnostics and `vse check`), #30 (quantities and units), #28 (productions and the expected form of every example sentence), #31 (vocabulary modules), #32 (document structure). The architecture, the design decisions and the task order are in [docs/implementation-plan.md](docs/implementation-plan.md). M1 tasks start before M0 exits, for the reason given in section 5 of that file. No M1 sentence form is marked Frozen until the reading test has run.
 
 ## 2. What changed from the original roadmap
 

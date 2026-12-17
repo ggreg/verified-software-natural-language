@@ -2,7 +2,7 @@
 
 [PLAN.md](../PLAN.md) says what each milestone delivers and what evidence ends it. This file says how the software is built: the architecture, the design decisions, the order of work and the task issues.
 
-Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module and the vocabulary modules exist. Every other row in section 2 is planned, not built.
+Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules and the document structure stage exist. Every other row in section 2 is planned, not built.
 
 ## 1. Constraints the design must meet
 
@@ -27,7 +27,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | # | Stage | Input → output | SPEC.md | Module | State |
 |---|---|---|---|---|---|
 | 1 | Layout | text → items with tokens | 4 | `vse.layout` | Built |
-| 2 | Document structure | items → block tree with kinds and layer | 5.1, 5.2 | `vse.document` | Planned, #32 |
+| 2 | Document structure | items → block tree with kinds and layer | 5.1, 5.2 | `vse.document` | Built, #32 |
 | 3 | Declarations | block tree → symbol table | 5.3 | `vse.names` | Planned, #33 |
 | 4 | Term recognition | tokens → terms, by longest match | 5.3, 9 | `vse.terms` | Planned, #33 |
 | 5 | Sentence parsing | terms → all parses per sentence | 6.3 | `vse.grammar` | Planned, #34 |
@@ -36,7 +36,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Planned, with each form |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Planned, #35 |
 
-Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31; not yet called by the compiler), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. When the term recognizer exists (#33), the word lists move to the `core` module and the highlighter reads them from there.
+Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. When the term recognizer exists (#33), the word lists move to the `core` module and the highlighter reads them from there.
 
 ### 2.2 Consumers of the model
 

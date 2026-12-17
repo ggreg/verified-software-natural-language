@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from vse import highlight, layout
+from vse.compile import compile_text
 
 ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "conformance"
@@ -61,8 +62,8 @@ def test_listing(entry):
 def test_reject_case_ids_are_unique_and_classes_known():
     assert len({c["id"] for c in REJECT}) == len(REJECT)
     assert {c["class"] for c in REJECT} <= CLASSES
-    assert {c["checked_by"] for c in REJECT} == {"layout", "sentence-forms"}
-    assert all(c["decided_in"] in MILESTONES for c in REJECT if c["checked_by"] != "layout")
+    assert {c["checked_by"] for c in REJECT} == {"layout", "structure", "sentence-forms"}
+    assert all(c["decided_in"] in MILESTONES for c in REJECT if c["checked_by"] == "sentence-forms")
 
 
 @pytest.mark.parametrize("case", REJECT, ids=lambda c: c["id"])
@@ -71,12 +72,15 @@ def test_reject_case(case):
         with pytest.raises(layout.LayoutError) as caught:
             layout.parse(case["text"])
         assert case["message"] in caught.value.message
+        return
+    found = compile_text(case.get("context", "") + "\n" + case["text"]).diagnostics
+    if case["checked_by"] == "structure":
+        assert [d.cls for d in found] == [case["class"]]
+        assert case["message"] in found[0].message
     else:
-        # No sentence parser exists yet. Until M1 the case must at least pass layout,
+        # No sentence parser exists yet. Until then the case must pass the stages that exist,
         # so that its rejection is the work of the sentence forms and not an accident.
-        layout.parse(case["text"])
-        if "context" in case:
-            layout.parse(case["context"] + "\n" + case["text"])
+        assert found == []
 
 
 def test_golden_values():
