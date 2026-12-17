@@ -930,7 +930,7 @@
       "additionalProperties": false
     },
     "relation": {
-      "description": "Form S2.",
+      "description": "Form S2 as a declaration.",
       "type": "object",
       "properties": {
         "id": {
@@ -1015,18 +1015,18 @@
       "additionalProperties": false
     },
     "requirement": {
-      "description": "Forms S3, S4 and S5. `no X may` is stored as `every X must not`.",
+      "description": "Forms S3, S4 and S5, and S1 and S2 in a block about every reachable state. `no X may` is stored as `every X must not`.",
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
           "minLength": 1
         },
-        "modality": {
+        "force": {
           "enum": [
-            "must",
-            "must not",
-            "may"
+            "obligation",
+            "prohibition",
+            "permission"
           ]
         },
         "scope": {
@@ -1075,6 +1075,9 @@
             },
             {
               "$ref": "#/$defs/attainment"
+            },
+            {
+              "$ref": "#/$defs/equality"
             }
           ]
         },
@@ -1091,7 +1094,7 @@
       },
       "required": [
         "id",
-        "modality",
+        "force",
         "scope",
         "under",
         "predicate",
@@ -1368,6 +1371,86 @@
         "share",
         "of",
         "criteria"
+      ],
+      "additionalProperties": false
+    },
+    "equality": {
+      "description": "Form S1 as an obligation.",
+      "type": "object",
+      "properties": {
+        "attribute": {
+          "description": "A term of the vocabulary.",
+          "type": "object",
+          "properties": {
+            "module": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "oneOf": [
+            {
+              "description": "A quantity.",
+              "type": "object",
+              "properties": {
+                "quantity": {
+                  "$ref": "#/$defs/quantity"
+                },
+                "provenance": {
+                  "enum": [
+                    "declared",
+                    "derived",
+                    "measured"
+                  ]
+                }
+              },
+              "required": [
+                "quantity",
+                "provenance"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "description": "A permitted symbol.",
+              "type": "object",
+              "properties": {
+                "symbol": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "enum": [
+                    "declared",
+                    "derived",
+                    "measured"
+                  ]
+                }
+              },
+              "required": [
+                "symbol",
+                "provenance"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "attribute",
+        "owner",
+        "value"
       ],
       "additionalProperties": false
     }

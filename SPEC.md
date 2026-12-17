@@ -389,6 +389,9 @@ Rules for these productions:
 - **Variables in S2 and S5.** A variable means what its own sentence binds, or else what the nearest flow binds.
 - **Not decided yet** (issue #66): which verbs need an object, and whether the order of names or a passive form may change the hash.
 - **`no X may`** is stored as `every X must not`.
+- **Force in the model.** A sentence with a modal is a Requirement with its force of section 6.2. So is a sentence without one in an `Invariant`, `Termination` or `Concurrency` block. The nearest block with a name decides, so a `Pool` block inside an `Invariant` still states facts. A sentence without a modal in a `Liveness` block is `Unsupported` until M4.
+- **Rejected words.** The first one in a sentence is reported, with its replacement, in every block.
+- **`and` with `or`.** The rule of section 6.1 holds for every sentence, also for one that M1 does not parse. A clause in front ends at its comma. The `and` after `between` is no operator.
 - **Members inside a block.** Which workers `Each worker` means inside a `Pool` block is not decided yet (issue #64). The ID of the node names the block.
 
 What M1 reports for other sentences. A sentence that matches none of S1 to S6 and S16 is `Unsupported`, with the milestone that will decide it, when one of these holds:
@@ -639,6 +642,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 26 | L1, L2 | The examples use one word in two classes: "transfers" is a verb and a plural noun, "order" is a verb and a noun. The naming rules rejected any two terms of equal length. | Section 5.3: only two terms of one class collide. Section 4.1: at the start of a sentence both the written form and the lowercase form are read (issue #54). |
 | 27 | L1 | Nothing says how an unknown word is reported, or how a profile finds the names of its specification. | Section 5.3 gives the three cases. Section 5.1: `x.eval.vse` belongs to `x.vse` (issue #57). |
 | 28 | T05, L2 | Class probabilities sum to 100 percent, but nothing says what a class without a probability means. | Section 7: all classes of a workload state one, or none does (issue #61). |
+| 29 | L2 | `Suppress scale-up and reset the age count on missing or stale data.` mixes `and` with `or`, which section 6.1 rejects. It does not say whether the condition holds for both actions. | Two sentences, each with the condition (issue #39). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 

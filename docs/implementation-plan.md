@@ -31,7 +31,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 3 | Declarations | block tree → symbol table | 5.3 | `vse.names` | Built, #33 |
 | 4 | Term recognition | tokens → terms, by longest match | 5.3, 9 | `vse.terms` | Built, #33 |
 | 5 | Sentence parsing | terms → all parses per sentence | 6.3 | `vse.grammar` | Engine, S1 and S16 built, #34. S6 built, #36. S2 and S5 built, #37. S3 and S4 built, #38. |
-| 6 | Force | parse and block kind → force | 6.2 | `vse.force` | Planned, #39 |
+| 6 | Force | parse and block kind → force | 6.2 | `vse.force` | Built for the rows of M1, #39 |
 | 7 | Model building | parses → typed nodes, references resolved | 8 | `vse.model` | Built for S1 and S16, #35. S6 in `vse.definitions`, #36. S2 and S5 in `vse.relations`, #37. S3 and S4 in `vse.thresholds`, #38. |
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Class probabilities built, #35. Others with each form. |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Built, #35 |

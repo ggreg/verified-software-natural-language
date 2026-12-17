@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from vse.model import Entity, Expression, Model, Operation, Source, Total
+from vse.model import Entity, Equality, Expression, Model, Operation, Source, Total
 from vse.relations import Argument, Bound, Entities, Population, Same, Statement
 from vse.thresholds import Attainment, Limit, Outcome, Threshold
 from vse.units import Quantity, Unit
@@ -86,9 +86,15 @@ def _criterion(part: Outcome | Limit) -> dict[str, Any]:
     }
 
 
-def _predicate(part: Statement | Threshold | Attainment) -> dict[str, Any]:
+def _predicate(part: Statement | Equality | Threshold | Attainment) -> dict[str, Any]:
     if isinstance(part, Statement):
         return _statement(part)
+    if isinstance(part, Equality):
+        return {
+            "attribute": {"module": part.module, "name": part.name},
+            "owner": part.owner,
+            "value": _value(part.value),
+        }
     if isinstance(part, Attainment):
         return {
             "share": _value(part.share),
@@ -197,7 +203,7 @@ def to_json(model: Model, sources: bool = True) -> dict[str, Any]:
             node(
                 {
                     "id": r.id,
-                    "modality": r.modality,
+                    "force": r.force,
                     "scope": r.scope,
                     "under": r.under
                     and {"class": r.under.request_class, "workload": r.under.workload},

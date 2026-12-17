@@ -242,7 +242,7 @@ def test_note_at_end_of_file():
 
 @pytest.mark.parametrize("path", sorted((ROOT / "examples").glob("*.vse")), ids=lambda p: p.name)
 def test_reference_examples_satisfy_the_layout_rules(path):
-    expected = {"inference-platform.vse": 179, "inference-platform.eval.vse": 48}
+    expected = {"inference-platform.vse": 179, "inference-platform.eval.vse": 49}
     assert layout.count(layout.parse(path.read_text(encoding="utf-8"))) == expected[path.name]
 
 

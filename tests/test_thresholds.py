@@ -374,7 +374,7 @@ def test_attainment():
     assert first == Outcome(("core", "complete"), True)
     assert isinstance(second, Limit) and second.measure == ("inference", "TTFT")
     assert (second.comparison, third.comparison) == ("at most", "below")
-    assert found.modality == "must"
+    assert found.force == "obligation"
     plain = requirement("Under Fast, at least 99% of requests must complete.")
     assert plain.predicate.criteria == (Outcome(("core", "complete"), False),)
 

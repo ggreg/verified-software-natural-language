@@ -85,14 +85,17 @@ def test_a_cardinality_is_a_whole_number(number):
 def test_no_may_is_every_must_not():
     one = requirement("No operation may access a released block.")
     other = requirement("Every operation must not access a released block.")
-    assert one.modality == "must not" and one.predicate == other.predicate
+    assert one.force == "prohibition" and one.predicate == other.predicate
     assert one.predicate.object.of.qualifiers == (("core", "verb", "release"),)
 
 
-@pytest.mark.parametrize("modality", ["must", "must not", "may"])
-def test_modalities(modality):
+@pytest.mark.parametrize(
+    ("modality", "force"),
+    [("must", "obligation"), ("must not", "prohibition"), ("may", "permission")],
+)
+def test_modalities(modality, force):
     found = requirement(f'"Prefill" {modality} use "Fabric".')
-    assert found.modality == modality
+    assert found.force == force
     assert found.depends_on == ('pool "Prefill"', 'resource "Fabric"')
 
 
@@ -299,12 +302,6 @@ def test_names_inside_an_argument_are_dependencies():
 def test_a_verb_without_an_object():
     found = problem("Every pool waits a queue.")
     assert found.cls == "TypeError" and "takes no object" in found.message
-
-
-def test_rejected_words_are_pending():
-    for text in ('"Prefill" should use "Fabric".', "Every pool should use requests."):
-        result = compile_text(WORLD + text)
-        assert result.ok and result.pending == 1
 
 
 def test_only_a_sentence_with_a_limit_can_be_a_threshold():

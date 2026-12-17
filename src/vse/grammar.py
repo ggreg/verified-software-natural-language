@@ -909,6 +909,9 @@ def parse(
         elif trees:
             problem = _ambiguous(sentence, trees)
             out.append(Parsed(sentence))
+        elif (mixed := _mixed(sentence.terms)) is not None:
+            problem = mixed
+            out.append(Parsed(sentence))
         elif one_line or not _later(document, sentence):
             form = S2_ELIDED if one_line else _form(sentence.terms)
             if form is None:
@@ -924,6 +927,33 @@ def parse(
         if problem is not None:
             diagnostics.append(problem)
     return out, diagnostics
+
+
+def _mixed(terms: list[Recognized]) -> Diagnostic | None:
+    """A clause with both `and` and `or` (SPEC.md 6.1).
+
+    The `and` at the end of a list with commas, and the one after `between`, are no operators.
+    """
+    leading = terms[0].text.lower() in ("when", "if", "while", "as", "under", "following")
+    seen: set[str] = set()
+    joined = False  # whether the next `and` belongs to a list or to `between`
+    for place, found in enumerate(terms):
+        text = found.text
+        if place and text in ("when", "if", "while", "unless", "assuming"):
+            seen, joined = set(), False
+        elif text == "," and leading:
+            seen, joined, leading = set(), False, False  # the main clause begins
+        elif text in (",", "between"):
+            joined = True
+        elif text == "and" and joined:
+            joined = False
+        elif text in ("and", "or"):
+            seen.add(text)
+            if len(seen) == 2:
+                message = "this clause mixes 'and' with 'or', which can be grouped in two ways"
+                hint = "Write two sentences, or a list."
+                return Diagnostic("NoParse", span_of(list(found.tokens)), message, hint)
+    return None
 
 
 def defined_term(sentence: Sentence, vocabulary: Vocabulary) -> Named | None:
@@ -946,8 +976,6 @@ def _form(terms: list[Recognized]) -> Parser | None:
     start = terms[1:] if first == "the" else terms
     if start and "ATTRIBUTE" in start[0].classes and ("is" in texts or "are" in texts):
         return S1
-    if any(r.role == "rejected" for t in terms for r in t.readings if r.cls == "FUNCTION"):
-        return None  # `should`, `may not` and others: issue #39
     must = "must" in texts or "must not" in texts
     if first == "under":
         after = texts.index(",") + 1 if "," in texts else 0
