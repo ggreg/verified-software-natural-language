@@ -9,6 +9,8 @@ The loader reports problems as exceptions. The compiler turns them into diagnost
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import tomllib
 from collections.abc import Iterable, Mapping
@@ -143,6 +145,17 @@ class Module:
     entries: tuple[Entry, ...]
     words: Mapping[str, tuple[str, ...]]  # word lists; only `core` has any
 
+    @property
+    def digest(self) -> str:
+        """SHA-256 of what the module says. Formatting and the order of entries do not count."""
+        entries = sorted(
+            [e.kind, e.id, e.definition, {k: _plain(v) for k, v in e.fields.items()}]
+            for e in self.entries
+        )
+        words = {k: sorted(v) for k, v in self.words.items()}
+        body = [self.name, self.version, sorted(self.requires), entries, words]
+        return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
 
 @dataclass(frozen=True)
 class Term:
@@ -161,6 +174,10 @@ class Term:
         if len(self.entries) > 1:
             raise ValueError("a shared symbol has several entries")
         return self.entries[0] if self.entries else None
+
+
+def _plain(value: Any) -> Any:
+    return dict(value) if isinstance(value, Mapping) else value
 
 
 def split_words(text: str) -> tuple[str, ...]:
@@ -496,6 +513,15 @@ class Vocabulary:
         return any(
             term.cls == "TYPE" and wanted in self.ancestors(term.entries[0])
             for term in self.terms.get(split_words(declared), ())
+        )
+
+    def is_kind(self, declared: str, module: str, ident: str) -> bool:
+        """The same for a type given by module and base form. It need not be imported here."""
+        return any(
+            (entry.module, entry.id) == (module, ident)
+            for term in self.terms.get(split_words(declared), ())
+            if term.cls == "TYPE"
+            for entry in (term.entries[0], *self.ancestors(term.entries[0]))
         )
 
     def value_unit(self, entry: Entry) -> Unit:

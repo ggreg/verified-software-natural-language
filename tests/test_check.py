@@ -147,10 +147,12 @@ def test_check_reports_and_fails(tmp_path, capsys):
     bad = tmp_path / "bad.vse"
     bad.write_text("TTFT p99 must be at most 500ms.\n", encoding="utf-8")
     good = tmp_path / "good.vse"
-    good.write_text('Import "inference" version "0.4".\nLayer count is 80.\n', encoding="utf-8")
+    good.write_text(
+        'Import "inference" version "0.4".\nModel "M":\n  Layer count is 80.\n', encoding="utf-8"
+    )
     assert main(["check", str(bad), str(good)]) == 1
     out = capsys.readouterr().out
-    assert f"{bad}:1:29: NoParse:" in out and f"{good}: ok, 2 items" in out
+    assert f"{bad}:1:29: NoParse:" in out and f"{good}: ok, 3 items" in out
 
 
 def test_check_json(tmp_path, capsys):
@@ -178,7 +180,9 @@ def test_check_unreadable_file_exits_2(tmp_path, capsys):
 
 def test_check_json_lists_every_file_including_unreadable_ones(tmp_path, capsys):
     good = tmp_path / "good.vse"
-    good.write_text('Import "inference" version "0.4".\nLayer count is 80.\n', encoding="utf-8")
+    good.write_text(
+        'Import "inference" version "0.4".\nModel "M":\n  Layer count is 80.\n', encoding="utf-8"
+    )
     bad = tmp_path / "bad.vse"
     bad.write_text("Layer count is 80ms.\n", encoding="utf-8")
     missing = tmp_path / "missing.vse"

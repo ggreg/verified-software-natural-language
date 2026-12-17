@@ -1,5 +1,5 @@
 {
-  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error), \"structure\", \"terms\" or \"parser\" (checked today, with the same use of \"message\") or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
+  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error), \"structure\", \"terms\", \"parser\" or \"model\" (checked today, with the same use of \"message\") or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
   "cases": [
     {
       "id": "hyphenated-quantity",
@@ -177,10 +177,10 @@
       "text": "Workload \"W\":\n  Request class \"A\":\n    Probability is 60 percent.\n  Request class \"B\":\n    Probability is 30 percent.",
       "class": "Conflict",
       "rule": "SPEC.md 7 and 13",
-      "checked_by": "sentence-forms",
+      "checked_by": "model",
       "source": "new",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "sum to 90 percent, not 100"
     },
     {
       "id": "unbound-variable",
@@ -493,6 +493,76 @@
       "checked_by": "parser",
       "source": "new",
       "message": "found 'and'",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "attribute-without-an-owner",
+      "text": "Layer count is 80.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 6.4, S1",
+      "checked_by": "model",
+      "source": "new",
+      "message": "nothing says what has the attribute",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "attribute-of-another-type",
+      "text": "Pool \"P\":\n  Layer count is 80.",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, S1",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is an attribute of model, not of pool",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "attribute-stated-twice",
+      "text": "Model \"M\":\n  Layer count is 80.\n  Layer count is 96.",
+      "class": "Conflict",
+      "rule": "SPEC.md 6.4, S1",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is already stated on line",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "scope-that-is-no-workload",
+      "text": "Pool \"P\":\n  Contains 2 workers.\n\nContract \"C\":\n  Applies to \"P\".",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, S16",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is not a workload",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "class-without-its-workload",
+      "text": "Workload \"W\":\n  Request class \"A\":\n    Input length is 5 tokens.\n\nContract \"C\":\n  Applies to \"A\".",
+      "class": "Incomplete",
+      "rule": "SPEC.md 6.4, S16",
+      "checked_by": "model",
+      "source": "new",
+      "message": "needs its workload",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "class-without-a-probability",
+      "text": "Workload \"W\":\n  Request class \"A\":\n    Probability is 100 percent.\n  Request class \"B\":\n    Input length is 5 tokens.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 7",
+      "checked_by": "model",
+      "source": "new",
+      "message": "\"B\" has no probability",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "probability-outside-a-workload",
+      "text": "Request class \"A\":\n  Probability is 100 percent.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 7",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is in no workload",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     }
   ]

@@ -8,7 +8,7 @@ from random import Random
 import pytest
 
 from vse.cli import main
-from vse.compile import compile_text
+from vse.compile import parse_text as compile_text  # stages that read one sentence
 
 ROOT = Path(__file__).parent.parent
 FORMS = json.loads((ROOT / "conformance" / "forms.json").read_text(encoding="utf-8"))

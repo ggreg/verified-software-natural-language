@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-The sentence parser reads forms S1 and S16 so far (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The S1 and S16 sentences of `examples/` have been parsed. Sentences of the other forms have not.
+The compiler builds a model (section 8). The sentence parser reads forms S1 and S16 so far (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The S1 and S16 sentences of `examples/` have been parsed. Sentences of the other forms have not.
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -362,6 +362,8 @@ Rules for these productions:
 - **`is` and `are`.** S1 accepts either. The compiler does not check agreement.
 - **References.** Wherever a production has `REF`, a `reference` may stand: the name may follow its type noun. `the` is accepted before the type noun and before a bare name of several words.
 - **S1 values.** The value fits the vocabulary entry of the attribute: one of its `symbols`, or a quantity in the dimension of its `value`. Anything else is a `TypeError`. Percent, a ratio such as `milliseconds/second` and a plain number are different here.
+- **S1 owners.** Without `of`, the attribute belongs to the nearest enclosing block with a name. That block must have a type that the attribute's entry lists, or the sentence is a `TypeError`. Blocks further out are not tried. Outside any block the owner must be written, or the sentence is `Incomplete`. An attribute has one value for each owner: a second sentence is a `Conflict`, also when it states the same value. A profile cannot set an attribute of an entity of its specification.
+- **S16 scopes.** The target is a workload or a scenario. A request class needs its workload: `Applies to "Interactive" in "ProductionMix"`. The workload must declare the class. A block has at most one scope. A nested block inherits the scope of the block around it unless it has its own. A scope outside any block holds for no block.
 - **Long numbers.** A number with more than 1,000 digits is `Unsupported`.
 - **Articles.** `a` and `an` in subject position mean every. In object position they mean at least one.
 - **The quantity in S4 is a percentage.** Any other quantity is a `TypeError`.
@@ -396,7 +398,7 @@ unit     = unit-term , { ( "/" | "per" ) , unit-term } ;
 - A count may be declared as a kind of a more general count. Prompt tokens and output tokens are kinds of tokens. A quantity in the general count is accepted where a specific one is expected: `Input length is 2048 tokens.` A specific count never converts to another specific count, or back to the general one. In a product or quotient, a specific count cancels against its general count: prompt tokens multiplied by bytes per token gives bytes.
 - `99%` and `99 percent` are the same. Percent of a value and percentage points are distinct.
 - Number words zero to twelve are accepted in cardinality positions. Quantities with units use digits.
-- Probabilities of the classes of one workload must sum to exactly 100 percent.
+- Probabilities of the classes of one workload must sum to exactly 100 percent. When one class states a probability, every class of the workload does. A class belongs to the nearest workload around it. A class with a probability in no workload is `Incomplete`.
 - A relative comparison with a zero reference is `Undefined` and needs an absolute comparison.
 - Logical and physical quantities are distinct types. Logical KV-cache bytes are not memory use until an allocation rule converts them.
 
@@ -410,7 +412,9 @@ The compiler produces one typed model. Every other tool reads it.
 
 | Node | Fields |
 |---|---|
-| Entity | type, name, attributes, relations, source span |
+| Entity | type, name, enclosing block, scope, variable it binds |
+| Attribute | owner, vocabulary term, value (a quantity or a permitted symbol) |
+| Scope | block, request class, workload or scenario |
 | Quantity | value, unit, dimension, logical or physical, provenance (declared, derived, measured) |
 | Event | name, subject type, observation point |
 | Measure | name, unit, event boundary, population, aggregation, weighting, window, missing-data rule |
@@ -419,7 +423,15 @@ The compiler produces one typed model. Every other tool reads it.
 | Step / Transition | guard, effect, ordering constraints, owner, atomicity |
 | Edge | source, destination, kind (configured, derived, empirical, hypothesis), multiplicity, dimensions |
 
-Every node records the source sentence, its span and the IDs of the nodes it depends on. The model has a canonical serialization and a content hash. Changing a definition marks every dependent requirement and result as stale.
+Every node records the source sentence, its span and the IDs of the nodes it depends on. The model has a canonical serialization and a content hash. `vse model` prints both. `src/vse/schema/model-0.1.json` describes the output.
+
+- Built so far: Entity, Quantity, Attribute and Scope. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text.
+- Only a file without diagnostics has a model.
+- A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`.
+- The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.
+- The hash covers the content of every vocabulary module that is used. The hash of a profile covers the hash of its specification.
+
+Changing a definition marks every dependent requirement and result as stale.
 
 Behavioral meaning is a labeled transition system with a monotonic clock, as sketched in `SPEC.html` L1 "Events, histories and state". Safety is a predicate on all reachable states. Bounded response pairs each trigger with a matching event within the bound, matched by entity and generation. The formal definition is written in M4 alongside the first backend.
 
@@ -607,6 +619,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 25 | L2 | `Tenant "BatchTenant" uses request class "LongContext".` refers to a name after its type noun. The naming rules allowed only the quoted or bare name. | Section 5.3: a reference may follow its type noun. At the start of a sentence, a type noun and a quoted name are a declaration (section 5.2). |
 | 26 | L1, L2 | The examples use one word in two classes: "transfers" is a verb and a plural noun, "order" is a verb and a noun. The naming rules rejected any two terms of equal length. | Section 5.3: only two terms of one class collide. Section 4.1: at the start of a sentence both the written form and the lowercase form are read (issue #54). |
 | 27 | L1 | Nothing says how an unknown word is reported, or how a profile finds the names of its specification. | Section 5.3 gives the three cases. Section 5.1: `x.eval.vse` belongs to `x.vse` (issue #57). |
+| 28 | T05, L2 | Class probabilities sum to 100 percent, but nothing says what a class without a probability means. | Section 7: all classes of a workload state one, or none does (issue #61). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 

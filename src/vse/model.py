@@ -1,0 +1,366 @@
+"""The semantic model of SPEC.md section 8.
+
+The parser's trees become typed nodes that refer to each other by ID. Nodes are immutable.
+Every node knows the sentence it comes from. A kind of node is added with the sentence form
+that fills it: S1 gives Attribute, S16 gives Scope. Measure, Definition, Requirement and Edge
+come with forms S2 to S6.
+
+A node ID is the path of enclosing blocks, each as type and name, then the form and an ordinal
+among the sentences of that form in the block: `workload "Mix"/S1.2`. A name holds no double
+quote, so a path cannot be read in two ways.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+
+from vse import grammar
+from vse.diagnostics import Diagnostic, Span
+from vse.document import HANDLERS, PROFILE, Document, Node, span_of
+from vse.modules import Module, Vocabulary
+from vse.names import Declaration
+from vse.units import PERCENT, Quantity, base_unit
+
+# Types with a meaning in the language: (module, base form).
+WORKLOAD, SCENARIO = ("core", "workload"), ("core", "scenario")
+CLASS = ("performance", "class")
+
+
+@dataclass(frozen=True)
+class Source:
+    """Where a node comes from. It is not part of the meaning of the node."""
+
+    span: Span
+    text: str  # the words of the sentence or header, without its layout
+
+
+@dataclass(frozen=True)
+class Entity:
+    """A named block, root or one-line declaration."""
+
+    id: str
+    type: str  # a type noun in its base form; every block kind is one
+    name: str
+    parent: str | None
+    scope: str | None  # the Scope that holds in the block: its own or an inherited one
+    binds: tuple[str, str] | None  # (type noun, variable) of a flow
+    source: Source = field(compare=False)
+
+    @property
+    def depends_on(self) -> tuple[str, ...]:
+        return tuple(i for i in (self.parent, self.scope) if i is not None)
+
+
+@dataclass(frozen=True)
+class Value:
+    """A quantity in canonical units, or one of the symbols that the attribute permits."""
+
+    quantity: Quantity | None = None
+    symbol: str | None = None
+    provenance: str = "declared"
+
+
+@dataclass(frozen=True)
+class Attribute:
+    """S1: the owner has this value."""
+
+    id: str
+    module: str
+    name: str  # base form of the vocabulary term
+    owner: str
+    value: Value
+    source: Source = field(compare=False)
+
+    @property
+    def depends_on(self) -> tuple[str, ...]:
+        return (self.owner,)
+
+
+@dataclass(frozen=True)
+class Scope:
+    """S16: the workload, and perhaps one of its classes, under which a block holds."""
+
+    id: str
+    verb: str
+    block: str | None  # None for the unnamed block of the document
+    request_class: str | None
+    workload: str
+    source: Source = field(compare=False)
+
+    @property
+    def depends_on(self) -> tuple[str, ...]:
+        return tuple(i for i in (self.request_class, self.workload) if i is not None)
+
+
+@dataclass(frozen=True)
+class Unparsed:
+    """Text whose meaning is not modeled yet. It is part of the model, so that changing the
+    text changes the content hash."""
+
+    id: str
+    what: str  # "sentence" or "header"
+    text: str
+    source: Source = field(compare=False)
+
+
+@dataclass(frozen=True)
+class Model:
+    layer: str
+    name: str | None  # of the root; None for a fragment
+    evaluates: str | None  # the system that a profile names
+    specification: Model | None  # of a profile; None when there is no file to read it from
+    modules: tuple[Module, ...]  # imported or required, sorted by name
+    entities: tuple[Entity, ...]
+    attributes: tuple[Attribute, ...]
+    scopes: tuple[Scope, ...]
+    unparsed: tuple[Unparsed, ...]
+
+
+# ---------------------------------------------------------------------------
+# IDs
+
+
+def type_of(node: Node) -> str:
+    """The type of a named block, as `vse.names` records it."""
+    kind = node.kind or ""
+    return kind if node.vocabulary_type else kind.lower()
+
+
+class _Paths:
+    """IDs of blocks. A path is built from the path above it, without recursion."""
+
+    def __init__(self) -> None:
+        self._known: dict[int, str] = {}
+        self._handlers: dict[int, int] = {}  # ordinal among the handlers of one kind in a block
+
+    def of(self, node: Node | None) -> str | None:
+        """None stands for the unnamed block of the document."""
+        if node is None:
+            return None
+        chain = []
+        while node is not None and id(node) not in self._known:
+            chain.append(node)
+            node = node.parent
+        path = self._known[id(node)] if node is not None else None
+        for block in reversed(chain):
+            path = f"{path}/{self._own(block)}" if path else self._own(block)
+            self._known[id(block)] = path
+        return path
+
+    def _own(self, node: Node) -> str:
+        if node.kind not in HANDLERS:
+            return f'{type_of(node)} "{node.name}"'
+        if id(node) not in self._handlers:
+            counts: Counter[str | None] = Counter()
+            for sibling in node.parent.children if node.parent else [node]:
+                counts[sibling.kind] += 1
+                self._handlers[id(sibling)] = counts[sibling.kind]
+        return f"{node.kind.lower()}.{self._handlers[id(node)]}"
+
+
+def named_block(node: Node) -> Node | None:
+    """The nearest enclosing block with a name. `On` and `Repeat` have the subject of theirs."""
+    return next((a for a in node.ancestors() if a.kind not in HANDLERS), None)
+
+
+# ---------------------------------------------------------------------------
+# Building
+
+
+class _Builder:
+    def __init__(self, document: Document, parsed: list[grammar.Parsed]) -> None:
+        self.document = document
+        self.vocabulary: Vocabulary = document.vocabulary
+        self.parsed = parsed
+        self.diagnostics: list[Diagnostic] = []
+        self.here = {id(n) for n in document.walk()}  # declarations of this file
+        self.paths = _Paths()
+        self.attributes: dict[tuple[str, str, str], Attribute] = {}  # by owner, module, name
+        self.scopes: dict[str | None, Scope] = {}  # by block
+        self.unparsed: list[Unparsed] = []
+        self.ordinals: Counter[tuple[str | None, str]] = Counter()
+
+    def run(self) -> list[Entity]:
+        for parsed in self.parsed:
+            node, tree = parsed.sentence.node, parsed.tree
+            if isinstance(tree, grammar.AttributeSentence):
+                self.attribute(node, tree, parsed.sentence.terms[0].tokens)
+            elif isinstance(tree, grammar.ScopeSentence):
+                self.scope(node, tree)
+            elif parsed.pending:
+                self.later(node, "sentence")
+        for node in self.document.walk():
+            if node.kind in HANDLERS and not node.rejected:
+                self.later(node, "header")
+        return self.entities()
+
+    def report(self, cls: str, tokens: tuple, message: str, hint: str | None = None) -> None:
+        self.diagnostics.append(Diagnostic(cls, span_of(list(tokens)), message, hint))
+
+    def sentence_id(self, node: Node, form: str) -> str:
+        block = self.paths.of(node if node.form == "declaration" else node.parent)
+        self.ordinals[block, form] += 1
+        own = f"{form}.{self.ordinals[block, form]}"
+        return f"{block}/{own}" if block else own
+
+    def later(self, node: Node, what: str) -> None:
+        ident = self.paths.of(node) if what == "header" else self.sentence_id(node, "unparsed")
+        self.unparsed.append(Unparsed(ident or "", what, node.item.words(), _source(node)))
+
+    # S1 --------------------------------------------------------------------------------
+
+    def attribute(self, node: Node, tree: grammar.AttributeSentence, term: tuple) -> None:
+        ident = self.sentence_id(node, "S1")
+        if tree.owner is not None:
+            declaration = tree.owner.declaration
+            owner, kind, at = declaration.node, declaration.type, tree.owner.tokens
+            if id(owner) not in self.here:
+                message = f"a profile cannot set an attribute of {tree.owner}"
+                hint = "State the value in the specification."
+                self.report("Conflict", at, message, hint)
+                return
+        else:
+            block = named_block(node)
+            if block is None:
+                message = f"nothing says what has the attribute '{tree.attribute.id}'"
+                types = " or ".join(tree.attribute.fields["of"])
+                self.report("Incomplete", term, message, f"Which {types} is it?")
+                return
+            owner, kind, at = block, type_of(block), term
+        if not self.fits(tree.attribute, kind):
+            types = " or ".join(tree.attribute.fields["of"])
+            message = f"'{tree.attribute.id}' is an attribute of {types}, not of {kind}"
+            self.report("TypeError", at, message)
+            return
+        owner_id = self.paths.of(owner) or ""
+        key = (owner_id, tree.attribute.module, tree.attribute.id)
+        if key in self.attributes:
+            line = self.attributes[key].source.span.line
+            message = f"'{tree.attribute.id}' of {kind} \"{owner.name}\" is already stated"
+            self.report("Conflict", term, f"{message} on line {line}")
+            return
+        self.attributes[key] = Attribute(
+            ident,
+            tree.attribute.module,
+            tree.attribute.id,
+            owner_id,
+            self.value(tree),
+            _source(node),
+        )
+
+    def fits(self, attribute: grammar.Entry, kind: str) -> bool:
+        terms = self.vocabulary.terms.get(tuple(kind.split(" ")), ())
+        nouns = [t.entries[0] for t in terms if t.cls == "TYPE"]
+        return any(self.vocabulary.accepts(attribute, "of", noun) for noun in nouns)
+
+    def value(self, tree: grammar.AttributeSentence) -> Value:
+        if isinstance(tree.value, grammar.Symbol):
+            return Value(symbol=tree.value.name)
+        assert isinstance(tree.value, grammar.Amount)  # the parser stage checked the value
+        # A general count becomes the specific one: `2048 tokens` of an input length.
+        unit = self.vocabulary.value_unit(tree.attribute)
+        return Value(canonical(self.vocabulary.registry.narrow(tree.value.quantity, unit)))
+
+    # S16 -------------------------------------------------------------------------------
+
+    def scope(self, node: Node, tree: grammar.ScopeSentence) -> None:
+        ident = self.sentence_id(node, "S16")
+        part, target = tree.part, tree.target
+        workload = target.declaration
+        if part is None and self.is_class(workload):
+            around = named_block(workload.node)
+            hint = None
+            if around is not None:
+                verb = tree.verb[0].upper() + tree.verb[1:]
+                hint = f'{verb} "{workload.name}" in "{around.name}".'
+            message = f"{target} needs its workload"
+            self.report("Incomplete", target.tokens, message, hint)
+            return
+        if not any(self.vocabulary.is_kind(workload.type, *k) for k in (WORKLOAD, SCENARIO)):
+            self.report("TypeError", target.tokens, f"{target} is not a workload")
+            return
+        if part is not None:
+            if not self.is_class(part.declaration):
+                self.report("TypeError", part.tokens, f"{part} is not a class of requests")
+                return
+            if not any(a is workload.node for a in part.declaration.node.ancestors()):
+                message = f"{target} does not declare {part}"
+                self.report("Incomplete", part.tokens, message)
+                return
+        block = self.paths.of(named_block(node))
+        if block in self.scopes:
+            line = self.scopes[block].source.span.line
+            message = f"this block already has a scope, on line {line}"
+            hint = "Use one block for each scope."
+            self.report("Conflict", tuple(node.body), message, hint)
+            return
+        self.scopes[block] = Scope(
+            ident,
+            tree.verb,
+            block,
+            self.paths.of(part.declaration.node) if part else None,
+            self.paths.of(workload.node) or "",
+            _source(node),
+        )
+
+    def is_class(self, declaration: Declaration) -> bool:
+        return self.vocabulary.is_kind(declaration.type, *CLASS)
+
+    # Entities --------------------------------------------------------------------------
+
+    def entities(self) -> list[Entity]:
+        own = {block: s.id for block, s in self.scopes.items() if block is not None}
+        holds: dict[str, str | None] = {}
+        out = []
+        for node in self.document.walk():  # a block comes before the blocks inside it
+            named = node.form in ("root", "header", "declaration") and node.kind not in HANDLERS
+            if not named or node.rejected or node.name is None:
+                continue
+            ident = self.paths.of(node) or ""
+            parent = self.paths.of(named_block(node))
+            holds[ident] = own.get(ident) or (holds.get(parent) if parent else None)
+            out.append(
+                Entity(
+                    ident,
+                    type_of(node),
+                    node.name,
+                    parent,
+                    holds[ident],
+                    node.variable,
+                    _source(node),
+                )
+            )
+        return out
+
+
+def canonical(quantity: Quantity) -> Quantity:
+    """One form for equal amounts: 2 minutes and 120 seconds. Percent stays percent."""
+    if quantity.unit is PERCENT:
+        return quantity
+    return Quantity(quantity.base, base_unit(quantity.unit.dimension), quantity.nature)
+
+
+def _source(node: Node) -> Source:
+    return Source(span_of(node.item.tokens), node.item.words())
+
+
+def build(
+    document: Document, parsed: list[grammar.Parsed], specification: Model | None = None
+) -> tuple[Model, list[Diagnostic]]:
+    """The model, and what is wrong with it. The caller drops a model with a diagnostic."""
+    builder = _Builder(document, parsed)
+    entities = builder.run()
+    modules = document.vocabulary.modules
+    model = Model(
+        "profile" if document.layer == PROFILE else "specification",
+        document.root.name if document.root is not None else None,
+        document.root.target if document.root is not None else None,
+        specification,
+        tuple(modules[name] for name in sorted(modules)),
+        tuple(entities),
+        tuple(builder.attributes.values()),
+        tuple(builder.scopes.values()),
+        tuple(builder.unparsed),
+    )
+    return model, builder.diagnostics

@@ -74,7 +74,6 @@ def collect(
                 names.add(declaration)
         names.defined.update(source.defined)
         names.uncertain |= source.uncertain
-        names.conflicting |= source.conflicting
     nodes = list(document.walk())
     for node in nodes:
         if node.form in ("root", "header", "declaration") and node.name is not None and node.kind:

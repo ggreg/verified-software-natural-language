@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from vse import __version__, highlight, layout
+from vse import __version__, highlight, layout, serialize
 from vse.compile import compile_text
 from vse.diagnostics import render
 
@@ -70,6 +70,26 @@ def _check(files: list[Path], as_json: bool) -> int:
     return status
 
 
+def _model(path: Path, only_hash: bool) -> int:
+    """Print the model as JSON. A file with a diagnostic has no model."""
+    try:
+        text = _read(path)
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"{path}: cannot read: {error}", file=sys.stderr)
+        return 2
+    result = compile_text(text, path)
+    if result.model is None:
+        for diagnostic in result.diagnostics:
+            print(render(diagnostic, text, str(path)), file=sys.stderr)
+        return 1
+    digest = serialize.content_hash(result.model)
+    if only_hash:
+        print(digest)
+    else:
+        print(json.dumps({"hash": digest, **serialize.to_json(result.model)}, indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="vse", description="Verifiable Systems English tools")
     parser.add_argument("--version", action="version", version=__version__)
@@ -77,6 +97,9 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check", help="run every compiler stage and print diagnostics")
     check.add_argument("files", nargs="+", type=Path)
     check.add_argument("--json", action="store_true", help="print diagnostics as JSON")
+    model = commands.add_parser("model", help="print the semantic model as JSON")
+    model.add_argument("file", type=Path)
+    model.add_argument("--hash", action="store_true", help="print only the content hash")
     color = commands.add_parser("highlight", help="print a file with syntax highlighting")
     color.add_argument("file", type=Path)
     color.add_argument("--html", action="store_true", help="print an HTML <pre> element")
@@ -89,6 +112,8 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="backslashreplace")
     if args.command == "check":
         return _check(args.files, args.json)
+    if args.command == "model":
+        return _model(args.file, args.hash)
     if args.command == "highlight":
         try:
             text = _read(args.file)
