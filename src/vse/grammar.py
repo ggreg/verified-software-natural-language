@@ -63,11 +63,18 @@ def term(test: Callable[[Recognized], Any], what: str) -> Parser:
 def word(*texts: str) -> Parser:
     """One of these function words. The first word of a sentence has a capital letter."""
 
-    def test(found: Recognized) -> str | None:
-        text = found.text[:1].lower() + found.text[1:]
-        return text if text in texts else None
+    what = " or ".join(f"'{t}'" for t in texts)
 
-    return term(test, " or ".join(f"'{t}'" for t in texts))
+    def run(source: Input, at: int) -> Iterator[tuple[Any, int]]:
+        text = source.terms[at].text if at < len(source.terms) else ""
+        if at == 0:
+            text = text[:1].lower() + text[1:]
+        if text in texts:
+            yield text, at + 1
+        else:
+            source.fail(at, what)
+
+    return run
 
 
 def seq(*parsers: Parser) -> Parser:
@@ -294,8 +301,9 @@ SENTENCE = alt(S1, S16)
 
 # Sentences of these blocks belong to later milestones (SPEC.md 6.4). One that matches no form
 # is `Unsupported` there and not `NoParse`. That report is the work of issue #40.
+# `On` and `Repeat` always stand in a Flow.
 LATER_KINDS = {
-    "Flow", "On", "Repeat", "Policy", "Termination", "Concurrency", "Invariant", "Liveness",
+    "Flow", "Policy", "Termination", "Concurrency", "Invariant", "Liveness",
     "Scenario", "Dependency", "Regression",
 }  # fmt: skip
 
@@ -316,7 +324,7 @@ def parse(
     diagnostics: list[Diagnostic] = []
     for sentence in sentences:
         if not sentence.complete:
-            out.append(Parsed(sentence))  # an earlier stage reported it
+            out.append(Parsed(sentence, pending=sentence.skipped))
             continue
         if sentence.node.form == "declaration":  # an S2 without its subject
             out.append(Parsed(sentence, pending=True))
@@ -379,7 +387,7 @@ def _no_parse(source: Input, names: Names) -> Diagnostic | None:
             return Diagnostic("Incomplete", span_of(list(source.terms[at].tokens)), message)
     if at < len(source.terms):
         found = source.terms[at]
-        if "REF" not in found.classes and found.text in names.declarations:
+        if "REF" not in found.classes and found.text in names.conflicting:
             return None  # a name that is also a term: its declaration is reported
     *others, last = source.expected
     expected = f"{', '.join(others)} or {last}" if others else last
@@ -410,8 +418,10 @@ def _check(tree: Tree, vocabulary: Vocabulary) -> Diagnostic | None:
     wanted = f"a quantity in {unit}" if unit.symbol else "a number without a unit"
     if not isinstance(value, Amount):
         return Diagnostic("TypeError", at, f"'{attribute.id}' takes {wanted}, not {value}")
-    # Percent has no dimension, so the registry would accept 5 percent as the number 0.05.
-    if (value.quantity.unit is PERCENT) == (unit is PERCENT):
+    # Percent and ratios such as milliseconds/second have no dimension. The registry would
+    # accept them as plain numbers.
+    given = value.quantity.unit
+    if (given is PERCENT) == (unit is PERCENT) and bool(given.symbol) == bool(unit.symbol):
         try:
             vocabulary.registry.narrow(value.quantity, unit)
             return None

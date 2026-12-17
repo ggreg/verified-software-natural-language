@@ -29,7 +29,7 @@ class Result:
 
     @property
     def pending(self) -> int:
-        """Sentences whose form no stage can judge yet."""
+        """Sentences that no stage judged: a form that is not built, or a cause elsewhere."""
         return sum(p.pending for p in self.parsed)
 
     @property
@@ -96,11 +96,12 @@ def _specification(
     if source.name.endswith(".eval.vse"):
         return problem(f"{source.name} is a profile, not the specification of this one")
     try:
-        result = compile_text(source.read_text(encoding="utf-8"), source)
-    except (OSError, ValueError):  # ValueError: not UTF-8
+        text = source.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
         return problem(
             f"the specification of this profile is not found: {source.name} cannot be read"
         )
+    result = compile_text(text, source)
     if result.document is None:
         hint = f"Run: vse check {source.name}"
         return problem(f"the specification in {source.name} has a layout error", hint)
@@ -108,6 +109,12 @@ def _specification(
     if root is not None and (system is None or system.name != root.target):
         declared = f'System "{system.name}"' if system is not None else "no System"
         return problem(f'{source.name} declares {declared}, not System "{root.target}"')
+    if not result.ok:
+        hint = f"Run: vse check {source.name}"
+        _, found = problem(
+            f"{source.name} has problems, so parts of this profile are unchecked", hint
+        )
+        return result, found
     return result, None
 
 

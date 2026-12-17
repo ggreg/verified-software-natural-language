@@ -38,6 +38,7 @@ class Names:
     declarations: dict[str, list[Declaration]] = field(default_factory=dict)  # by name
     defined: dict[Words, Node] = field(default_factory=dict)  # terms of S6 sentences
     bare: dict[Words, list[Declaration]] = field(default_factory=dict)  # by the words of a name
+    conflicting: set[str] = field(default_factory=set)  # names reported as being a term too
     uncertain: set[str] = field(default_factory=set)  # names whose declaration was rejected
 
     def add(self, declaration: Declaration) -> None:
@@ -73,6 +74,7 @@ def collect(
                 names.add(declaration)
         names.defined.update(source.defined)
         names.uncertain |= source.uncertain
+        names.conflicting |= source.conflicting
     nodes = list(document.walk())
     for node in nodes:
         if node.form in ("root", "header", "declaration") and node.name is not None and node.kind:
@@ -110,6 +112,7 @@ def _declare(
     if what is not None:
         message = f"the name {quoted.text} is also {what}"
         hint = "Choose a name that is not a term of the vocabulary."
+        names.conflicting.add(declared.name)
         diagnostics.append(Diagnostic("Conflict", span_of([quoted]), message, hint))
     names.add(declared)
 

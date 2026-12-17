@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-No VSE sentence parser exists yet. The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. No sentence in this repository has been parsed against the forms in section 6.
+The sentence parser reads forms S1 and S16 so far (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The S1 and S16 sentences of `examples/` have been parsed. Sentences of the other forms have not.
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -361,7 +361,8 @@ Rules for these productions:
 - **Participles.** The past participle of a verb is a `QUALIFIER`: `offered requests`, `a released block`.
 - **`is` and `are`.** S1 accepts either. The compiler does not check agreement.
 - **References.** Wherever a production has `REF`, a `reference` may stand: the name may follow its type noun. `the` is accepted before the type noun and before a bare name of several words.
-- **S1 values.** The value fits the vocabulary entry of the attribute: one of its `symbols`, or a quantity in the dimension of its `value`. Anything else is a `TypeError`. Percent and a plain number are different here.
+- **S1 values.** The value fits the vocabulary entry of the attribute: one of its `symbols`, or a quantity in the dimension of its `value`. Anything else is a `TypeError`. Percent, a ratio such as `milliseconds/second` and a plain number are different here.
+- **Long numbers.** A number with more than 1,000 digits is `Unsupported`.
 - **Articles.** `a` and `an` in subject position mean every. In object position they mean at least one.
 - **The quantity in S4 is a percentage.** Any other quantity is a `TypeError`.
 - **`must not exceed` and `must be at most` are the same limit.** Both permit equality (section 6.1).

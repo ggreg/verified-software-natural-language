@@ -4,7 +4,7 @@ VSE is a controlled subset of English for stating what a software system must do
 
 **Read the specification: <https://greg.0x80.net/verified-software-natural-language/>** (website with interactive figures, PDF and EPUB downloads).
 
-Status: language definition in working draft. The layout rules (SPEC.md section 4) are implemented. No sentence parser exists yet.
+Status: language definition in working draft. The compiler checks layout, structure, names and words, and parses two of the seven sentence forms of milestone M1. `vse check` says how many sentences it did not parse.
 
 ## Develop
 

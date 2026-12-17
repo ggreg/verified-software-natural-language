@@ -421,20 +421,22 @@ def test_a_profile_fragment_is_checked(tmp_path, capsys):
 
 def test_a_wrong_profile_sentence_is_one_problem(tmp_path, capsys):
     status, out = check(tmp_path, capsys, 'Profile "P".\nBaseline "B":\n  Use it.\n')
-    assert status == 1 and out.count("eval.vse:") == 1
+    assert status == 1 and "x.eval.vse: 1 problem" in out
 
 
 def test_a_profile_is_told_where_to_import(tmp_path, capsys):
     _, out = check(tmp_path, capsys, PROFILE, SPEC)
     assert "Add to the specification of this profile: Import" in out
     bad = SPEC + 'Import "performance" version "0.3".\n'
-    assert check(tmp_path, capsys, PROFILE, bad)[0] == 0  # reported in the specification
+    _, out = check(tmp_path, capsys, PROFILE, bad)  # the import is reported there, not here
+    assert "x.vse has problems" in out and "x.eval.vse: 1 problem" in out
 
 
 def test_a_profile_uses_defined_terms_and_knows_rejected_names(tmp_path, capsys):
     spec = SPEC + 'The wasted share equals 5.\nTenants "U":\n  Use it.\n'
     profile = 'Profile "P" for "S".\nBaseline "B":\n  Keep wasted share.\n  Keep "U".\n'
-    assert check(tmp_path, capsys, profile, spec)[0] == 0
+    _, out = check(tmp_path, capsys, profile, spec)
+    assert "x.vse has problems" in out and "x.eval.vse: 1 problem" in out
 
 
 def test_a_profile_is_not_a_specification(tmp_path, capsys):

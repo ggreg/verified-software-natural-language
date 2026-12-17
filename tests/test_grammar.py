@@ -293,3 +293,91 @@ def test_vocabulary_is_a():
     vocabulary = Vocabulary([("systems", "0.4")])
     hardware = vocabulary.resolve("systems", "hardware", "type")
     assert vocabulary.is_a("GPU", hardware) and not vocabulary.is_a("queue", hardware)
+
+
+# ---------------------------------------------------------------------------
+# Findings of the review of pull request 59
+
+
+@pytest.mark.parametrize("number", ["9" * 1001, "9" * 5000, "1." + "3" * 5000])
+def test_a_very_long_number_is_a_diagnostic_and_not_a_crash(number, tmp_path):
+    text = f"Layer count is {number}."
+    assert problem(text).cls == "Unsupported"
+    assert last(f"Layer count is {'9' * 1000}.").value.quantity.value > 0
+    (tmp_path / "x.vse").write_text('System "S".\n' + WORLD + text, encoding="utf-8")
+    result = compile_text('Profile "P" for "S".', tmp_path / "x.eval.vse")
+    assert ["x.vse has problems" in d.message for d in result.diagnostics] == [True]
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("5", "Applies to 5."),
+        ("5", "Layer count is 80 5."),
+        ("99%", "Applies to 99%."),
+        (",", "Layer count is 80, 5."),
+    ],
+)
+def test_a_name_that_is_no_word_hides_nothing(name, text):
+    world = f'{WORLD}Workload "{name}":\n  Arrival rate is 5 requests/second.\n'
+    assert problem(text, world).cls == "NoParse"
+
+
+def test_skipped_sentences_are_counted():
+    result = compile_text("Layer count is 80.\nHead dimension is 128.")
+    assert (len(result.diagnostics), result.pending) == (1, 1)
+    result = compile_text("Gizmo frobs the blah.", Path("x.eval.vse").with_name("x.vse"))
+    assert (len(result.diagnostics), result.pending) == (1, 0)
+
+
+def test_a_profile_is_not_ok_when_its_specification_is_not(tmp_path, capsys):
+    spec = 'System "S".\nLayer count is 80.\n'  # `inference` is not imported
+    (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
+    path = tmp_path / "x.eval.vse"
+    profile = 'Profile "P" for "S".\nBaseline "B":\n  Layer count is 80 GB.\n'
+    path.write_text(profile, encoding="utf-8")
+    assert main(["check", str(path)]) == 1
+    out = capsys.readouterr().out
+    assert "x.vse has problems" in out and "suggestion: Run: vse check x.vse" in out
+    assert out.endswith("x.eval.vse: 1 problem, 1 sentence not parsed yet\n")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Layer count is 80 milliseconds/second.",
+        "Layer count is 80 GPUs/GPU.",
+        "Layer count is 3 prompt tokens/token.",
+    ],
+)
+def test_a_ratio_is_not_a_plain_number(text):
+    found = problem(text)
+    assert found.cls == "TypeError" and "a number without a unit" in found.message
+
+
+def test_function_words_have_a_capital_only_at_the_start():
+    world = WORLD + 'Pool "Is":\n  Contains 2 workers.\nPool "In":\n  Contains 2 workers.\n'
+    assert compile_text(world + "Layer count Is 80.").parsed[-1].tree is None
+    assert problem('Applies to "Interactive" In "ProductionMix".', world).cls == "NoParse"
+
+
+def test_are_is_an_attempt_and_the_end_is_marked():
+    assert problem("Client retries are the queue.").cls == "NoParse"
+    found = problem("Layer count is.")
+    assert (found.span.column, found.span.end_column) == (13, 15)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["Flow", "Policy", "Termination", "Concurrency", "Invariant", "Liveness", "Scenario",
+     "Dependency", "Regression"],
+)  # fmt: skip
+def test_blocks_of_later_milestones_are_pending(kind):
+    result = compile_text(f'{WORLD}{kind} "Z":\n  Layer count is the queue.')
+    assert result.ok and result.pending == 1
+
+
+def test_diagnostics_are_in_document_order():
+    text = 'Layer count is.\nApplies to "Nope".\nPool "two":\n  Contains 2 workers.'
+    lines = [d.span.line for d in compile_text(WORLD + text).diagnostics]
+    assert len(lines) == 3 and lines == sorted(lines)
