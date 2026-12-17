@@ -178,12 +178,9 @@ class Definitions:
             return self._entry_unit(part, part.entry)
         if isinstance(part, grammar.Total):
             for qualifier in part.over.qualifiers:
-                # A participle describes what its verb acts on: admitted requests.
-                fields = ("of", "object", "subject")
-                owner = next(f for f in fields if f in qualifier.fields)
-                if not self.vocabulary.accepts(qualifier, owner, part.over.type):
+                if not self.vocabulary.describes(qualifier, part.over.type):
                     word = qualifier.fields.get("past", qualifier.id)
-                    message = f"'{word}' does not describe {_a(part.over.type.id)}"
+                    message = f"'{word}' does not describe {a(part.over.type.id)}"
                     self.report("TypeError", part.over.tokens, message)
                     return None
             return self._unit(draft, part.operand)  # a sum or a mean of seconds is in seconds
@@ -199,7 +196,7 @@ class Definitions:
             ]
             if not any(self.vocabulary.accepts(entry, "of", noun) for noun in nouns):
                 types = " or ".join(entry.fields["of"])
-                message = f"'{entry.id}' is {_a(entry.kind)} of {types}, not of {kind}"
+                message = f"'{entry.id}' is {a(entry.kind)} of {types}, not of {kind}"
                 self.report("TypeError", part.owner.tokens, message)
                 return None
         if "value" not in entry.fields:
@@ -255,5 +252,5 @@ def _name(unit: Unit) -> str:
     return unit.symbol or "a number"
 
 
-def _a(noun: str) -> str:
+def a(noun: str) -> str:
     return f"an {noun}" if noun[0] in "aeiou" else f"a {noun}"

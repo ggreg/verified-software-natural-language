@@ -184,6 +184,12 @@ def _is_reference(tokens: list[Token], names: Names, vocabulary: Vocabulary) -> 
         return not words or any(t.cls == "TYPE" for t in vocabulary.terms.get(words, ()))
     if len(words) != len(tokens):
         return False
-    if words in names.bare:
-        return True
-    return len(words) == 1 and words not in vocabulary.terms and looks_like_a_name(words[0])
+    for n in range(len(words)):  # a type noun may stand before the name: `pool Zone B`
+        if n and not any(t.cls == "TYPE" for t in vocabulary.terms.get(words[:n], ())):
+            continue
+        name = words[n:]
+        if name in names.bare:
+            return True
+        if len(name) == 1 and name not in vocabulary.terms and looks_like_a_name(name[0]):
+            return True
+    return False

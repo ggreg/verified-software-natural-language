@@ -323,8 +323,9 @@ amount      = quantity | NUMBER ;                               (* quantity: sec
 cardinal    = NUMBER | "zero" | "one" | … | "twelve" ;
 count       = [ "exactly" | "at least" | "at most" | "more than" ] , cardinal | "a" | "an" ;
 nouns       = { QUALIFIER } , [ REF ] , TYPE ;                   (* successful Interactive requests *)
-subject     = ( "every" | "each" | "any" | "a" | "an" ) , nouns | REF ;
-object      = count , nouns , [ "of" , "type" , REF ] | REF | ref-list ;
+subject     = ( "every" | "each" | "any" | "a" | "an" ) , nouns , [ VAR ] | REF | pronoun | VAR ;
+object      = count , nouns , [ "of" , "type" , REF ] | REF | ref-list | pronoun | VAR ;
+pronoun     = "it" | "they" | "that" ;
 ref-list    = REF , { "," , REF } , "and" , REF ;
 owner       = "of" , reference ;
 comparator  = "at most" | "at least" | "below" | "above" | "less than" | "more than"
@@ -341,7 +342,7 @@ limit = "be" , comparator , bound | "not" , "exceed" , bound | "not" , "fall" , 
 S4  = [ scope ] , "at least" , quantity , "of" , nouns , "must" , criterion
       , { ( "and" | "with" ) , criterion } , "." ;
 criterion = VERB-BASE , [ "successfully" ] | MEASURE , comparator , quantity ;
-S5  = ( subject | "no" , nouns ) , ( "must" | "must" , "not" | "may" ) , VERB-BASE , [ object ]
+S5  = ( subject | "no" , nouns , [ VAR ] ) , ( "must" | "must" , "not" | "may" ) , VERB-BASE , [ object ]
       , { PREPOSITION , object } , "." ;
 S6  = [ "the" ] , TERM , [ owner ] , "equals" , expression , "." ;
 expression = operand , { operator , operand } ;
@@ -374,7 +375,14 @@ Rules for these productions:
 - **Terms and owners.** A term has one definition for each owner. A use without an owner means the only definition, or the one without an owner. When several remain, the sentence is `Ambiguous`. A definition that depends on itself is a `Conflict`.
 - **Populations.** A qualifier after `over` must describe the type noun. A participle describes what its verb acts on: `admitted requests`.
 - **A definition names its term.** The words between the optional `the` and `equals` (or `of`) become a `TERM`. Term recognition collects them before sentences are parsed.
-- **Prepositions** are those the verb's vocabulary entry allows, each with the type of its object: `occupies … on one host`.
+- **Prepositions** are those the verb's vocabulary entry allows, each with the type of its object: `occupies … on one host`. Another one is a `TypeError`. One that stands twice is a `Conflict`.
+- **Arguments of verbs.** Each argument of S2 and S5 must have a type that the verb's entry lists, or a narrower one. Anything else is a `TypeError`. The name after `of type` is declared with that type noun or a more general one: `GPUs of type "H100"`, where H100 is a `Hardware`.
+- **Number of objects.** A verb whose entry says `objects = "one"` relates each subject to one object. A fact, a `must` or a `may` that states another number is a `TypeError`: `Each worker serves 2 models.` A prohibition of several agrees with the entry.
+- **Pronouns in S2 and S5.** Only the types that the verb takes decide whether an earlier entity is compatible. Every name counts, also one in a list, after `of type` or before a type noun. One entity named twice counts once. Two compatible ones make the sentence `Ambiguous`. None makes it `Incomplete`. A pronoun means the enclosing block only when that block declares an entity.
+- **Variables in S2 and S5.** A variable means what its own sentence binds, or else what the nearest flow binds.
+- **Not decided yet** (issue #66): which verbs need an object, and whether the order of names or a passive form may change the hash.
+- **`no X may`** is stored as `every X must not`.
+- **Members inside a block.** Which workers `Each worker` means inside a `Pool` block is not decided yet (issue #64). The ID of the node names the block.
 
 What M1 reports for other sentences. A sentence that matches none of S1 to S6 and S16 is `Unsupported`, with the milestone that will decide it, when one of these holds:
 
@@ -422,13 +430,14 @@ The compiler produces one typed model. Every other tool reads it.
 | Event | name, subject type, observation point |
 | Measure | name, unit, event boundary, population, aggregation, weighting, window, missing-data rule |
 | Definition | term, owner, expression, inferred unit. Operating regime and assumptions follow with the forms that state them. |
+| Relation | subject, verb, object, prepositional arguments |
 | Requirement | ID, force, quantification, scope (workload, class, scenario), predicate, admissible evidence kinds, assumptions |
 | Step / Transition | guard, effect, ordering constraints, owner, atomicity |
 | Edge | source, destination, kind (configured, derived, empirical, hypothesis), multiplicity, dimensions |
 
 Every node records the source sentence, its span and the IDs of the nodes it depends on. The model has a canonical serialization and a content hash. `vse model` prints both. `src/vse/schema/model-0.1.json` describes the output.
 
-- Built so far: Entity, Quantity, Attribute, Definition and Scope. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text.
+- Built so far: Entity, Quantity, Attribute, Relation, Definition, Scope, and Requirement for S5. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text.
 - Only a file without diagnostics has a model.
 - A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`. In the model of a profile, the IDs of its specification begin with `specification/`.
 - The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.

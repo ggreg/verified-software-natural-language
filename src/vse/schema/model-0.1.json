@@ -96,10 +96,22 @@
         "$ref": "#/$defs/attribute"
       }
     },
+    "relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relation"
+      }
+    },
     "definitions": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/definition"
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/requirement"
       }
     },
     "scopes": {
@@ -125,7 +137,9 @@
     "modules",
     "entities",
     "attributes",
+    "relations",
     "definitions",
+    "requirements",
     "scopes",
     "unparsed"
   ],
@@ -592,67 +606,7 @@
               "$ref": "#/$defs/expression"
             },
             "over": {
-              "description": "The population.",
-              "type": "object",
-              "properties": {
-                "qualifiers": {
-                  "type": "array",
-                  "items": {
-                    "description": "A state or class of the members. The participle of a verb has the kind `verb`.",
-                    "type": "object",
-                    "properties": {
-                      "module": {
-                        "type": "string"
-                      },
-                      "kind": {
-                        "enum": [
-                          "qualifier",
-                          "verb"
-                        ]
-                      },
-                      "name": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "module",
-                      "kind",
-                      "name"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "name": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "minLength": 1
-                },
-                "type": {
-                  "description": "A term of the vocabulary.",
-                  "type": "object",
-                  "properties": {
-                    "module": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "module",
-                    "name"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "qualifiers",
-                "name",
-                "type"
-              ],
-              "additionalProperties": false
+              "$ref": "#/$defs/population"
             }
           },
           "required": [
@@ -749,6 +703,376 @@
         "expression",
         "unit",
         "dimension",
+        "depends_on",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "population": {
+      "description": "The population.",
+      "type": "object",
+      "properties": {
+        "qualifiers": {
+          "type": "array",
+          "items": {
+            "description": "A state or class of the members. The participle of a verb has the kind `verb`.",
+            "type": "object",
+            "properties": {
+              "module": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "qualifier",
+                  "verb"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "module",
+              "kind",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "type": {
+          "description": "A term of the vocabulary.",
+          "type": "object",
+          "properties": {
+            "module": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "qualifiers",
+        "name",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "argument": {
+      "description": "What a verb relates.",
+      "oneOf": [
+        {
+          "description": "Entities. The statement holds for each.",
+          "type": "object",
+          "properties": {
+            "entities": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "entities"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Members of a population. Without a count, every one. `kind` is the entity after `of type`.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "description": "How many.",
+                  "type": "object",
+                  "properties": {
+                    "comparison": {
+                      "enum": [
+                        "exactly",
+                        "at least",
+                        "at most",
+                        "more than"
+                      ]
+                    },
+                    "number": {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    }
+                  },
+                  "required": [
+                    "comparison",
+                    "number"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "of": {
+              "$ref": "#/$defs/population"
+            },
+            "kind": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            }
+          },
+          "required": [
+            "count",
+            "of",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "The same members as an earlier argument: a pronoun, or a variable that the sentence binds.",
+          "type": "object",
+          "properties": {
+            "same_as": {
+              "type": "string",
+              "pattern": "^(subject|object|argument [1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "same_as"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "The variable that a flow binds.",
+          "type": "object",
+          "properties": {
+            "variable": {
+              "type": "string",
+              "minLength": 1
+            },
+            "flow": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "variable",
+            "flow"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "statement": {
+      "description": "A verb and its arguments, in the order of the sentence. A passive verb acts on the subject.",
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/argument"
+        },
+        "verb": {
+          "description": "A term of the vocabulary.",
+          "type": "object",
+          "properties": {
+            "module": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "passive": {
+          "type": "boolean"
+        },
+        "object": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/argument"
+            }
+          ]
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "description": "A preposition and what follows it.",
+            "type": "object",
+            "properties": {
+              "preposition": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "$ref": "#/$defs/argument"
+              }
+            },
+            "required": [
+              "preposition",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "subject",
+        "verb",
+        "passive",
+        "object",
+        "arguments"
+      ],
+      "additionalProperties": false
+    },
+    "relation": {
+      "description": "Form S2.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject": {
+          "$ref": "#/$defs/argument"
+        },
+        "verb": {
+          "description": "A term of the vocabulary.",
+          "type": "object",
+          "properties": {
+            "module": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "passive": {
+          "type": "boolean"
+        },
+        "object": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/argument"
+            }
+          ]
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "description": "A preposition and what follows it.",
+            "type": "object",
+            "properties": {
+              "preposition": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "$ref": "#/$defs/argument"
+              }
+            },
+            "required": [
+              "preposition",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      },
+      "required": [
+        "id",
+        "subject",
+        "verb",
+        "passive",
+        "object",
+        "arguments",
+        "depends_on",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "requirement": {
+      "description": "Form S5. `no X may` is stored as `every X must not`.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modality": {
+          "enum": [
+            "must",
+            "must not",
+            "may"
+          ]
+        },
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "predicate": {
+          "$ref": "#/$defs/statement"
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      },
+      "required": [
+        "id",
+        "modality",
+        "scope",
+        "predicate",
         "depends_on",
         "source"
       ],

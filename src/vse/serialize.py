@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from vse.model import Entity, Expression, Model, Operation, Source, Total, Value
+from vse.relations import Argument, Bound, Entities, Population, Same, Statement
 from vse.units import Quantity, Unit
 
 VERSION = "0.1"
@@ -40,6 +41,38 @@ def _value(value: Value) -> dict[str, Any]:
     return {"quantity": _quantity(value.quantity), "provenance": value.provenance}
 
 
+def _population(part: Population) -> dict[str, Any]:
+    return {
+        "qualifiers": [{"module": m, "kind": k, "name": n} for m, k, n in part.qualifiers],
+        "name": part.name,
+        "type": {"module": part.type[0], "name": part.type[1]},
+    }
+
+
+def _argument(part: Argument) -> dict[str, Any]:
+    if isinstance(part, Entities):
+        return {"entities": list(part.ids)}
+    if isinstance(part, Same):
+        return {"same_as": part.role}
+    if isinstance(part, Bound):
+        return {"variable": part.variable, "flow": part.flow}
+    count = part.count and {"comparison": part.count[0], "number": str(part.count[1])}
+    return {"count": count, "of": _population(part.of), "kind": part.kind}
+
+
+def _statement(part: Statement) -> dict[str, Any]:
+    return {
+        "subject": _argument(part.subject),
+        "verb": {"module": part.verb[0], "name": part.verb[1]},
+        "passive": part.passive,
+        "object": _argument(part.object) if part.object is not None else None,
+        "arguments": [
+            {"preposition": preposition, "value": _argument(argument)}
+            for preposition, argument in part.arguments
+        ],
+    }
+
+
 def _expression(part: Expression) -> dict[str, Any]:
     if isinstance(part, Value):
         return _value(part)
@@ -47,11 +80,7 @@ def _expression(part: Expression) -> dict[str, Any]:
         operands = [_expression(p) for p in part.operands]
         return {"operator": part.operator, "operands": operands}
     if isinstance(part, Total):
-        over = {
-            "qualifiers": [{"module": m, "kind": k, "name": n} for m, k, n in part.over.qualifiers],
-            "name": part.over.name,
-            "type": {"module": part.over.type[0], "name": part.over.type[1]},
-        }
+        over = _population(part.over)
         return {"function": part.function, "of": _expression(part.operand), "over": over}
     if part.kind == "definition":
         return {"definition": part.target}
@@ -110,6 +139,13 @@ def to_json(model: Model, sources: bool = True) -> dict[str, Any]:
             )
             for a in model.attributes
         ],
+        "relations": [
+            node(
+                {"id": r.id, **_statement(r.statement), "depends_on": list(r.depends_on)},
+                r.source,
+            )
+            for r in model.relations
+        ],
         "definitions": [
             node(
                 {
@@ -124,6 +160,19 @@ def to_json(model: Model, sources: bool = True) -> dict[str, Any]:
                 d.source,
             )
             for d in model.definitions
+        ],
+        "requirements": [
+            node(
+                {
+                    "id": r.id,
+                    "modality": r.modality,
+                    "scope": r.scope,
+                    "predicate": _statement(r.predicate),
+                    "depends_on": list(r.depends_on),
+                },
+                r.source,
+            )
+            for r in model.requirements
         ],
         "scopes": [
             node(

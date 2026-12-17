@@ -2,8 +2,8 @@
 
 The parser's trees become typed nodes that refer to each other by ID. Nodes are immutable.
 Every node knows the sentence it comes from. A kind of node is added with the sentence form
-that fills it: S1 gives Attribute, S6 gives Definition, S16 gives Scope. Measure, Requirement
-and Edge come with forms S2 to S5.
+that fills it: S1 gives Attribute, S2 gives Relation, S5 gives Requirement, S6 gives
+Definition, S16 gives Scope. Measure comes with forms S3 and S4.
 
 A node ID is the path of enclosing blocks, each as type and name, then the form and an ordinal
 among the sentences of that form in the block: `workload "Mix"/S1.2`. A name holds no double
@@ -22,6 +22,7 @@ from vse.diagnostics import Diagnostic, Span
 from vse.document import HANDLERS, PROFILE, Document, Node, span_of
 from vse.modules import Module, Vocabulary
 from vse.names import Declaration, Names
+from vse.relations import Block, Population, Problem, Reader, Statement
 from vse.units import PERCENT, Quantity, Unit, base_unit
 
 # Types with a meaning in the language: (module, base form).
@@ -107,15 +108,6 @@ class Operand:
 
 
 @dataclass(frozen=True)
-class Population:
-    """`successful Interactive requests`: qualifiers, a name and a type noun."""
-
-    qualifiers: tuple[tuple[str, str, str], ...]  # (module, kind, base form)
-    name: str | None  # ID of an entity
-    type: tuple[str, str]
-
-
-@dataclass(frozen=True)
 class Total:
     function: str  # "sum" or "mean"
     operand: Expression
@@ -147,6 +139,28 @@ class Definition:
 
 
 @dataclass(frozen=True)
+class Relation:
+    """S2: a statement about the designated configuration."""
+
+    id: str
+    statement: Statement
+    depends_on: tuple[str, ...]
+    source: Source = field(compare=False)
+
+
+@dataclass(frozen=True)
+class Requirement:
+    """S5: what must, must not or may hold. `no X may` is stored as `every X must not`."""
+
+    id: str
+    modality: str
+    scope: str | None  # the Scope that holds in its block
+    predicate: Statement
+    depends_on: tuple[str, ...]
+    source: Source = field(compare=False)
+
+
+@dataclass(frozen=True)
 class Unparsed:
     """Text whose meaning is not modeled yet. It is part of the model, so that changing the
     text changes the content hash."""
@@ -166,7 +180,9 @@ class Model:
     modules: tuple[Module, ...]  # imported or required, sorted by name
     entities: tuple[Entity, ...]
     attributes: tuple[Attribute, ...]
+    relations: tuple[Relation, ...]
     definitions: tuple[Definition, ...]
+    requirements: tuple[Requirement, ...]
     scopes: tuple[Scope, ...]
     unparsed: tuple[Unparsed, ...]
 
@@ -252,6 +268,9 @@ class _Builder:
         self.terms = Definitions(self.vocabulary, self.owner_id)
         self.nodes: dict[str, Node] = {}  # sentences of the definitions, by ID
         self.definitions: list[Definition] = []
+        self.relations: list[Relation] = []
+        self.constraints: list[tuple[Node, str, str, Statement, list[str]]] = []
+        self.holds: dict[str | None, str | None] = {}  # the scope in each block
         self.unparsed: list[Unparsed] = []
         self.ordinals: Counter[tuple[str | None, str]] = Counter()
 
@@ -269,6 +288,8 @@ class _Builder:
                 self.unread(parsed)
             if isinstance(tree, grammar.AttributeSentence):
                 self.attribute(node, tree, parsed.sentence.terms[0].tokens)
+            elif isinstance(tree, grammar.RelationSentence):
+                self.relation(node, tree)
             elif isinstance(tree, grammar.DefinitionSentence):
                 self.definition(node, tree)
             elif isinstance(tree, grammar.ScopeSentence):
@@ -339,8 +360,7 @@ class _Builder:
         )
 
     def fits(self, attribute: grammar.Entry, kind: str) -> bool:
-        terms = self.vocabulary.terms.get(tuple(kind.split(" ")), ())
-        nouns = [t.entries[0] for t in terms if t.cls == "TYPE"]
+        nouns = self.vocabulary.nouns(kind)
         return any(self.vocabulary.accepts(attribute, "of", noun) for noun in nouns)
 
     def value(self, tree: grammar.AttributeSentence) -> Value:
@@ -350,6 +370,47 @@ class _Builder:
         # A general count becomes the specific one: `2048 tokens` of an input length.
         unit = self.vocabulary.value_unit(tree.attribute)
         return Value(canonical(self.vocabulary.registry.narrow(tree.value.quantity, unit)))
+
+    # S2 and S5 ---------------------------------------------------------------------------
+
+    def relation(self, node: Node, tree: grammar.RelationSentence) -> None:
+        ident = self.sentence_id(node, tree.form)
+        around = node if node.form == "declaration" else named_block(node)
+        block = None
+        if around is not None:
+            nouns = tuple(self.vocabulary.nouns(type_of(around)))
+            variables = tuple(
+                (b.variable[1], b.variable[0], self.paths.of(b) or "")
+                for b in node.ancestors()
+                if b.variable is not None
+            )
+            block = Block(
+                self.paths.of(around) or "",
+                nouns,
+                around.vocabulary_type,
+                variables,
+                around is node,
+            )
+        reader = Reader(self.vocabulary, lambda r: self.paths.of(r.declaration.node) or "", block)
+        try:
+            statement = reader.read(tree)
+        except Problem as problem:
+            self.diagnostics.append(problem.diagnostic)
+            return
+        needs = list(reader.needs)
+        if tree.modality is None:
+            self.relations.append(Relation(ident, statement, tuple(needs), _source(node)))
+        else:
+            self.constraints.append((node, ident, tree.modality, statement, needs))
+
+    def requirements(self) -> list[Requirement]:
+        out = []
+        for node, ident, modality, statement, needs in self.constraints:
+            scope = self.holds.get(self.paths.of(named_block(node)))
+            needs = [*needs, scope] if scope is not None else needs
+            source = _source(node)
+            out.append(Requirement(ident, modality, scope, statement, tuple(needs), source))
+        return out
 
     # S6 --------------------------------------------------------------------------------
 
@@ -374,7 +435,7 @@ class _Builder:
     def definition(self, node: Node, tree: grammar.DefinitionSentence) -> None:
         ident = self.sentence_id(node, "S6")
         self.nodes[ident] = node
-        words = self.names.terms_of[id(node)]
+        words = self.names.terms_of.get(id(node), tree.term.words)
         owner = self.owner_id(tree.term.owner)
         self.terms.add(Draft(ident, words, owner, tree, line=node.item.line))
 
@@ -488,7 +549,8 @@ class _Builder:
 
     def entities(self) -> list[Entity]:
         own = {block: s.id for block, s in self.scopes.items() if block is not None}
-        holds: dict[str, str | None] = {}
+        holds = self.holds
+        holds[None] = self.scopes[None].id if None in self.scopes else None
         out = []
         for node in self.document.walk():  # a block comes before the blocks inside it
             named = node.form in ("root", "header", "declaration") and node.kind not in HANDLERS
@@ -541,7 +603,9 @@ def build(
         tuple(modules[name] for name in sorted(modules)),
         tuple(entities),
         tuple(builder.attributes.values()),
+        tuple(builder.relations),
         tuple(builder.definitions),
+        tuple(builder.requirements()),
         tuple(builder.scopes.values()),
         tuple(builder.unparsed),
     )
