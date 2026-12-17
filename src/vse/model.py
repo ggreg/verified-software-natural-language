@@ -440,6 +440,11 @@ class _Builder:
                     continue
                 needs = list(reader.needs)
             else:
+                if waits is not None:
+                    self.await_scope(waits)
+                alone = self.class_alone(block) if place and place.under is None else None
+                if alone is not None:
+                    self.report("Incomplete", tuple(node.body), f"no workload declares {alone}")
                 predicate = statement
                 under = place.under if place is not None and not place.stated else None
                 needs = [*needs, *(under.ids if under is not None else ())]
@@ -476,6 +481,14 @@ class _Builder:
             around = named_block(around)
             if around is None:
                 return Place(None, False, entity), None
+
+    def class_alone(self, block: Node | None) -> str | None:
+        """A class around a sentence, when no workload is around it."""
+        while block is not None:
+            if self.vocabulary.is_kind(type_of(block), *CLASS):
+                return f'{type_of(block)} "{block.name}"'
+            block = named_block(block)
+        return None
 
     def await_scope(self, node: Node) -> None:
         message = "this scope is not parsed yet, and other sentences of the block need it"

@@ -550,3 +550,21 @@ def test_a_state_constraint_has_the_same_scope_as_a_threshold():
     assert (one.scope, one.under, one.depends_on) == (other.scope, other.under, other.depends_on)
     assert one.under.workload == 'contract "C"/workload "Inner"'
     assert requirement("Every request must complete.").under is None
+
+
+def test_a_state_constraint_waits_for_its_scope_too():
+    text = """Contract "C":
+  Applies to "Mix".
+  Invariant "D":
+    Evaluate under every class.
+    Every request must complete."""
+    found = problem(text)
+    assert found.cls == "Incomplete" and "scope is not parsed yet" in found.message
+
+
+def test_a_state_constraint_in_a_class_without_a_workload():
+    alone = 'Request class "Alone":\n  Every request must complete.'
+    rejected(alone, "Incomplete", 'no workload declares request class "Alone"')
+    for kind in ('Pool "P"', 'Request class "Alone"'):
+        scoped = f'Contract "C":\n  Applies to "Mix".\n  {kind}:\n    Every request must complete.'
+        assert requirement(scoped).scope == 'contract "C"/S16.1'
