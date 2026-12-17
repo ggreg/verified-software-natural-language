@@ -834,7 +834,7 @@ criterion = alt(
 
 
 def _criteria(source: Input, at: int) -> Iterator[tuple[tuple[Outcome | Limit, ...], int]]:
-    """criterion {("and" | "with") criterion}."""
+    """criterion {("and" | "with") criterion}, up to the end of the sentence."""
     kept: dict[int, int] = {}
     reading: list[tuple[Any, int]] = [((None, c), end) for c, end in criterion(source, at)]
     while reading:
@@ -842,7 +842,10 @@ def _criteria(source: Input, at: int) -> Iterator[tuple[tuple[Outcome | Limit, .
         kept[end] = kept.get(end, 0) + 1
         if kept[end] > 2:  # as in `_expression`
             continue
-        yield _unlink(link), end
+        if end == len(source.terms):  # a tree for each shorter reading takes quadratic time
+            yield _unlink(link), end
+        else:
+            source.fail(end, "the end of the sentence")
         for _, after in word("and", "with")(source, end):
             reading.extend(((link, c), stop) for c, stop in criterion(source, after))
 

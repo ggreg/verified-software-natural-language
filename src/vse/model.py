@@ -141,7 +141,7 @@ class Requirement:
     id: str
     modality: str
     scope: str | None  # the Scope that holds in its block
-    under: Under | None  # a narrower scope that the sentence states itself
+    under: Under | None  # a scope that no Scope node states: `Under X,` or the workload around
     predicate: Statement | Threshold | Attainment
     depends_on: tuple[str, ...]
     source: Source = field(compare=False)
@@ -260,6 +260,7 @@ class _Builder:
         self.limits: dict[str, grammar.ThresholdSentence | grammar.AttainmentSentence] = {}
         self.requirements: list[Requirement] = []
         self.stopped: list[Node] = []  # sentences that use something with a diagnostic
+        self.unscoped: set[str | None] = set()  # blocks with a scope sentence that is wrong
         self.holds: dict[str | None, str | None] = {}  # the scope in each block
         self.unparsed: list[Unparsed] = []
         self.ordinals: Counter[tuple[str | None, str]] = Counter()
@@ -276,6 +277,8 @@ class _Builder:
             node, tree = parsed.sentence.node, parsed.tree
             if tree is None:
                 self.unread(parsed)
+            if parsed.sentence.terms[0].text.lower() in ("applies to", "evaluate under"):
+                self.unscoped.add(self.paths.of(named_block(node)))  # until `scope` accepts it
             if isinstance(tree, grammar.AttributeSentence):
                 self.attribute(node, tree, parsed.sentence.terms[0].tokens)
             elif isinstance(tree, grammar.RelationSentence):
@@ -401,25 +404,33 @@ class _Builder:
 
     def require(self) -> None:
         """The requirements, in the order of the document."""
-        scopes = {s.id: Under(s.request_class, s.workload) for s in self.scopes.values()}
+        known = (d for several in self.names.declarations.values() for d in several)
+        self.declared = {self.paths.of(d.node) or "": d for d in known}
         for node, ident, modality, statement, needs in self.constraints:
             block = named_block(node)
             scope = self.holds.get(self.paths.of(block))
             under, predicate = None, statement
             if predicate is None:
-                entity = self.entity_of(block)
+                tree = self.limits[ident]
+                place = self.place(block)
+                if place is None and tree.under is None:
+                    self.stopped.append(node)
+                    continue
+                place = place or Place(None, False, self.entity_of(block))
+                scope = scope if place.stated else None
                 reader = Limits(
                     self.vocabulary,
                     self.terms,
                     lambda d: self.paths.of(d.node) or "",
+                    self.declared.__getitem__,
                     self.under,
                     lambda part, into: self.operand(
                         part, self.terms.find(part) if part.entry is None else None, into
                     ),
-                    Place(scopes.get(scope), entity),
+                    place,
                 )
                 try:
-                    under, predicate = reader.read(self.limits[ident])
+                    under, predicate = reader.read(tree)
                 except Problem as problem:
                     self.diagnostics.append(problem.diagnostic)
                     continue
@@ -431,6 +442,43 @@ class _Builder:
             self.requirements.append(
                 Requirement(ident, modality, scope, under, predicate, needs, _source(node))
             )
+
+    def place(self, block: Node | None) -> Place | None:
+        """The scope around a sentence. None when a scope sentence there is wrong.
+
+        A workload or a class is also the scope of what stands inside it (SPEC.md 5.3).
+        """
+        entity = self.entity_of(block)
+        around = block
+        while True:
+            path = self.paths.of(around)
+            if path in self.scopes:
+                scope = self.scopes[path]
+                return Place(Under(scope.request_class, scope.workload), True, entity)
+            if path in self.unscoped:
+                return None
+            if around is None:
+                return Place(None, False, entity)
+            if self.scoping(type_of(around)):
+                found = self.workload_of(around)
+                if found is not None:
+                    return Place(found, False, entity)
+            around = named_block(around)
+            if around is None:
+                return Place(None, False, entity)
+
+    def scoping(self, kind: str) -> bool:
+        return any(self.vocabulary.is_kind(kind, *k) for k in (WORKLOAD, SCENARIO, CLASS))
+
+    def workload_of(self, node: Node) -> Under | None:
+        """A workload, a scenario, or a class with the nearest workload that declares it."""
+        ident = self.paths.of(node) or ""
+        if not self.vocabulary.is_kind(type_of(node), *CLASS):
+            return Under(None, ident)
+        for block in node.ancestors():
+            if any(self.vocabulary.is_kind(type_of(block), *k) for k in (WORKLOAD, SCENARIO)):
+                return Under(ident, self.paths.of(block) or "")
+        return None
 
     def entity_of(self, block: Node | None) -> Declaration | None:
         """The entity that a block declares, if it declares one."""
@@ -560,6 +608,7 @@ class _Builder:
             hint = "Use one block for each scope."
             self.report("Conflict", tuple(node.body), message, hint)
             return
+        self.unscoped.discard(block)
         self.scopes[block] = Scope(
             ident,
             tree.verb,
@@ -571,16 +620,12 @@ class _Builder:
 
     def under(self, ref: grammar.Ref) -> Under:
         """A workload, a scenario or a class by itself. A class belongs to one workload."""
-        declared = ref.declaration
-        ident = self.paths.of(declared.node) or ""
-        if any(self.vocabulary.is_kind(declared.type, *k) for k in (WORKLOAD, SCENARIO)):
-            return Under(None, ident)
-        if self.is_class(declared):
-            for block in declared.node.ancestors():
-                if any(self.vocabulary.is_kind(type_of(block), *k) for k in (WORKLOAD, SCENARIO)):
-                    return Under(ident, self.paths.of(block) or "")
+        if not self.scoping(ref.declaration.type):
+            raise Problem("TypeError", ref.tokens, f"{ref} is not a workload")
+        found = self.workload_of(ref.declaration.node)
+        if found is None:
             raise Problem("Incomplete", ref.tokens, f"no workload declares {ref}")
-        raise Problem("TypeError", ref.tokens, f"{ref} is not a workload")
+        return found
 
     def is_class(self, declaration: Declaration) -> bool:
         return self.vocabulary.is_kind(declaration.type, *CLASS)

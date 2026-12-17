@@ -7,7 +7,7 @@ sentence cannot be evaluated without it. Limits are compared by dimension.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from vse import grammar
 from vse.definitions import Definitions, a, misdescribed, unit_name
@@ -28,7 +28,7 @@ class Under:
 
 @dataclass(frozen=True)
 class Threshold:
-    """S3. Without `over`, the population is that of the workload or class."""
+    """S3. A quantity with one value for a run has no statistic and no population."""
 
     aggregate: tuple[str, str] | None
     quantity: Operand
@@ -63,7 +63,8 @@ class Attainment:
 class Place:
     """What the block of a sentence says about it."""
 
-    under: Under | None  # its scope
+    under: Under | None  # its scope, or the workload that holds it
+    stated: bool  # whether a sentence states that scope
     entity: Declaration | None  # what it declares, for `its`
 
 
@@ -79,6 +80,7 @@ class Reader:
         vocabulary: Vocabulary,
         terms: Definitions,
         ident: Callable[[Declaration], str],
+        declared: Callable[[str], Declaration],
         under: Callable[[grammar.Ref], Under],
         operand: Callable[[grammar.Named, dict[str, None]], Operand],
         place: Place,
@@ -86,6 +88,7 @@ class Reader:
         self.vocabulary = vocabulary
         self.terms = terms
         self.ident = ident
+        self.declared = declared
         self.under = under
         self.operand = operand
         self.place = place
@@ -96,6 +99,8 @@ class Reader:
     ) -> tuple[Under | None, Threshold | Attainment]:
         """The scope that the sentence states itself, and what it says."""
         own = self._scope(tree)
+        if own is None and not self.place.stated:
+            own = self.place.under  # no Scope node says it, so the requirement does
         holds = own or self.place.under
         if holds is None:
             message = "nothing says under which workload this holds"
@@ -109,11 +114,12 @@ class Reader:
         if tree.under is None:
             return None
         own, around = self.under(tree.under), self.place.under
-        if around is not None and (
-            own.workload != around.workload or around.request_class not in (None, own.request_class)
-        ):
-            message = f"{tree.under} is outside the scope of this block"
-            raise Problem("Conflict", tree.under.tokens, message, "Use a block of its own.")
+        if around is not None:
+            if not _inside(own.request_class or own.workload, around):
+                message = f"{tree.under} is outside the scope of this block"
+                raise Problem("Conflict", tree.under.tokens, message, "Use a block of its own.")
+            if own.request_class is not None:
+                own = replace(own, workload=around.workload)
         for part in (own.request_class, own.workload):
             if part is not None:
                 self.needs[part] = None
@@ -123,29 +129,83 @@ class Reader:
 
     def _threshold(self, tree: grammar.ThresholdSentence, holds: Under) -> Threshold:
         measure = tree.measure
-        named, entry = measure.quantity, measure.quantity.entry
+        named = self._owned(measure.quantity, holds)
+        entry = named.entry
         unit = self._unit(named)
-        if measure.over is not None:
-            over = self._population(measure.over, holds)
-            if entry is not None and not self.vocabulary.accepts(entry, "of", measure.over.type):
-                raise self._not_of(entry, measure.over)
-        else:
-            over = None
-        if entry is None and measure.aggregate is not None and over is None:
-            message = f"nothing says over what the {measure.aggregate.id} is taken"
-            raise Problem("Incomplete", measure.tokens, message, "Write `over` and the members.")
-        if entry is not None and (measure.aggregate is None) == self._per_member(entry):
-            kinds = " or ".join(entry.fields["of"])
+        over = self._population(measure.over, holds) if measure.over is not None else None
+        each = entry is not None and self._per_member(entry)
+        what = f"'{entry.id}'" if entry is not None else f"'{' '.join(named.words)}'"
+        if each:
+            if measure.over is not None:
+                if not self.vocabulary.accepts(entry, "of", measure.over.type):
+                    raise self._not_of(entry, measure.over)
+            elif len(entry.fields["of"]) > 1:
+                kinds = " or ".join(f"`over {self._plural(entry, k)}`" for k in entry.fields["of"])
+                message = f"nothing says over what {what} is taken"
+                raise Problem("Incomplete", measure.tokens, message, f"Write {kinds}.")
+            else:
+                noun = self.vocabulary.resolve(entry.module, entry.fields["of"][0], "type")
+                over = Population((), None, (noun.module, noun.id))
             if measure.aggregate is None:
-                message = f"'{entry.id}' has a value for each {kinds}, so this needs a statistic"
+                message = f"{what} has a value for each {over.type[1]}, so this needs a statistic"
                 hint = f"Write a percentile such as {entry.id} p99, or `At least ... percent of`."
                 raise Problem("Incomplete", measure.tokens, message, hint)
-            message = f"'{entry.id}' has one value, so it has no {measure.aggregate.id}"
+        elif entry is not None and (measure.aggregate is not None or over is not None):
+            wrong = measure.aggregate.id if measure.aggregate is not None else "population"
+            message = f"{what} has one value for a run, so it has no {wrong}"
             raise Problem("TypeError", measure.tokens, message)
+        elif measure.aggregate is not None and over is None:
+            message = f"nothing says over what the {measure.aggregate.id} is taken"
+            raise Problem("Incomplete", measure.tokens, message, "Write `over` and the members.")
+        elif over is not None and measure.aggregate is None:
+            message = f"nothing says which statistic of {what} this is"
+            raise Problem("Incomplete", measure.tokens, message, "Write one, such as p99.")
         quantity = self.operand(named, self.needs)
         aggregate = measure.aggregate and (measure.aggregate.module, measure.aggregate.id)
-        bound = self._bound(tree, unit)
+        bound = self._bound(tree, named, unit)
         return Threshold(aggregate, quantity, over, tree.comparison, bound)
+
+    def _plural(self, entry: Entry, kind: str) -> str:
+        noun = self.vocabulary.resolve(entry.module, kind, "type")
+        return noun.fields.get("plural", noun.id)
+
+    def _owned(self, named: grammar.Named, holds: Under) -> grammar.Named:
+        """The measure with its owner, also when the sentence does not write it."""
+        entry = named.entry
+        if entry is None or self._per_member(entry):
+            return named
+        if named.owner is not None:
+            self._check_inside(named.owner, holds)
+            return named
+        around = self.place.entity
+        if "entity" in entry.fields["of"]:
+            if around is None:
+                return named  # a value for the whole system
+            return self._of(named, around)
+        scope = [self.declared(i) for i in (holds.request_class, holds.workload) if i is not None]
+        near = [d for d in (around, *scope) if d is not None and self._has(entry, d)]
+        found = list({self.ident(d): d for d in near}.values())
+        kinds = " or ".join(entry.fields["of"])
+        hint = f"Write {entry.id} of and the name."
+        if len(found) > 1:
+            message = f"'{entry.id}' can be that of {_names(found)}"
+            raise Problem("Ambiguous", named.tokens, message, hint)
+        if found:
+            return self._of(named, found[0])
+        if around is not None:
+            message = f"'{entry.id}' is {a(entry.kind)} of {kinds}, not of {around.type}"
+            raise Problem("TypeError", named.tokens, message)
+        message = f"nothing says which {kinds} has this {entry.id}"
+        raise Problem("Incomplete", named.tokens, message, hint)
+
+    @staticmethod
+    def _of(named: grammar.Named, declared: Declaration) -> grammar.Named:
+        return replace(named, owner=grammar.Ref(named.tokens, declared))
+
+    def _has(self, entry: Entry, declared: Declaration) -> bool:
+        """Whether the type of an entity is one that has this attribute or measure."""
+        nouns = self.vocabulary.nouns(declared.type)
+        return any(self.vocabulary.accepts(entry, "of", noun) for noun in nouns)
 
     def _per_member(self, entry: Entry) -> bool:
         """Whether the measure has a value for each member of a population.
@@ -176,25 +236,46 @@ class Reader:
             raise Stop
         return found
 
-    def _bound(self, tree: grammar.ThresholdSentence, unit: Unit) -> Value | Operand:
+    def _bound(
+        self, tree: grammar.ThresholdSentence, named: grammar.Named, unit: Unit
+    ) -> Value | Operand:
         bound = tree.bound
         if isinstance(bound, grammar.Amount):
             return self._amount(str(tree.measure), bound, unit)
         if isinstance(bound, grammar.Its):
-            owner = tree.measure.quantity.owner
-            declared = owner.declaration if owner is not None else self.place.entity
-            if declared is None:
-                message = "nothing says what 'its' means"
-                hint = f"Write {bound.attribute.id} of and the name."
-                raise Problem("Incomplete", bound.tokens[:1], message, hint)
+            ref = grammar.Ref(bound.tokens, self._its(tree, named, bound))
             words = tuple(bound.attribute.id.split(" "))
-            ref = grammar.Ref(bound.tokens, declared)
             bound = grammar.Named(bound.tokens, words, bound.attribute, ref)
         given = self._unit(bound)
-        if self.terms.common(unit, given) is None:
+        if not self.terms.limits(given, unit):
             message = f"a limit in {unit_name(unit)} cannot be '{bound.entry.id}', "
             raise Problem("TypeError", bound.tokens, message + f"which is in {unit_name(given)}")
         return self.operand(bound, self.needs)
+
+    def _its(
+        self, tree: grammar.ThresholdSentence, named: grammar.Named, bound: grammar.Its
+    ) -> Declaration:
+        """What the sentence named before it, or else the entity of the block (SPEC.md 5.3)."""
+        before = [tree.under.declaration] if tree.under is not None else []
+        if named.owner is not None:
+            before.append(named.owner.declaration)
+        elif named.entry is None:  # the term belongs to the entity of its definition
+            owner = self._quietly(lambda: self.terms.find(named)).owner
+            before += [self.declared(owner)] if owner is not None else []
+        if tree.measure.over is not None and tree.measure.over.name is not None:
+            before.append(tree.measure.over.name.declaration)
+        if not before and self.place.entity is not None:
+            before = [self.place.entity]
+        fitting = [d for d in before if self._has(bound.attribute, d)]
+        found = list({self.ident(d): d for d in fitting}.values())
+        hint = f"Write the {bound.attribute.id} of and the name."
+        at = bound.tokens[:1]
+        if len(found) > 1:
+            raise Problem("Ambiguous", at, f"'its' can mean that of {_names(found)}", hint)
+        if not found:
+            message = f"nothing before 'its' has the attribute '{bound.attribute.id}'"
+            raise Problem("Incomplete", at, message, hint)
+        return found[0]
 
     def _amount(self, what: str, bound: grammar.Amount, unit: Unit) -> Value:
         """A limit in the unit of the measure. A general count becomes the specific one."""
@@ -248,25 +329,35 @@ class Reader:
         message = f"'{entry.id}' is {a(entry.kind)} of {kinds}, not of {nouns.type.id}"
         return Problem("TypeError", nouns.tokens, message)
 
+    def _check_inside(self, ref: grammar.Ref, holds: Under) -> None:
+        """A class or a workload must be the one that the sentence holds for, or a part of it."""
+        kinds = (("performance", "class"), ("core", "workload"), ("core", "scenario"))
+        declared = ref.declaration
+        scoped = any(self.vocabulary.is_kind(declared.type, *k) for k in kinds)
+        if scoped and not _inside(self.ident(declared), holds):
+            message = f"{ref} is outside the scope of this sentence"
+            raise Problem("Conflict", ref.tokens, message)
+
     def _population(self, nouns: grammar.Nouns, holds: Under) -> Population:
         message = misdescribed(self.vocabulary, nouns)
         if message is not None:
             raise Problem("TypeError", nouns.tokens, message)
         if nouns.name is None:
             return population(nouns, None)
-        declared = nouns.name.declaration
-        ident = self.ident(declared)
-        outside = False
-        if self.vocabulary.is_kind(declared.type, "performance", "class"):
-            named = self.under(nouns.name)
-            outside = named.workload != holds.workload or holds.request_class not in (None, ident)
-        elif self.vocabulary.is_kind(declared.type, "core", "workload"):
-            outside = ident != holds.workload
-        if outside:
-            message = f"{nouns.name} is outside the scope of this sentence"
-            raise Problem("Conflict", nouns.name.tokens, message)
+        ident = self.ident(nouns.name.declaration)
+        self._check_inside(nouns.name, holds)
         self.needs[ident] = None
         return population(nouns, ident)
+
+
+def _inside(ident: str, scope: Under) -> bool:
+    """Whether an entity is what the scope names, or is declared inside it. IDs are paths."""
+    whole = scope.request_class or scope.workload
+    return ident == whole or ident.startswith(f"{whole}/")
+
+
+def _names(found: list[Declaration]) -> str:
+    return " or ".join(f'{d.type} "{d.name}"' for d in found)
 
 
 def _plain(unit: Unit) -> bool:

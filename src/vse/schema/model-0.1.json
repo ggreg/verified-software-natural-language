@@ -1042,7 +1042,7 @@
               "type": "null"
             },
             {
-              "description": "A scope that the sentence states itself.",
+              "description": "A scope that no Scope node states: an `under` clause, or the workload around the sentence.",
               "type": "object",
               "properties": {
                 "class": {
@@ -1122,7 +1122,7 @@
       "additionalProperties": false
     },
     "threshold": {
-      "description": "Form S3. Without `over`, the population is that of the workload or class. `at most`, `at least` and `exactly` permit equality.",
+      "description": "Form S3. A quantity with one value for a run has no aggregate and no `over`. `at most`, `at least` and `exactly` permit equality.",
       "type": "object",
       "properties": {
         "aggregate": {

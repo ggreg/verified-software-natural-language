@@ -211,6 +211,16 @@ class Definitions:
             return one
         return other if _narrower(one, other) else None
 
+    @staticmethod
+    def limits(limit: Unit, measured: Unit) -> bool:
+        """Whether a quantity can be the limit of another one.
+
+        A general count fits a specific one, and never the other way round (SPEC.md 7).
+        """
+        if (limit is PERCENT) != (measured is PERCENT):
+            return False
+        return limit.dimension == measured.dimension or _narrower(limit, measured)
+
     def _operation(self, draft: Draft, part: grammar.Operation) -> Unit | None:
         total: Unit | None = None
         for operand in part.operands:

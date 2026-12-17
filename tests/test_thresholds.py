@@ -1,6 +1,7 @@
 """Forms S3 and S4: SPEC.md 6.1, 6.3, 6.4 and 7, issue #38."""
 
 import json
+import time
 
 import jsonschema
 import pytest
@@ -115,20 +116,50 @@ def test_a_named_bound():
     rejected(f'{start} the sustained payload budget of "Fabric".', "TypeError", "cannot be")
     rejected(
         'Under Mix, the demand of "Fabric" must not exceed its layer count.',
-        "TypeError",
-        "of model",
+        "Incomplete",
+        "'its'",
     )
     rejected('Under Mix, the demand of "Fabric" must not exceed its type.', "TypeError", "quantity")
 
 
-def test_its_means_the_entity_of_the_block():
-    text = """Resource "Link":
+LINK = """Resource "Link":
   Sustained payload budget is 40 GiB/second.
   The load equals 5 GiB/second.
-  Under Mix, the load must not exceed its sustained payload budget."""
+"""
+ITS = "must not exceed its sustained payload budget."
+
+
+def test_its_means_the_entity_of_the_block():
+    text = f'{LINK}  Applies to "Mix".\n  The load {ITS}'
     assert requirement(text).predicate.bound.owner == 'resource "Link"'
-    contract = 'Contract "C":\n  Under Mix, the size must not exceed its sustained payload budget.'
-    rejected(contract, "Incomplete", "'its'")
+    # A sentence that names something does not fall back to the block.
+    rejected(f"{LINK}  Under Mix, the load {ITS}", "Incomplete", "'its'")
+    rejected(f'Contract "C":\n  Under Mix, the size {ITS}', "Incomplete", "'its'")
+
+
+def test_its_means_the_owner_of_the_measure():
+    for text in (
+        f"{LINK}  Under Mix, the demand {ITS}",
+        f'{LINK}  Under Mix, the demand of "Fabric" {ITS}',
+        f"Under Mix, the demand {ITS}",
+    ):
+        assert requirement(text).predicate.bound.owner == 'resource "Fabric"'
+
+
+def test_its_means_what_the_sentence_names():
+    rates = "The rate equals 5 requests/second.\n"
+    found = requirement(f"{rates}Under Mix, the rate must not exceed its arrival rate.")
+    assert found.predicate.bound.owner == MIX
+    other = 'The pace of "Other" equals 5 requests/second.\n'
+    rejected(f"{other}Under Mix, the pace must not exceed its arrival rate.", "Ambiguous", "'its'")
+    over = "Under Mix, size p99 over Fast requests must not exceed its probability."
+    rejected(over, "TypeError", "cannot be")  # the probability of Fast, and not of nothing
+
+
+def test_a_named_limit_is_not_narrower_than_the_measure():
+    text = 'The weight equals {}.\nUnder Mix, the weight must be at most the {} of "Fast".'
+    rejected(text.format("5 tokens", "input length"), "TypeError", "cannot be")
+    assert requirement(text.format("input length plus 5 tokens", "input length"))
 
 
 # Workloads -------------------------------------------------------------------------------
@@ -180,7 +211,6 @@ def test_populations():
     admitted = (("systems", "verb", "admit"),)
     assert found.predicate.over == Population(admitted, FAST, ("core", "request"))
     assert FAST in found.depends_on
-    assert requirement("Under Mix, TTFT p99 must be below 5 seconds.").predicate.over is None
 
 
 @pytest.mark.parametrize(("under", "over"), [("Fast", "Slow"), ("Mix", "Rare"), ("Mix", "Other")])
@@ -199,9 +229,15 @@ def test_a_population_fits_its_measure():
 
 def test_statistics():
     rejected("Under Mix, TTFT must be below 5 seconds.", "Incomplete", "needs a statistic")
-    rejected("Under Mix, latency must be below 5 seconds.", "Incomplete", "needs a statistic")
+    each = "Under Mix, latency over requests must be below 5 seconds."
+    rejected(each, "Incomplete", "needs a statistic")
     rejected("Under Mix, goodput p99 must be above 5 requests/second.", "TypeError", "one value")
     assert requirement("Under Mix, goodput must be above 5 requests/second.")
+    latency = (
+        "Under Mix, at least {} percent of operations must complete with latency below 5 seconds."
+    )
+    for share in (0, 100):  # both ends are shares, and an operation has a latency
+        assert requirement(latency.format(share)).predicate.share.quantity.value == share
     assert problem("Under Mix, the p99 of TTFT p99 must be below 5 seconds.").cls == "NoParse"
     rejected("Under Mix, the p99 of the size must be below 5 GB.", "NoParse", "found 'the'")
     rejected("Under Mix, size p99 must be below 5 GB.", "Incomplete", "over what")
@@ -213,6 +249,105 @@ def test_a_definition_with_a_problem_is_reported_once():
     rejected(text, "TypeError", "cannot add")
     pending = 'Flow "F":\n  The weight equals the first.\nUnder Mix, the weight must be below 5 GB.'
     rejected(pending, "Incomplete", "not parsed yet")
+
+
+def test_a_measure_without_an_owner():
+    link = requirement(f"{LINK}  Under Mix, utilization must be at most 70 percent.")
+    written = requirement(
+        f'{LINK}  Under Mix, the utilization of "Link" must be at most 70 percent.'
+    )
+    assert link.predicate == written.predicate and link.depends_on == written.depends_on
+    rejected("Under Mix, utilization must be at most 70 percent.", "Incomplete", "which resource")
+    pool = 'Pool "P":\n  Under Mix, {} must be at least 70 {}.'
+    rejected(pool.format("utilization", "percent"), "TypeError", "not of pool")
+    owned = requirement(pool.format("goodput", "requests/second"))
+    assert owned.predicate.quantity.owner == 'pool "P"'
+    whole = requirement("Under Mix, goodput must be at least 70 requests/second.")
+    assert whole.predicate.quantity.owner is None
+
+
+def test_a_measure_of_a_class():
+    found = requirement("Under Fast, attainment must be at least 70 percent.")
+    assert found.predicate.quantity.owner == FAST
+    rejected("Under Mix, attainment must be at least 70 percent.", "Incomplete", "which class")
+    text = 'Under {}, the attainment of "{}" must be at least 70 percent.'
+    assert requirement(text.format("Mix", "Fast"))
+    rejected(text.format("Slow", "Fast"), "Conflict", "outside the scope")
+    rejected(text.format("Mix", "Rare"), "Conflict", "outside the scope")
+    nested = (
+        'Workload "Z":\n  Request class "Q":\n    Under Q, attainment must be at least 7 percent.'
+    )
+    assert requirement(nested).predicate.quantity.owner == 'workload "Z"/request class "Q"'
+
+
+def test_the_population_that_is_not_written():
+    short = "Under Mix, TTFT p99 must be below 5 seconds."
+    long = "Under Mix, TTFT p99 over requests must be below 5 seconds."
+    assert content_hash(compile_text(WORLD + short).model) == content_hash(
+        compile_text(WORLD + long).model
+    )
+    rejected("Under Mix, latency p99 must be below 5 seconds.", "Incomplete", "over what")
+    for members in ("requests", "operations"):
+        found = requirement(f"Under Mix, latency p99 over {members} must be below 5 seconds.")
+        assert found.predicate.over.type == ("core", members[:-1])
+
+
+def test_over_needs_a_statistic():
+    rejected(
+        "Under Mix, goodput over requests must be above 5 requests/second.", "TypeError", "one"
+    )
+    rejected("Under Mix, the size over requests must be below 5 GB.", "Incomplete", "statistic")
+
+
+# Nested blocks ---------------------------------------------------------------------------
+
+
+def test_a_workload_is_the_scope_of_what_it_holds():
+    found = requirement(
+        'Workload "Z":\n  Request class "Q":\n    TTFT p99 must be below 5 seconds.'
+    )
+    assert found.scope is None
+    assert found.under == Under('workload "Z"/request class "Q"', 'workload "Z"')
+    found = requirement('Workload "Z":\n  TTFT p99 must be below 5 seconds.')
+    assert found.under == Under(None, 'workload "Z"')
+
+
+def test_a_class_inside_a_scenario_inside_a_workload():
+    world = """Workload "W":
+  Scenario "In":
+    Request class "X":
+      Input length is 5 tokens.
+Contract "C":
+  Applies to {}.
+  Under X, TTFT p99 must be below 5 seconds."""
+    for scope in ('"X" in "W"', '"W"'):
+        found = requirement(world.format(scope))
+        assert found.under == Under('workload "W"/scenario "In"/request class "X"', 'workload "W"')
+
+
+def test_scenarios():
+    world = 'Scenario "Burst":\n  Request class "Peak":\n    Input length is 5 tokens.\n'
+    found = requirement(f"{world}Under Burst, TTFT p99 must be below 5 seconds.")
+    assert found.under == Under(None, 'scenario "Burst"')
+    found = requirement(f"{world}Under Peak, TTFT p99 must be below 5 seconds.")
+    assert found.under.workload == 'scenario "Burst"'
+    outside = f"{world}Under Mix, at least 5 percent of Burst requests must complete."
+    rejected(outside, "Conflict", "outside the scope")
+
+
+def test_a_class_without_a_workload():
+    world = 'Request class "Alone":\n  Input length is 5 tokens.\n'
+    rejected(f"{world}Under Alone, TTFT p99 must be below 5 seconds.", "Incomplete", "no workload")
+
+
+@pytest.mark.parametrize(
+    "scope", ['Applies to "Fast"', 'Applies to "Nowhere"', 'Applies to "Fabric"', "Applies to 5"]
+)
+def test_a_wrong_scope_is_reported_once(scope):
+    body = "  TTFT p99 must be below 5 seconds."
+    assert problem(f'Contract "C":\n  {scope}.\n{body}').span.line == WORLD.count("\n") + 2
+    inner = f'Contract "C":\n  {scope}.\n  Contract "D":\n  {body}'
+    assert problem(inner).span.line == WORLD.count("\n") + 2
 
 
 # Attainment ------------------------------------------------------------------------------
@@ -269,11 +404,64 @@ def test_every_meaning_has_its_own_hash():
         "Under Fast, TTFT p99 must be below 5 seconds.",
         "Under Mix, TTFT p95 must be below 5 seconds.",
         "Under Mix, TPOT p99 must be below 5 seconds.",
-        "Under Mix, TTFT p99 over requests must be below 5 seconds.",
+        "Under Mix, TTFT p99 over offered requests must be below 5 seconds.",
         "Under Mix, TTFT p99 must be below 6 seconds.",
+        "Under Mix, at least 9 percent of requests must complete with TTFT below 5 seconds.",
+        "Under Mix, at least 9 percent of requests must complete with TTFT at most 5 seconds.",
         "Under Mix, at least 9 percent of requests must complete.",
         "Under Mix, at least 8 percent of requests must complete.",
         "Under Mix, at least 9 percent of requests must complete successfully.",
         "Under Mix, at least 9 percent of requests must succeed.",
     ]
     assert len({content_hash(compile_text(WORLD + t).model) for t in texts}) == len(texts)
+
+
+# Review of pull request 67 ---------------------------------------------------------------
+
+
+def test_a_measure_that_two_classes_can_have():
+    text = """Workload "Z":
+  Request class "Q":
+    Request class "R1x":
+      Input length is 5 tokens.
+    Under R1x, attainment must be at least 70 percent."""
+    rejected(text, "Ambiguous", "'attainment' can be that of")
+
+
+def test_a_measure_of_operations_only(tmp_path):
+    (tmp_path / "modules").mkdir()
+    entry = '{ of = ["operation"], value = "seconds", definition = "How long it takes." }'
+    module = f'name = "extra"\nversion = "1.0"\n[measure]\n"step time" = {entry}\n'
+    (tmp_path / "modules" / "extra-1.0.toml").write_text(module, encoding="utf-8")
+    start = f'Import "extra" version "1.0".\n{WORLD}Under Mix, step time'
+    result = compile_text(f"{start} p99 must be below 5 seconds.", tmp_path / "a.vse")
+    assert result.ok and result.model.requirements[-1].predicate.over.type == ("core", "operation")
+    [found] = compile_text(f"{start} must be below 5 seconds.", tmp_path / "a.vse").diagnostics
+    assert "needs a statistic" in found.message
+
+
+def test_a_percentage_does_not_limit_a_number():
+    text = 'The ratio equals 5.\nUnder Mix, the ratio must be at most the probability of "Fast".'
+    rejected(text, "TypeError", "cannot be")
+
+
+def test_an_under_clause_is_read_although_the_scope_of_the_block_is_wrong():
+    text = 'Contract "C":\n  Applies to "Fabric".\n  Under Fast, TTFT must be below 5 seconds.'
+    found = compile_text(WORLD + text).diagnostics
+    assert [d.cls for d in found] == ["TypeError", "Incomplete"]
+
+
+def test_a_long_list_of_criteria():
+    start = "Under Mix, at least 5 percent of requests must complete"
+    started = time.perf_counter()
+    assert requirement(start + " and TTFT below 5 seconds" * 4000 + ".")
+    assert time.perf_counter() - started < 5
+
+
+def test_the_nearest_scope_counts():
+    text = """Contract "C":
+  Applies to "Mix".
+  Workload "Inner":
+    TTFT p99 must be below 5 seconds."""
+    found = requirement(text)
+    assert found.scope is None and found.under.workload == 'contract "C"/workload "Inner"'
