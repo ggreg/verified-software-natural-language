@@ -59,10 +59,10 @@ def example(path):
 def test_every_item_of_the_examples_is_in_the_model(path):
     """Each item is modeled once, or listed as unparsed. Only notes and imports are left out."""
     built = compile_text(example(path), ROOT / path).model
-    lines = {"S1": [], "S16": [], "named": [], "later": []}
+    lines = {"S1": [], "S6": [], "S16": [], "named": [], "later": []}
     for entry in FORMS["files"][path]:
         form = entry["form"]
-        if form in ("S1", "S16"):
+        if form in ("S1", "S6", "S16"):
             lines[form].append(entry["line"])
         elif form in ("root", "header", "declaration"):
             handler = entry["text"].startswith(("On ", "Repeat "))
@@ -76,8 +76,18 @@ def test_every_item_of_the_examples_is_in_the_model(path):
         return sorted(n.source.span.line for n in nodes)
 
     assert at(built.attributes) == lines["S1"] and at(built.scopes) == lines["S16"]
+    assert at(built.definitions) == lines["S6"]
     assert at(built.entities) == lines["named"] and at(built.unparsed) == sorted(lines["later"])
-    ids = [n.id for n in (*built.entities, *built.attributes, *built.scopes, *built.unparsed)]
+    ids = [
+        n.id
+        for n in (
+            *built.entities,
+            *built.attributes,
+            *built.definitions,
+            *built.scopes,
+            *built.unparsed,
+        )
+    ]
     assert len(set(ids)) == len(ids)
 
 
@@ -400,7 +410,7 @@ def test_a_large_document_is_fast():
     text = "".join(part.replace("#", str(n)) for n in range(2000))
     parsed = parse_text(IMPORTS + text)
     started = time.perf_counter()
-    built, found = build(parsed.document, parsed.parsed)
+    built, found = build(parsed.document, parsed.names, parsed.parsed)
     assert not found and len(built.scopes) == 2000
     assert time.perf_counter() - started < 2
 

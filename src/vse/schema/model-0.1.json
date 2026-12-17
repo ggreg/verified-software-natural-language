@@ -96,6 +96,12 @@
         "$ref": "#/$defs/attribute"
       }
     },
+    "definitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/definition"
+      }
+    },
     "scopes": {
       "type": "array",
       "items": {
@@ -119,6 +125,7 @@
     "modules",
     "entities",
     "attributes",
+    "definitions",
     "scopes",
     "unparsed"
   ],
@@ -459,6 +466,290 @@
         "id",
         "what",
         "text",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "expression": {
+      "description": "An operand or an operation of form S6. An operator applies from left to right.",
+      "oneOf": [
+        {
+          "description": "An amount.",
+          "type": "object",
+          "properties": {
+            "quantity": {
+              "$ref": "#/$defs/quantity"
+            },
+            "provenance": {
+              "enum": [
+                "declared",
+                "derived",
+                "measured"
+              ]
+            }
+          },
+          "required": [
+            "quantity",
+            "provenance"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A term that another sentence defines.",
+          "type": "object",
+          "properties": {
+            "definition": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "definition"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "An attribute. Without an owner it stands for any entity that has it.",
+          "type": "object",
+          "properties": {
+            "attribute": {
+              "description": "A term of the vocabulary.",
+              "type": "object",
+              "properties": {
+                "module": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "owner": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            }
+          },
+          "required": [
+            "attribute",
+            "owner"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A measure.",
+          "type": "object",
+          "properties": {
+            "measure": {
+              "description": "A term of the vocabulary.",
+              "type": "object",
+              "properties": {
+                "module": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "owner": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            }
+          },
+          "required": [
+            "measure",
+            "owner"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A sum or a mean over a population.",
+          "type": "object",
+          "properties": {
+            "function": {
+              "enum": [
+                "sum",
+                "mean"
+              ]
+            },
+            "of": {
+              "$ref": "#/$defs/expression"
+            },
+            "over": {
+              "description": "The population.",
+              "type": "object",
+              "properties": {
+                "qualifiers": {
+                  "type": "array",
+                  "items": {
+                    "description": "A state or class of the members. The participle of a verb has the kind `verb`.",
+                    "type": "object",
+                    "properties": {
+                      "module": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "qualifier",
+                          "verb"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "module",
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "type": {
+                  "description": "A term of the vocabulary.",
+                  "type": "object",
+                  "properties": {
+                    "module": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "module",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "qualifiers",
+                "name",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "function",
+            "of",
+            "over"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "An operation.",
+          "type": "object",
+          "properties": {
+            "operator": {
+              "enum": [
+                "plus",
+                "minus",
+                "multiplied by",
+                "divided by"
+              ]
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 2
+            }
+          },
+          "required": [
+            "operator",
+            "operands"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "definition": {
+      "description": "Form S6. The unit is inferred and has the factor one.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "term": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "expression": {
+          "$ref": "#/$defs/expression"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "dimension": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "items": false,
+            "minItems": 2
+          }
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      },
+      "required": [
+        "id",
+        "term",
+        "owner",
+        "expression",
+        "unit",
+        "dimension",
+        "depends_on",
         "source"
       ],
       "additionalProperties": false

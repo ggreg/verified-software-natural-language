@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-The compiler builds a model (section 8). The sentence parser reads forms S1 and S16 so far (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The S1 and S16 sentences of `examples/` have been parsed. Sentences of the other forms have not.
+The compiler builds a model (section 8). The sentence parser reads forms S1, S6 and S16 so far (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The S1, S6 and S16 sentences of `examples/` have been parsed. Sentences of the other forms have not.
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -369,7 +369,10 @@ Rules for these productions:
 - **The quantity in S4 is a percentage.** Any other quantity is a `TypeError`.
 - **`must not exceed` and `must be at most` are the same limit.** Both permit equality (section 6.1).
 - **A bound may be a named quantity.** `must not exceed its sustained payload budget` compares the measure with an attribute of the entity the measure belongs to.
-- **One operator kind per expression.** `expression` repeats a single operator. A second kind needs parentheses.
+- **One operator kind per expression.** `expression` repeats a single operator and applies it from left to right. A second kind needs parentheses: `plus` and `minus` are two kinds. A sentence with more than 32 parentheses, sums and means is `Unsupported`.
+- **Units of expressions.** The compiler infers the unit of every S6 sentence. `plus` and `minus` need operands of one dimension. A general count takes the specific one, as in section 7: `input length plus 5 tokens` is in prompt tokens. Percent and a plain number do not add. A sum or a mean has the unit of its operand. An attribute whose values are symbols is not a quantity. An attribute without `of` in an expression stands for any entity that has it, also inside a block of such an entity.
+- **Terms and owners.** A term has one definition for each owner. A use without an owner means the only definition, or the one without an owner. When several remain, the sentence is `Ambiguous`. A definition that depends on itself is a `Conflict`.
+- **Populations.** A qualifier after `over` must describe the type noun. A participle describes what its verb acts on: `admitted requests`.
 - **A definition names its term.** The words between the optional `the` and `equals` (or `of`) become a `TERM`. Term recognition collects them before sentences are parsed.
 - **Prepositions** are those the verb's vocabulary entry allows, each with the type of its object: `occupies … on one host`.
 
@@ -418,16 +421,16 @@ The compiler produces one typed model. Every other tool reads it.
 | Quantity | value, unit, dimension, logical or physical, provenance (declared, derived, measured) |
 | Event | name, subject type, observation point |
 | Measure | name, unit, event boundary, population, aggregation, weighting, window, missing-data rule |
-| Definition | term, expression, units, operating regime, assumptions |
+| Definition | term, owner, expression, inferred unit. Operating regime and assumptions follow with the forms that state them. |
 | Requirement | ID, force, quantification, scope (workload, class, scenario), predicate, admissible evidence kinds, assumptions |
 | Step / Transition | guard, effect, ordering constraints, owner, atomicity |
 | Edge | source, destination, kind (configured, derived, empirical, hypothesis), multiplicity, dimensions |
 
 Every node records the source sentence, its span and the IDs of the nodes it depends on. The model has a canonical serialization and a content hash. `vse model` prints both. `src/vse/schema/model-0.1.json` describes the output.
 
-- Built so far: Entity, Quantity, Attribute and Scope. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text.
+- Built so far: Entity, Quantity, Attribute, Definition and Scope. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text.
 - Only a file without diagnostics has a model.
-- A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`.
+- A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`. In the model of a profile, the IDs of its specification begin with `specification/`.
 - The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.
 - The hash covers the content of every vocabulary module that is used. The hash of a profile covers the hash of its specification.
 

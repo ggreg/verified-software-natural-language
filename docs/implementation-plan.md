@@ -2,7 +2,7 @@
 
 [PLAN.md](../PLAN.md) says what each milestone delivers and what evidence ends it. This file says how the software is built: the architecture, the design decisions, the order of work and the task issues.
 
-Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules, the document structure stage, term recognition, the parser for forms S1 and S16, and the model exist. Every other row in section 2 is planned, not built.
+Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules, the document structure stage, term recognition, the parser for forms S1, S6 and S16, and the model exist. Every other row in section 2 is planned, not built.
 
 ## 1. Constraints the design must meet
 
@@ -30,9 +30,9 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 2 | Document structure | items → block tree with kinds and layer | 5.1, 5.2 | `vse.document` | Built, #32 |
 | 3 | Declarations | block tree → symbol table | 5.3 | `vse.names` | Built, #33 |
 | 4 | Term recognition | tokens → terms, by longest match | 5.3, 9 | `vse.terms` | Built, #33 |
-| 5 | Sentence parsing | terms → all parses per sentence | 6.3 | `vse.grammar` | Engine, S1 and S16 built, #34 |
+| 5 | Sentence parsing | terms → all parses per sentence | 6.3 | `vse.grammar` | Engine, S1 and S16 built, #34. S6 built, #36. |
 | 6 | Force | parse and block kind → force | 6.2 | `vse.force` | Planned, #39 |
-| 7 | Model building | parses → typed nodes, references resolved | 8 | `vse.model` | Built for S1 and S16, #35 |
+| 7 | Model building | parses → typed nodes, references resolved | 8 | `vse.model` | Built for S1 and S16, #35. S6 in `vse.definitions`, #36. |
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Class probabilities built, #35. Others with each form. |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Built, #35 |
 

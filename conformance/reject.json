@@ -564,6 +564,66 @@
       "source": "new",
       "message": "is in no workload",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "definition-with-mismatched-dimensions",
+      "text": "The wasted share equals TTFT plus goodput.",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, S6",
+      "checked_by": "model",
+      "source": "new",
+      "message": "cannot add seconds and requests/second",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "mixed-operators-without-grouping",
+      "text": "The wasted share equals 5 plus 3 multiplied by 2.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, expression",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "need parentheses",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "cyclic-definition",
+      "text": "The wasted share equals lost share plus 5.\nThe lost share equals wasted share minus 5.",
+      "class": "Conflict",
+      "rule": "SPEC.md 6.4, S6",
+      "checked_by": "model",
+      "source": "new",
+      "message": "depends on itself",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "term-defined-twice",
+      "text": "The wasted share equals 5.\nThe wasted share equals 6.",
+      "class": "Conflict",
+      "rule": "SPEC.md 6.4, S6",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is already defined on line",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "term-of-several-owners",
+      "text": "Pool \"A\":\n  Contains 2 workers.\n\nPool \"B\":\n  Contains 2 workers.\n\nThe wasted share of \"A\" equals 5.\nThe wasted share of \"B\" equals 6.\nThe lost share equals wasted share.",
+      "class": "Ambiguous",
+      "rule": "SPEC.md 6.4, S6",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is defined for several entities",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "definition-from-a-symbol",
+      "text": "The wasted share equals prefix caching plus 5.",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, S6",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is not a quantity",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     }
   ]
 }

@@ -4,8 +4,8 @@ A parser is a function from a position to every way of reading the terms from th
 is tried first and nothing wins: `parses` returns all distinct trees, so a sentence with two
 readings is found and not guessed. Two parses differ when their trees differ.
 
-Forms built so far: S1 (attribute) and S16 (scope). A sentence of another form is returned
-without a tree and without a diagnostic, because this stage cannot judge it yet.
+Forms built so far: S1 (attribute), S6 (definition) and S16 (scope). A sentence of another form
+is returned without a tree and without a diagnostic, because this stage cannot judge it yet.
 """
 
 from __future__ import annotations
@@ -15,10 +15,10 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from vse.diagnostics import Diagnostic
-from vse.document import PROFILE, Document, Node, span_of
+from vse.document import PROFILE, Document, span_of
 from vse.layout import Token
 from vse.modules import Entry, Vocabulary
-from vse.names import Declaration, Names
+from vse.names import LATER_WORDS, Declaration, Names
 from vse.terms import Recognized, Sentence
 from vse.units import PERCENT, Quantity, UnitError, parse_number
 
@@ -199,7 +199,79 @@ class ScopeSentence:
         return f"{self.verb} {part}{self.target}"
 
 
-Tree = AttributeSentence | ScopeSentence
+@dataclass(frozen=True)
+class Nouns:
+    """Members of a population: `successful Interactive requests`."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    qualifiers: tuple[Entry, ...]
+    name: Ref | None
+    type: Entry
+
+    def __str__(self) -> str:
+        words = [q.id for q in self.qualifiers]
+        words += [f'"{self.name.declaration.name}"'] if self.name else []
+        return " ".join([*words, self.type.id])
+
+
+@dataclass(frozen=True)
+class Named:
+    """A quantity with a name: an attribute, a measure, or a term that S6 defines."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    words: tuple[str, ...]
+    entry: Entry | None  # None for a defined term
+    owner: Ref | None
+
+    def __str__(self) -> str:
+        words = " ".join(self.words)
+        if self.entry is not None:
+            words = f"{self.entry.kind} '{words}'"
+        return words + (f" of {self.owner}" if self.owner else "")
+
+
+@dataclass(frozen=True)
+class Total:
+    """`the sum of ... over ...` or `the mean of ... over ...`."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    function: str
+    operand: Expression
+    over: Nouns
+
+    def __str__(self) -> str:
+        return f"the {self.function} of {self.operand} over {self.over}"
+
+
+@dataclass(frozen=True)
+class Operation:
+    """One operator between two or more operands. It applies from left to right."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    operator: str
+    operands: tuple[Expression, ...]
+
+    def __str__(self) -> str:
+        return "(" + f" {self.operator} ".join(map(str, self.operands)) + ")"
+
+
+Expression = Amount | Named | Total | Operation
+
+
+@dataclass(frozen=True)
+class DefinitionSentence:
+    """S6."""
+
+    form: ClassVar[str] = "S6"
+    tokens: Tokens = field(compare=False, repr=False)
+    term: Named
+    expression: Expression
+
+    def __str__(self) -> str:
+        return f"{self.term} equals {self.expression}"
+
+
+Tree = AttributeSentence | DefinitionSentence | ScopeSentence
 
 
 # ---------------------------------------------------------------------------
@@ -293,7 +365,120 @@ S16 = alt(
         lambda tokens, verb, target: ScopeSentence(tokens, verb, None, target),
     ),
 )
-SENTENCE = alt(S1, S16)
+
+
+def _tokens(source: Input, start: int, end: int) -> Tokens:
+    return tuple(t for found in source.terms[start:end] for t in found.tokens)
+
+
+def nouns(source: Input, at: int) -> Iterator[tuple[Nouns, int]]:
+    """{QUALIFIER} [REF] TYPE."""
+    qualifiers: tuple[Entry, ...] = ()
+    noun = entry_of("TYPE", "a type noun")
+    here: int | None = at
+    while here is not None:
+        for kind, end in noun(source, here):
+            yield Nouns(_tokens(source, at, end), qualifiers, None, kind), end
+        for declaration, middle in _declarations(source, here, None):
+            name = Ref(_tokens(source, here, middle), declaration)
+            for kind, end in noun(source, middle):
+                yield Nouns(_tokens(source, at, end), qualifiers, name, kind), end
+        found = next(entry_of("QUALIFIER", "a qualifier")(source, here), None)
+        qualifiers, here = ((*qualifiers, found[0]), found[1]) if found else (qualifiers, None)
+
+
+def _named(cls: str, what: str) -> Parser:
+    def test(found: Recognized) -> tuple[tuple[str, ...], Entry | None] | None:
+        reading = found.reading(cls)
+        if reading is None:
+            return None
+        entry = reading.entries[0] if reading.entries else None
+        return (tuple(entry.id.split(" ") if entry else found.text.split(" ")), entry)
+
+    return term(test, what)
+
+
+defined = _named("TERM", "a defined term")
+quantity_name = build(
+    seq(
+        opt(word("the")),
+        alt(defined, _named("ATTRIBUTE", "an attribute"), _named("MEASURE", "a measure")),
+        opt(owner),
+    ),
+    lambda tokens, _, found, of: Named(tokens, *found, of),
+)
+OPERATORS = ("plus", "minus", "multiplied by", "divided by")
+DEEPEST = 32  # groups in one sentence: parentheses, sums and means
+
+
+def _operand(source: Input, at: int) -> Iterator[tuple[Expression, int]]:
+    yield from amount(source, at)
+    yield from quantity_name(source, at)
+    for _, start in term(lambda t: t.text if t.text == "(" else None, "'('")(source, at):
+        for inner, end in _expression(source, start):
+            for _, after in term(lambda t: t.text if t.text == ")" else None, "')'")(source, end):
+                yield inner, after  # the tree shows the grouping
+    for (_, function, _), start in seq(word("the"), word("sum", "mean"), word("of"))(source, at):
+        for inner, middle in _operand(source, start):
+            for (_, over), end in seq(word("over"), nouns)(source, middle):
+                yield Total(_tokens(source, at, end), function, inner, over), end
+
+
+def _expression(source: Input, at: int) -> Iterator[tuple[Expression, int]]:
+    """Operands with one kind of operator. A second kind needs parentheses."""
+    # A list of open readings and not recursion: a sum may have thousands of operands.
+    # What follows a place is the same for all readings that end there, so two of them are
+    # enough to show an ambiguity. Without a limit, n words with two readings give 2^n trees.
+    # The operands are linked from the last to the first, so that readings share them.
+    kept: dict[int, int] = {}
+    reading: list[tuple[str | None, tuple[Any, Expression], int]] = [
+        (None, (None, first), end) for first, end in _operand(source, at)
+    ]
+    reading.reverse()  # the last one is read first
+    while reading:
+        operator, link, end = reading.pop()
+        kept[end] = kept.get(end, 0) + 1
+        if kept[end] > 2:
+            continue
+        following = source.terms[end].text if end < len(source.terms) else ""
+        if following not in OPERATORS:  # an operator can only continue the expression
+            yield _fold(_tokens(source, at, end), operator, link), end
+        for found, after in word(*([operator] if operator else OPERATORS))(source, end):
+            longer = [(found, (link, part), stop) for part, stop in _operand(source, after)]
+            reading.extend(longer)
+
+
+def _fold(tokens: Tokens, operator: str | None, link: tuple[Any, Expression]) -> Expression:
+    operands = []
+    while link is not None:
+        link, operand = link
+        operands.append(operand)
+    first, *others = reversed(operands)
+    if operator is None:
+        return first
+    if isinstance(first, Operation) and first.operator == operator:
+        return Operation(tokens, operator, (*first.operands, *others))
+    return Operation(tokens, operator, (first, *others))
+
+
+TERM_DEFINED = build(
+    seq(opt(word("the")), defined, opt(owner)),
+    lambda tokens, _, found, of: Named(tokens, *found, of),
+)
+S6 = build(
+    seq(
+        TERM_DEFINED,
+        word("equals"),
+        _expression,
+    ),
+    lambda tokens, found, _, expression: DefinitionSentence(tokens, found, expression),
+)
+SENTENCE = alt(S1, S6, S16)
+
+
+def _form(terms: list[Recognized]) -> Parser:
+    """The forms to try. Only S6 has `equals`, and a message should name only what can follow."""
+    return S6 if any(t.text == "equals" for t in terms) else alt(S1, S16)
 
 
 # ---------------------------------------------------------------------------
@@ -326,18 +511,29 @@ def parse(
         if not sentence.complete:
             out.append(Parsed(sentence, pending=sentence.skipped))
             continue
+        if id(sentence.node) in names.refused:
+            out.append(Parsed(sentence))  # a definition of a term that exists is reported
+            continue
         if sentence.node.form == "declaration":  # an S2 without its subject
             out.append(Parsed(sentence, pending=True))
             continue
+        groups = sum(t.text in ("(", "sum", "mean") for t in sentence.terms)
+        if groups > DEEPEST:
+            message = f"a sentence with more than {DEEPEST} groups is not supported"
+            hint = "Define a part of the expression as a term of its own."
+            at = span_of(sentence.node.body)
+            diagnostics.append(Diagnostic("Unsupported", at, message, hint))
+            out.append(Parsed(sentence))
+            continue
         source = Input(sentence.terms, document.vocabulary)
-        trees = parses(SENTENCE, source)
+        trees = parses(_form(sentence.terms), source)
         if len(trees) == 1:
             problem = _check(trees[0], document.vocabulary)
             out.append(Parsed(sentence, trees[0] if problem is None else None))
         elif trees:
             problem = _ambiguous(sentence, trees)
             out.append(Parsed(sentence))
-        elif _attempted(sentence.terms) and not _later(document, sentence.node):
+        elif _attempted(sentence.terms) and not _later(document, sentence):
             problem = _no_parse(source, names)
             out.append(Parsed(sentence))
         else:
@@ -348,13 +544,25 @@ def parse(
     return out, diagnostics
 
 
+def defined_term(sentence: Sentence, vocabulary: Vocabulary) -> Named | None:
+    """The left side of an S6 sentence, also when the rest of it does not parse."""
+    texts = [t.text for t in sentence.terms]
+    if "equals" not in texts:
+        return None
+    found = parses(TERM_DEFINED, Input(sentence.terms[: texts.index("equals")], vocabulary))
+    return found[0] if len(found) == 1 else None
+
+
 def _attempted(terms: list[Recognized]) -> bool:
     """Whether the sentence can only be one of the forms built so far.
 
-    No other M1 form begins with the words of S16, or with an attribute and has `is` or `are`.
+    No other M1 form has `equals`, begins with the words of S16, or begins with an attribute and
+    has `is` or `are`.
     """
     if not terms:
         return False
+    if any(t.text == "equals" for t in terms):
+        return True
     first = terms[0].text.lower()
     if first in ("applies to", "evaluate under"):
         return True
@@ -366,13 +574,21 @@ def _attempted(terms: list[Recognized]) -> bool:
     )
 
 
-def _later(document: Document, node: Node) -> bool:
-    return document.layer == PROFILE or any(a.kind in LATER_KINDS for a in node.ancestors())
+def _later(document: Document, sentence: Sentence) -> bool:
+    """Whether a sentence that matches no M1 form belongs to a later milestone."""
+    node, first = sentence.node, sentence.terms[0]
+    blocks = list(node.ancestors())
+    if document.layer == PROFILE or any(b.kind in LATER_KINDS for b in blocks):
+        return True
+    if first.text.lower() in LATER_WORDS:
+        return True
+    step = "VERB-BASE" in first.classes and not first.classes & {"TERM", "ATTRIBUTE", "MEASURE"}
+    return step and bool(blocks) and blocks[0].vocabulary_type
 
 
 def _ambiguous(sentence: Sentence, trees: list[Tree]) -> Diagnostic:
-    readings = "; or ".join(str(t) for t in trees)
-    message = f"this sentence has {len(trees)} readings: {readings}"
+    readings = "; or ".join(str(t) for t in trees[:2])
+    message = f"this sentence has more than one reading: {readings}"
     hint = "Name each thing so that only one reading is left."
     return Diagnostic("Ambiguous", span_of(sentence.node.body), message, hint)
 
@@ -389,6 +605,13 @@ def _no_parse(source: Input, names: Names) -> Diagnostic | None:
         found = source.terms[at]
         if "REF" not in found.classes and found.text in names.conflicting:
             return None  # a name that is also a term: its declaration is reported
+    if at < len(source.terms) and source.terms[at].text in OPERATORS:
+        before = next((o for o in OPERATORS if f"'{o}'" in source.expected), None)
+        if before is not None:  # a second kind of operator
+            found = source.terms[at]
+            message = f"'{before}' and '{found.text}' in one expression need parentheses"
+            hint = "Put the part that is computed first in parentheses."
+            return Diagnostic("NoParse", span_of(list(found.tokens)), message, hint)
     *others, last = source.expected
     expected = f"{', '.join(others)} or {last}" if others else last
     if at < len(source.terms):
