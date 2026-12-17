@@ -1,8 +1,8 @@
 Note:
   Reference example for VSE 0.4-draft, derived from chapter L2 of SPEC.html.
   All values are hypothetical. Differences from L2 are listed in SPEC.md, section 14.
-  This file satisfies the layout rules of SPEC.md, section 4. Its sentences have
-  not been parsed, because no VSE parser exists yet.
+  The VSE parser reads only some sentence forms so far. The command "vse check"
+  says how many sentences of this file it has not parsed.
 
 System "InferencePlatform".
 

@@ -20,6 +20,7 @@ from vse.names import Declaration, Names, looks_like_a_name, lowered
 from vse.units import NUMBER_WORDS, Unit
 
 SUGGESTIONS = 20  # for each document; comparing a name with every other one is slow
+LONGEST_NUMBER = 1000  # digits; Python refuses to convert much longer ones
 QUANTIFIERS = ("every", "each", "any", "a", "an", "no")
 
 
@@ -59,7 +60,8 @@ class Sentence:
 
     node: Node
     terms: list[Recognized] = field(default_factory=list)
-    complete: bool = True  # False when a diagnostic was reported for it
+    complete: bool = True  # False when a term has a problem
+    skipped: bool = False  # True when that problem has its cause elsewhere, and no diagnostic
 
 
 class Recognizer:
@@ -103,7 +105,9 @@ class Recognizer:
             # One problem for each sentence: the words after it are often wrong because of it.
             if problem is not None and sentence.complete:
                 sentence.complete = False
-                if problem.cls != "quiet":
+                if problem.cls == "quiet":
+                    sentence.skipped = True
+                else:
                     self.diagnostics.append(problem.diagnostic())
             sentence.terms.append(term)
             at += len(term.tokens)
@@ -116,7 +120,11 @@ class Recognizer:
         if token.kind == "STRING":
             return self._quoted(token, before)
         if token.kind == "NUMBER":
-            return Recognized((token,), (Reading("NUMBER", "digits"),)), None
+            term = Recognized((token,), (Reading("NUMBER", "digits"),))
+            if sum(c.isdigit() for c in token.text) > LONGEST_NUMBER:
+                message = f"a number with more than {LONGEST_NUMBER} digits is not supported"
+                return term, _Problem("Unsupported", (token,), message)
+            return term, None
         if token.kind != "WORD":
             return Recognized((token,), (Reading("PUNCT", token.text),)), None
         unit = self._unit(tokens, at, before)
@@ -202,7 +210,7 @@ class Recognizer:
         noun = self._noun(before)
         if noun is None:
             return declarations
-        return [d for d in declarations if self._is_a(d.type, noun)]
+        return [d for d in declarations if self.vocabulary.is_a(d.type, noun)]
 
     @staticmethod
     def _noun(before: list[Recognized]) -> Entry | None:
@@ -210,14 +218,6 @@ class Recognizer:
             return None
         noun = before[-1].reading("TYPE")
         return noun.entries[0] if noun is not None else None
-
-    def _is_a(self, declared: str, wanted: Entry) -> bool:
-        if declared == wanted.id:
-            return True
-        for term in self.vocabulary.terms.get(tuple(declared.split(" ")), ()):
-            if term.cls == "TYPE" and wanted in self.vocabulary.ancestors(term.entries[0]):
-                return True
-        return False
 
     def _quoted(self, token: Token, before: list[Recognized]) -> tuple[Recognized, _Problem | None]:
         name = token.text[1:-1]
@@ -333,7 +333,11 @@ class Recognizer:
 
 @dataclass(frozen=True)
 class _Problem:
-    """What is wrong with a term. The class "quiet" means that the cause is reported."""
+    """What is wrong with a term. The class "quiet" has no diagnostic.
+
+    Its cause is elsewhere: a failed import, a rejected declaration, a missing specification.
+    The sentence counts as not parsed.
+    """
 
     cls: str
     tokens: tuple[Token, ...] = ()

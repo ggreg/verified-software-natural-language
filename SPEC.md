@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-No VSE sentence parser exists yet. The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. No sentence in this repository has been parsed against the forms in section 6.
+The sentence parser reads forms S1 and S16 so far (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The S1 and S16 sentences of `examples/` have been parsed. Sentences of the other forms have not.
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -303,7 +303,7 @@ Status: **Provisional**, frozen in M1. The productions are written over terms, n
 
 | Term | What it is | Example |
 |---|---|---|
-| `REF` | A reference to a declared name, optionally after its type noun. | `"KVFabric"`, `ProductionMix`, `request class "Interactive"` |
+| `REF` | A declared name, quoted or bare. | `"KVFabric"`, `ProductionMix` |
 | `TYPE` | A type noun, singular or plural. | `worker`, `GPUs`, `request class` |
 | `ATTRIBUTE` | An attribute of an entity type. | `Layer count`, `sustained payload budget` |
 | `SYMBOL` | A value that an attribute's vocabulary entry enumerates. | `Disabled`, `BF16` |
@@ -318,6 +318,7 @@ Status: **Provisional**, frozen in M1. The productions are written over terms, n
 | `EVENT`, `ADVERB`, `GERUND` | Events, adverbs and the -ing form of a verb. No M1 production uses them. | `cancellation`, `atomically`, `using` |
 
 ```ebnf
+reference   = REF | [ "the" ] , TYPE , REF | "the" , REF ;      (* "the" , REF: a bare name of several words *)
 amount      = quantity | NUMBER ;                               (* quantity: section 7 *)
 cardinal    = NUMBER | "zero" | "one" | … | "twelve" ;
 count       = [ "exactly" | "at least" | "at most" | "more than" ] , cardinal | "a" | "an" ;
@@ -325,7 +326,7 @@ nouns       = { QUALIFIER } , [ REF ] , TYPE ;                   (* successful I
 subject     = ( "every" | "each" | "any" | "a" | "an" ) , nouns | REF ;
 object      = count , nouns , [ "of" , "type" , REF ] | REF | ref-list ;
 ref-list    = REF , { "," , REF } , "and" , REF ;
-owner       = "of" , REF ;
+owner       = "of" , reference ;
 comparator  = "at most" | "at least" | "below" | "above" | "less than" | "more than"
             | "greater than" | "exactly" ;
 bound       = amount | "its" , ATTRIBUTE | ATTRIBUTE , owner ;
@@ -333,7 +334,7 @@ measure     = [ "the" ] , [ AGGREGATE , "of" ] , ( MEASURE | TERM ) , [ AGGREGAT
               , [ "over" , nouns ] ;
 scope       = "under" , REF , "," ;
 
-S1  = ATTRIBUTE , [ owner ] , ( "is" | "are" ) , ( amount | SYMBOL | REF ) , "." ;
+S1  = ATTRIBUTE , [ owner ] , ( "is" | "are" ) , ( amount | SYMBOL | reference ) , "." ;
 S2  = [ subject ] , VERB , object , { PREPOSITION , object } , "." ;
 S3  = [ scope ] , measure , "must" , limit , "." ;
 limit = "be" , comparator , bound | "not" , "exceed" , bound | "not" , "fall" , "below" , bound ;
@@ -348,8 +349,8 @@ operator   = "plus" | "minus" | "multiplied by" | "divided by" ;
 operand    = amount | [ "the" ] , ( TERM | ATTRIBUTE | MEASURE ) , [ owner ]
            | "(" , expression , ")"
            | "the" , ( "sum" | "mean" ) , "of" , operand , "over" , nouns ;
-S16 = "applies" , "to" , [ REF , "in" ] , REF , "."
-    | "evaluate" , "under" , REF , "." ;
+S16 = "applies" , "to" , [ reference , "in" ] , reference , "."
+    | "evaluate" , "under" , reference , "." ;
 ```
 
 Rules for these productions:
@@ -359,6 +360,9 @@ Rules for these productions:
 - **A word in two classes.** `workers` is a type noun and a count unit. `transfers` is a verb and a plural type noun. The position in the production decides: after a number inside `amount` or `quantity` the word is a unit, inside `nouns` it is a type noun. A sentence that still has two parses is `Ambiguous`.
 - **Participles.** The past participle of a verb is a `QUALIFIER`: `offered requests`, `a released block`.
 - **`is` and `are`.** S1 accepts either. The compiler does not check agreement.
+- **References.** Wherever a production has `REF`, a `reference` may stand: the name may follow its type noun. `the` is accepted before the type noun and before a bare name of several words.
+- **S1 values.** The value fits the vocabulary entry of the attribute: one of its `symbols`, or a quantity in the dimension of its `value`. Anything else is a `TypeError`. Percent, a ratio such as `milliseconds/second` and a plain number are different here.
+- **Long numbers.** A number with more than 1,000 digits is `Unsupported`.
 - **Articles.** `a` and `an` in subject position mean every. In object position they mean at least one.
 - **The quantity in S4 is a percentage.** Any other quantity is a `TypeError`.
 - **`must not exceed` and `must be at most` are the same limit.** Both permit equality (section 6.1).

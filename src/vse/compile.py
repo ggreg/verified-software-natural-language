@@ -1,8 +1,8 @@
 """The compile pipeline. Each stage adds to one result.
 
 Stages that exist: layout (SPEC.md section 4), document structure (5.1 and 5.2), names and
-term recognition (5.3). Later stages are added here as they are built, so that every tool runs
-the same pipeline.
+term recognition (5.3), and sentence parsing (6.4) for the forms built so far. Later stages are
+added here as they are built, so that every tool runs the same pipeline.
 
 Known gap: the layout stage stops at its first violation, so a document with a layout error
 yields one diagnostic and no items. Later stages report per item and do not stop.
@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from vse import document, layout, names, terms
+from vse import document, grammar, layout, names, terms
 from vse.diagnostics import Diagnostic, Span
 
 
@@ -25,6 +25,12 @@ class Result:
     document: document.Document | None = None
     names: names.Names | None = None
     sentences: list[terms.Sentence] = field(default_factory=list)
+    parsed: list[grammar.Parsed] = field(default_factory=list)  # one for each sentence
+
+    @property
+    def pending(self) -> int:
+        """Sentences that no stage judged: a form that is not built, or a cause elsewhere."""
+        return sum(p.pending for p in self.parsed)
 
     @property
     def ok(self) -> bool:
@@ -58,8 +64,10 @@ def compile_text(text: str, path: Path | None = None) -> Result:
     # A profile without its specification lacks names and vocabulary. Do not report them.
     known = structure.layer != document.PROFILE or specification is not None
     sentences, found = terms.recognize(structure, declared, known)
+    diagnostics += found
+    parsed, found = grammar.parse(structure, declared, sentences)
     diagnostics = sorted(diagnostics + found, key=lambda d: (d.span.line, d.span.column))
-    return Result(items, diagnostics, structure, declared, sentences)
+    return Result(items, diagnostics, structure, declared, sentences, parsed)
 
 
 def _specification(
@@ -88,11 +96,12 @@ def _specification(
     if source.name.endswith(".eval.vse"):
         return problem(f"{source.name} is a profile, not the specification of this one")
     try:
-        result = compile_text(source.read_text(encoding="utf-8"), source)
-    except (OSError, ValueError):  # ValueError: not UTF-8
+        text = source.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
         return problem(
             f"the specification of this profile is not found: {source.name} cannot be read"
         )
+    result = compile_text(text, source)
     if result.document is None:
         hint = f"Run: vse check {source.name}"
         return problem(f"the specification in {source.name} has a layout error", hint)
@@ -100,6 +109,12 @@ def _specification(
     if root is not None and (system is None or system.name != root.target):
         declared = f'System "{system.name}"' if system is not None else "no System"
         return problem(f'{source.name} declares {declared}, not System "{root.target}"')
+    if not result.ok:
+        hint = f"Run: vse check {source.name}"
+        _, found = problem(
+            f"{source.name} has problems, so parts of this profile are unchecked", hint
+        )
+        return result, found
     return result, None
 
 

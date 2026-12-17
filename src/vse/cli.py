@@ -51,13 +51,20 @@ def _check(files: list[Path], as_json: bool) -> int:
             status = max(status, 1)
         if as_json:
             entry = {"file": str(path), "items": layout.count(result.items)}
+            entry["not_parsed"] = result.pending
             entry["diagnostics"] = [d.to_json() for d in result.diagnostics]
             report.append(entry)
-        elif result.ok:
-            print(f"{path}: ok, {layout.count(result.items)} items")
-        else:
-            for diagnostic in result.diagnostics:
-                print(render(diagnostic, text, str(path)))
+            continue
+        for diagnostic in result.diagnostics:
+            print(render(diagnostic, text, str(path)))
+        count = len(result.diagnostics)
+        summary = f"ok, {layout.count(result.items)} items"
+        if count:
+            summary = f"{count} {'problem' if count == 1 else 'problems'}"
+        if result.pending:
+            many = "sentence" if result.pending == 1 else "sentences"
+            summary += f", {result.pending} {many} not parsed yet"
+        print(f"{path}: {summary}")
     if as_json:
         print(json.dumps(report, indent=2))
     return status

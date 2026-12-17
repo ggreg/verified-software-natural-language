@@ -1,5 +1,5 @@
 {
-  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error), \"structure\" or \"terms\" (checked today, with the same use of \"message\") or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
+  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error), \"structure\", \"terms\" or \"parser\" (checked today, with the same use of \"message\") or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
   "cases": [
     {
       "id": "hyphenated-quantity",
@@ -137,10 +137,10 @@
       "text": "Workload \"W\":\n  Arrival rate is 20 tokens/second.",
       "class": "TypeError",
       "rule": "SPEC.md 7, counts are typed",
-      "checked_by": "sentence-forms",
+      "checked_by": "parser",
       "source": "new",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "'arrival rate' takes a quantity in requests/second, not 20 tokens/second"
     },
     {
       "id": "no-deadline",
@@ -257,10 +257,10 @@
       "text": "Workload \"W\":\n  Request class \"A\":\n    Input length is 2048 output tokens.",
       "class": "TypeError",
       "rule": "SPEC.md 7, general and specific counts",
-      "checked_by": "sentence-forms",
+      "checked_by": "parser",
       "source": "new",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "'input length' takes a quantity in prompt tokens, not 2,048 output tokens"
     },
     {
       "id": "removed-header",
@@ -443,6 +443,56 @@
       "checked_by": "terms",
       "source": "new",
       "message": "Mox is not declared",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "attribute-without-a-value",
+      "text": "Layer count is.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, S1",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "the sentence ends where",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "attribute-with-an-article",
+      "text": "The layer count is 80.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, S1",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "expected an attribute",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "number-word-as-a-value",
+      "text": "Layer count is four.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, amount",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "found 'four'",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "value-of-another-attribute",
+      "text": "Prefix caching is BF16.",
+      "class": "TypeError",
+      "rule": "SPEC.md 9, symbols",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "BF16 is not a value of 'prefix caching'",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "scope-of-two-names",
+      "text": "Workload \"W\":\n  Arrival rate is 5 requests/second.\n\nContract \"C\":\n  Applies to \"W\" and \"W\".",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, S16",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "found 'and'",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     }
   ]
