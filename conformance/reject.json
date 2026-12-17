@@ -544,6 +544,26 @@
       "source": "new",
       "message": "needs its workload",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "class-without-a-probability",
+      "text": "Workload \"W\":\n  Request class \"A\":\n    Probability is 100 percent.\n  Request class \"B\":\n    Input length is 5 tokens.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 7",
+      "checked_by": "model",
+      "source": "new",
+      "message": "\"B\" has no probability",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "probability-outside-a-workload",
+      "text": "Request class \"A\":\n  Probability is 100 percent.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 7",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is in no workload",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     }
   ]
 }

@@ -50,7 +50,7 @@ def compile_text(text: str, path: Path | None = None) -> Result:
     built, found = semantic.build(result.document, result.parsed, above)
     diagnostics = [*result.diagnostics, *found]
     if not diagnostics:
-        diagnostics = checks.check(built)
+        diagnostics = checks.check(built, result.document.vocabulary)
     diagnostics.sort(key=lambda d: (d.span.line, d.span.column))
     return replace(result, diagnostics=diagnostics, model=None if diagnostics else built)
 
@@ -114,7 +114,8 @@ def _specification(
     if source.name.endswith(".eval.vse"):
         return problem(f"{source.name} is a profile, not the specification of this one")
     try:
-        text = source.read_text(encoding="utf-8")
+        with source.open(encoding="utf-8", newline="") as file:  # as `vse check` reads it
+            text = file.read()
     except (OSError, UnicodeDecodeError):
         return problem(
             f"the specification of this profile is not found: {source.name} cannot be read"

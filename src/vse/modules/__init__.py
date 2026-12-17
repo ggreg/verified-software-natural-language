@@ -515,6 +515,15 @@ class Vocabulary:
             for term in self.terms.get(split_words(declared), ())
         )
 
+    def is_kind(self, declared: str, module: str, ident: str) -> bool:
+        """The same for a type given by module and base form. It need not be imported here."""
+        return any(
+            (entry.module, entry.id) == (module, ident)
+            for term in self.terms.get(split_words(declared), ())
+            if term.cls == "TYPE"
+            for entry in (term.entries[0], *self.ancestors(term.entries[0]))
+        )
+
     def value_unit(self, entry: Entry) -> Unit:
         """The unit of an attribute or a measure. Its module may name units this file cannot."""
         value = entry.fields["value"]

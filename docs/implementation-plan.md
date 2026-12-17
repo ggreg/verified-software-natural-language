@@ -2,7 +2,7 @@
 
 [PLAN.md](../PLAN.md) says what each milestone delivers and what evidence ends it. This file says how the software is built: the architecture, the design decisions, the order of work and the task issues.
 
-Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules, the document structure stage, term recognition the parser for forms S1 and S16, and the model exist. Every other row in section 2 is planned, not built.
+Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules, the document structure stage, term recognition, the parser for forms S1 and S16, and the model exist. Every other row in section 2 is planned, not built.
 
 ## 1. Constraints the design must meet
 

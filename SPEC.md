@@ -398,7 +398,7 @@ unit     = unit-term , { ( "/" | "per" ) , unit-term } ;
 - A count may be declared as a kind of a more general count. Prompt tokens and output tokens are kinds of tokens. A quantity in the general count is accepted where a specific one is expected: `Input length is 2048 tokens.` A specific count never converts to another specific count, or back to the general one. In a product or quotient, a specific count cancels against its general count: prompt tokens multiplied by bytes per token gives bytes.
 - `99%` and `99 percent` are the same. Percent of a value and percentage points are distinct.
 - Number words zero to twelve are accepted in cardinality positions. Quantities with units use digits.
-- Probabilities of the classes of one workload must sum to exactly 100 percent. When one class states a probability, every class of the workload does.
+- Probabilities of the classes of one workload must sum to exactly 100 percent. When one class states a probability, every class of the workload does. A class belongs to the nearest workload around it. A class with a probability in no workload is `Incomplete`.
 - A relative comparison with a zero reference is `Undefined` and needs an absolute comparison.
 - Logical and physical quantities are distinct types. Logical KV-cache bytes are not memory use until an allocation rule converts them.
 
@@ -431,7 +431,7 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 - The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.
 - The hash covers the content of every vocabulary module that is used. The hash of a profile covers the hash of its specification.
 
- Changing a definition marks every dependent requirement and result as stale.
+Changing a definition marks every dependent requirement and result as stale.
 
 Behavioral meaning is a labeled transition system with a monotonic clock, as sketched in `SPEC.html` L1 "Events, histories and state". Safety is a predicate on all reachable states. Bounded response pairs each trigger with a matching event within the bound, matched by entity and generation. The formal definition is written in M4 alongside the first backend.
 
@@ -619,6 +619,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 25 | L2 | `Tenant "BatchTenant" uses request class "LongContext".` refers to a name after its type noun. The naming rules allowed only the quoted or bare name. | Section 5.3: a reference may follow its type noun. At the start of a sentence, a type noun and a quoted name are a declaration (section 5.2). |
 | 26 | L1, L2 | The examples use one word in two classes: "transfers" is a verb and a plural noun, "order" is a verb and a noun. The naming rules rejected any two terms of equal length. | Section 5.3: only two terms of one class collide. Section 4.1: at the start of a sentence both the written form and the lowercase form are read (issue #54). |
 | 27 | L1 | Nothing says how an unknown word is reported, or how a profile finds the names of its specification. | Section 5.3 gives the three cases. Section 5.1: `x.eval.vse` belongs to `x.vse` (issue #57). |
+| 28 | T05, L2 | Class probabilities sum to 100 percent, but nothing says what a class without a probability means. | Section 7: all classes of a workload state one, or none does (issue #61). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 

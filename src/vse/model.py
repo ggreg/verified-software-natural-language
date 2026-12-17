@@ -22,6 +22,10 @@ from vse.modules import Module, Vocabulary
 from vse.names import Declaration
 from vse.units import PERCENT, Quantity, base_unit
 
+# Types with a meaning in the language: (module, base form).
+WORKLOAD, SCENARIO = ("core", "workload"), ("core", "scenario")
+CLASS = ("performance", "class")
+
 
 @dataclass(frozen=True)
 class Source:
@@ -104,7 +108,8 @@ class Unparsed:
 class Model:
     layer: str
     name: str | None  # of the root; None for a fragment
-    specification: Model | None  # of a profile
+    evaluates: str | None  # the system that a profile names
+    specification: Model | None  # of a profile; None when there is no file to read it from
     modules: tuple[Module, ...]  # imported or required, sorted by name
     entities: tuple[Entity, ...]
     attributes: tuple[Attribute, ...]
@@ -122,18 +127,36 @@ def type_of(node: Node) -> str:
     return kind if node.vocabulary_type else kind.lower()
 
 
-def block_id(node: Node | None) -> str | None:
-    """The path of a block. None stands for the unnamed block of the document."""
-    if node is None:
-        return None
-    if node.kind in HANDLERS:  # they have no name; count them in their block
-        siblings = [n for n in node.parent.children if n.kind == node.kind] if node.parent else []
-        at = next((i for i, n in enumerate(siblings, 1) if n is node), 1)
-        own = f"{node.kind.lower()}.{at}"
-    else:
-        own = f'{type_of(node)} "{node.name}"'
-    above = block_id(node.parent)
-    return f"{above}/{own}" if above else own
+class _Paths:
+    """IDs of blocks. A path is built from the path above it, without recursion."""
+
+    def __init__(self) -> None:
+        self._known: dict[int, str] = {}
+        self._handlers: dict[int, int] = {}  # ordinal among the handlers of one kind in a block
+
+    def of(self, node: Node | None) -> str | None:
+        """None stands for the unnamed block of the document."""
+        if node is None:
+            return None
+        chain = []
+        while node is not None and id(node) not in self._known:
+            chain.append(node)
+            node = node.parent
+        path = self._known[id(node)] if node is not None else None
+        for block in reversed(chain):
+            path = f"{path}/{self._own(block)}" if path else self._own(block)
+            self._known[id(block)] = path
+        return path
+
+    def _own(self, node: Node) -> str:
+        if node.kind not in HANDLERS:
+            return f'{type_of(node)} "{node.name}"'
+        if id(node) not in self._handlers:
+            counts: Counter[str | None] = Counter()
+            for sibling in node.parent.children if node.parent else [node]:
+                counts[sibling.kind] += 1
+                self._handlers[id(sibling)] = counts[sibling.kind]
+        return f"{node.kind.lower()}.{self._handlers[id(node)]}"
 
 
 def named_block(node: Node) -> Node | None:
@@ -152,8 +175,9 @@ class _Builder:
         self.parsed = parsed
         self.diagnostics: list[Diagnostic] = []
         self.here = {id(n) for n in document.walk()}  # declarations of this file
-        self.attributes: list[Attribute] = []
-        self.scopes: list[Scope] = []
+        self.paths = _Paths()
+        self.attributes: dict[tuple[str, str, str], Attribute] = {}  # by owner, module, name
+        self.scopes: dict[str | None, Scope] = {}  # by block
         self.unparsed: list[Unparsed] = []
         self.ordinals: Counter[tuple[str | None, str]] = Counter()
 
@@ -175,13 +199,13 @@ class _Builder:
         self.diagnostics.append(Diagnostic(cls, span_of(list(tokens)), message, hint))
 
     def sentence_id(self, node: Node, form: str) -> str:
-        block = block_id(node if node.form == "declaration" else node.parent)
+        block = self.paths.of(node if node.form == "declaration" else node.parent)
         self.ordinals[block, form] += 1
         own = f"{form}.{self.ordinals[block, form]}"
         return f"{block}/{own}" if block else own
 
     def later(self, node: Node, what: str) -> None:
-        ident = block_id(node) if what == "header" else self.sentence_id(node, "unparsed")
+        ident = self.paths.of(node) if what == "header" else self.sentence_id(node, "unparsed")
         self.unparsed.append(Unparsed(ident or "", what, node.item.words(), _source(node)))
 
     # S1 --------------------------------------------------------------------------------
@@ -209,26 +233,20 @@ class _Builder:
             message = f"'{tree.attribute.id}' is an attribute of {types}, not of {kind}"
             self.report("TypeError", at, message)
             return
-        owner_id = block_id(owner) or ""
-        for other in self.attributes:
-            if (other.owner, other.module, other.name) == (
-                owner_id,
-                tree.attribute.module,
-                tree.attribute.id,
-            ):
-                line = other.source.span.line
-                message = f"'{tree.attribute.id}' of {kind} \"{owner.name}\" is already stated"
-                self.report("Conflict", term, f"{message} on line {line}")
-                return
-        self.attributes.append(
-            Attribute(
-                ident,
-                tree.attribute.module,
-                tree.attribute.id,
-                owner_id,
-                self.value(tree),
-                _source(node),
-            )
+        owner_id = self.paths.of(owner) or ""
+        key = (owner_id, tree.attribute.module, tree.attribute.id)
+        if key in self.attributes:
+            line = self.attributes[key].source.span.line
+            message = f"'{tree.attribute.id}' of {kind} \"{owner.name}\" is already stated"
+            self.report("Conflict", term, f"{message} on line {line}")
+            return
+        self.attributes[key] = Attribute(
+            ident,
+            tree.attribute.module,
+            tree.attribute.id,
+            owner_id,
+            self.value(tree),
+            _source(node),
         )
 
     def fits(self, attribute: grammar.Entry, kind: str) -> bool:
@@ -259,7 +277,7 @@ class _Builder:
             message = f"{target} needs its workload"
             self.report("Incomplete", target.tokens, message, hint)
             return
-        if workload.type not in ("workload", "scenario"):
+        if not any(self.vocabulary.is_kind(workload.type, *k) for k in (WORKLOAD, SCENARIO)):
             self.report("TypeError", target.tokens, f"{target} is not a workload")
             return
         if part is not None:
@@ -270,41 +288,37 @@ class _Builder:
                 message = f"{target} does not declare {part}"
                 self.report("Incomplete", part.tokens, message)
                 return
-        block = block_id(named_block(node))
-        for other in self.scopes:
-            if other.block == block:
-                message = f"this block already has a scope, on line {other.source.span.line}"
-                hint = "Use one block for each scope."
-                self.report("Conflict", tuple(node.body), message, hint)
-                return
-        self.scopes.append(
-            Scope(
-                ident,
-                tree.verb,
-                block,
-                block_id(part.declaration.node) if part else None,
-                block_id(workload.node) or "",
-                _source(node),
-            )
+        block = self.paths.of(named_block(node))
+        if block in self.scopes:
+            line = self.scopes[block].source.span.line
+            message = f"this block already has a scope, on line {line}"
+            hint = "Use one block for each scope."
+            self.report("Conflict", tuple(node.body), message, hint)
+            return
+        self.scopes[block] = Scope(
+            ident,
+            tree.verb,
+            block,
+            self.paths.of(part.declaration.node) if part else None,
+            self.paths.of(workload.node) or "",
+            _source(node),
         )
 
     def is_class(self, declaration: Declaration) -> bool:
-        wanted = self.vocabulary.terms.get(("class",), ())
-        nouns = [t.entries[0] for t in wanted if t.cls == "TYPE"]
-        return any(self.vocabulary.is_a(declaration.type, noun) for noun in nouns)
+        return self.vocabulary.is_kind(declaration.type, *CLASS)
 
     # Entities --------------------------------------------------------------------------
 
     def entities(self) -> list[Entity]:
-        own = {s.block: s.id for s in self.scopes if s.block is not None}
+        own = {block: s.id for block, s in self.scopes.items() if block is not None}
         holds: dict[str, str | None] = {}
         out = []
         for node in self.document.walk():  # a block comes before the blocks inside it
             named = node.form in ("root", "header", "declaration") and node.kind not in HANDLERS
             if not named or node.rejected or node.name is None:
                 continue
-            ident = block_id(node) or ""
-            parent = block_id(named_block(node))
+            ident = self.paths.of(node) or ""
+            parent = self.paths.of(named_block(node))
             holds[ident] = own.get(ident) or (holds.get(parent) if parent else None)
             out.append(
                 Entity(
@@ -341,11 +355,12 @@ def build(
     model = Model(
         "profile" if document.layer == PROFILE else "specification",
         document.root.name if document.root is not None else None,
+        document.root.target if document.root is not None else None,
         specification,
         tuple(modules[name] for name in sorted(modules)),
         tuple(entities),
-        tuple(builder.attributes),
-        tuple(builder.scopes),
+        tuple(builder.attributes.values()),
+        tuple(builder.scopes.values()),
         tuple(builder.unparsed),
     )
     return model, builder.diagnostics

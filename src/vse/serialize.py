@@ -69,6 +69,7 @@ def to_json(model: Model, sources: bool = True) -> dict[str, Any]:
         "schema": VERSION,
         "layer": model.layer,
         "name": model.name,
+        "evaluates": model.evaluates,
         "specification": above and {"name": above.name, "hash": content_hash(above)},
         "modules": [
             {"name": m.name, "version": m.version, "digest": m.digest} for m in model.modules

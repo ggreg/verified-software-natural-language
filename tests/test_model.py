@@ -1,18 +1,21 @@
 """The semantic model, its hash and `vse model`: SPEC.md section 8, issue #35."""
 
+import hashlib
 import json
 import re
+import time
 from dataclasses import FrozenInstanceError
 from fractions import Fraction
 from pathlib import Path
+from random import Random
 
 import jsonschema
 import pytest
 
 from vse import serialize
 from vse.cli import main
-from vse.compile import compile_text
-from vse.model import canonical
+from vse.compile import compile_text, parse_text
+from vse.model import build, canonical
 from vse.serialize import canonical_json, content_hash, to_json
 from vse.units import PERCENT, Quantity, Registry
 
@@ -368,3 +371,187 @@ def test_model_command_needs_a_file_without_problems(tmp_path, capsys):
     captured = capsys.readouterr()
     assert captured.out == "" and "Incomplete" in captured.err
     assert main(["model", str(tmp_path / "none.vse")]) == 2
+
+
+# ---------------------------------------------------------------------------
+# Findings of the review of pull request 60
+
+
+def games(tmp_path, body, requires='requires = { performance = "0.4" }', name="games"):
+    (tmp_path / "modules").mkdir(exist_ok=True)
+    text = f'name = "{name}"\nversion = "1.0"\n{requires}\n{body}'
+    (tmp_path / "modules" / f"{name}-1.0.toml").write_text(text, encoding="utf-8")
+    return tmp_path / "a.vse"
+
+
+GAMES = 'Import "games" version "1.0".\n'
+
+
+def test_deep_nesting():
+    text = "".join(f'{"  " * n}Queue "Q{n}":\n' for n in range(1500))
+    built = model(f"{text}{'  ' * 1500}Hold 5 requests.")
+    assert len(built.entities) == 1500 and built.unparsed[0].id.count("/") == 1500
+
+
+def test_a_large_document_is_fast():
+    part = MIX + 'Contract "C":\n  Applies to "A" in "Mix".\n'
+    for name in ('"Mix"', '"A"', '"B"', '"C"'):
+        part = part.replace(name, f'{name[:-1]}#"')
+    text = "".join(part.replace("#", str(n)) for n in range(2000))
+    parsed = parse_text(IMPORTS + text)
+    started = time.perf_counter()
+    built, found = build(parsed.document, parsed.parsed)
+    assert not found and len(built.scopes) == 2000
+    assert time.perf_counter() - started < 2
+
+
+def test_a_class_is_known_when_its_module_is_only_required():
+    text = 'Workload "W":\n  Request class "A":\n    Input length is 5 tokens.\nContract "C":\n  '
+    only = 'Import "inference" version "0.4".\n'
+    assert model(f'{text}Applies to "A" in "W".', imports=only).scopes
+    [found] = compile_text(f'{only}{text}Applies to "A".').diagnostics
+    assert found.cls == "Incomplete" and "needs its workload" in found.message
+
+
+def test_a_class_belongs_to_the_nearest_workload():
+    nested = """Workload "W":
+  Request class "A":
+    Probability is 50 percent.
+  Queue "Q":
+    Request class "B":
+      Probability is {} percent.
+"""
+    assert model(nested.format(50))
+    assert 'workload "W" sum to 90 percent' in problem(nested.format(40)).message
+    found = problem('Request class "A":\n  Probability is 50 percent.')
+    assert found.cls == "Incomplete" and "is in no workload" in found.message
+
+
+def test_narrower_types_of_a_module(tmp_path):
+    path = games(
+        tmp_path,
+        '[type]\n"priority class" = { is = "class", definition = "A class." }\n'
+        '"batch workload" = { is = "workload", definition = "A workload." }\n',
+    )
+    text = 'Batch workload "W":\n  Request class "A":\n    Probability is 100 percent.\n'
+    scoped = f'{text}Contract "C":\n  Applies to "A" in "W".'
+    assert model(scoped, path, IMPORTS + GAMES).scopes[0].workload == 'batch workload "W"'
+    other = f'{text}  Priority class "P":\n    Uses it.\n'
+    [found] = compile_text(IMPORTS + GAMES + other, path).diagnostics
+    assert found.cls == "Incomplete" and 'priority class "P" has no probability' in found.message
+
+
+def test_a_probability_of_another_module_is_not_a_share(tmp_path):
+    path = games(
+        tmp_path,
+        '[attribute]\nprobability = { of = ["entity"], value = "number", definition = "Odds." }\n',
+        'requires = { inference = "0.4" }',
+    )
+    text = 'Workload "W":\n  Request class "A":\n    Probability is 0.3.\n'
+    assert model(text, path, 'Import "inference" version "0.4".\n' + GAMES)
+
+
+def test_the_system_of_a_profile_is_in_the_hash_without_a_file():
+    one, two = (compile_text(f'Profile "P" for "{n}".').model for n in "ST")
+    assert (one.evaluates, two.evaluates) == ("S", "T")
+    assert content_hash(one) != content_hash(two)
+
+
+def test_a_profile_reads_its_specification_as_the_command_does(tmp_path):
+    (tmp_path / "x.vse").write_bytes(b'System "S".\rImport "systems" version "0.4".\r')
+    [found] = compile_text('Profile "P" for "S".', tmp_path / "x.eval.vse").diagnostics
+    assert "has a layout error" in found.message
+
+
+def test_nodes_keep_what_the_sentence_says():
+    text = (
+        f'{MIX}Contract "C":\n  Evaluate under "Mix".\n  Tenant "T" uses request class "A".\n'
+        'Flow "F" for each request R:\n  Complete R.\n'
+    )
+    built = model(text)
+    by_name = {e.name: e for e in built.entities}
+    assert to_json(built)["scopes"][0]["verb"] == built.scopes[0].verb == "evaluate under"
+    assert by_name["T"].scope == by_name["C"].scope is not None
+    assert by_name["F"].binds == ("request", "R") and by_name["C"].binds is None
+
+
+def test_a_flow_is_not_a_workload():
+    found = problem('Flow "F":\n  Complete it.\nContract "C":\n  Applies to "F".')
+    assert found.cls == "TypeError" and 'flow "F" is not a workload' in found.message
+
+
+def test_the_order_of_imports_does_not_count(tmp_path):
+    for imports in (IMPORTS.splitlines(keepends=True), [GAMES, 'Import "arena" version "1.0".\n']):
+        hashes = set()
+        for order in (imports, imports[::-1]):
+            for name in ("games", "arena"):
+                body = f'[type]\n{name[:-1]}er = {{ definition = "One." }}\n'
+                games(tmp_path, body, "", name)
+            hashes.add(content_hash(model("", tmp_path / "a.vse", "".join(order))))
+        assert len(hashes) == 1
+
+
+def test_a_class_of_another_module_is_not_a_class_of_requests(tmp_path):
+    path = games(tmp_path, '[type]\nclass = { definition = "A lesson." }\n', "")
+    text = 'Workload "W":\n  Class "A":\n    Uses it.\nContract "C":\n  Applies to "A" in "W".'
+    [found] = compile_text(GAMES + text, path).diagnostics
+    assert found.cls == "TypeError" and "is not a class of requests" in found.message
+
+
+def test_the_module_digest_ignores_order_and_sees_requirements(tmp_path):
+    one = 'player = { definition = "A." }\n'
+    two = 'arena = { definition = "B." }\n'
+    hashes = []
+    for body, requires in (
+        (one + two, ""),
+        (two + one, ""),
+        (one + two, 'requires = { core = "0.4" }'),
+    ):
+        path = games(tmp_path, f"[type]\n{body}", requires)
+        hashes.append(content_hash(model("", path, GAMES)))
+    assert hashes[0] == hashes[1] != hashes[2]
+
+
+def test_the_canonical_form_is_utf_8():
+    built = model('Pool "Zürich":\n  Contains 2 workers.')
+    assert 'pool \\"Zürich\\"' in canonical_json(built)
+    assert content_hash(built) == hashlib.sha256(canonical_json(built).encode("utf-8")).hexdigest()
+
+
+def test_a_conflicting_name_of_the_specification_is_not_reported_in_the_profile(tmp_path):
+    spec = f'System "S".\n{IMPORTS}Pool "goodput":\n  Contains 2 workers.\n'
+    (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
+    text = 'Profile "P" for "S".\nApplies to goodput.'
+    [found] = compile_text(text, tmp_path / "x.eval.vse").diagnostics
+    assert "x.vse has problems" in found.message
+
+
+def test_recombined_documents_have_valid_models():
+    random = Random(60)
+    lines = [
+        line.strip()
+        for name in FORMS["files"]
+        for line in example(name).splitlines()
+        if line.strip().endswith((".", ":")) and not line.startswith(("Note", "  This", "System"))
+    ]
+    built = 0
+    for _ in range(500):
+        text, depth = [], 0
+        for line in random.choices(lines, k=random.randint(1, 5)):
+            text.append("  " * depth + line)
+            depth = depth + 1 if line.endswith(":") else random.randint(0, depth)
+        result = compile_text(IMPORTS + WORLD + "\n".join(text))
+        if result.model is not None:
+            built += 1
+            printed = {"hash": content_hash(result.model), **to_json(result.model)}
+            VALIDATOR.validate(printed)
+    assert built > 30
+
+
+WORLD = """Workload "ProductionMix":
+  Request class "Interactive":
+    Output length is 5 tokens.
+Pool "Prefill":
+  Contains 2 workers.
+"""
+VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)

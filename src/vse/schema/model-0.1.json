@@ -24,6 +24,13 @@
         "null"
       ]
     },
+    "evaluates": {
+      "description": "The system that a profile names.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "specification": {
       "anyOf": [
         {
@@ -107,6 +114,7 @@
     "hash",
     "layer",
     "name",
+    "evaluates",
     "specification",
     "modules",
     "entities",
