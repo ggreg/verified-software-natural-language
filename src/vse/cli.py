@@ -46,7 +46,7 @@ def _check(files: list[Path], as_json: bool) -> int:
             print(f"{path}: cannot read: {error}", file=sys.stderr)
             report.append({"file": str(path), "error": f"cannot read: {error}"})
             continue
-        result = compile_text(text)
+        result = compile_text(text, path)
         if result.diagnostics:
             status = max(status, 1)
         if as_json:

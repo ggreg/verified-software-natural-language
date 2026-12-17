@@ -103,8 +103,10 @@ def test_layout_case_is_one_noparse_diagnostic_at_the_right_place(case):
 
 
 def test_a_valid_document_has_no_diagnostics():
-    result = compile_text('Pool "Prefill":\n  Contains 2 workers.\n')
-    assert result.ok and len(result.items) == 1
+    result = compile_text(
+        'Import "inference" version "0.4".\nPool "Prefill":\n  Contains 2 workers.\n'
+    )
+    assert result.ok and len(result.items) == 2
 
 
 def test_render_marks_the_span_under_the_source_line():

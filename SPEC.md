@@ -179,8 +179,12 @@ predicate   = VERB , object , { PREPOSITION , object } ;      (* S2 without its 
 - An `Import` sentence names a vocabulary module and its pinned version (section 9). It stands at the top level of a specification, after the `System` root. `core` is always imported. A profile uses the imports of its specification.
 - A `declaration` is a block with one body sentence. `predicate` is a relation (S2) without its subject: `Tenant "BatchTenant" uses request class "LongContext".` A type noun followed by a quoted name at the start of a sentence is always a declaration, never a reference.
 - `block-header` refines the lexical `header` of section 4.2.
-- `event` and `stop-condition` are defined in M4. In M1 the header is recognized and its content is reported as `Unsupported`.
+- `event` and `stop-condition` are defined in M4. In M1 the header is recognized and these words are not read, except for variables.
 - Roots and imports are not sentences of section 6. They have no force.
+- A file whose name ends in `.eval.vse` is a profile. Any other `.vse` file is a specification. Text that is not in a `.vse` file is a profile when it has a `Profile` sentence.
+- Roots and imports stand at the top level. A second `System` or `Profile` sentence is a `Conflict`. A text without one is a fragment: its items are checked, and it declares no system.
+- An import of a module that is unknown or cannot be used by itself is `Incomplete`. An import that contradicts an earlier one is a `Conflict`.
+- A type noun in a header that no imported module defines is `Incomplete`. So is an `On` block outside a flow, or one that names a variable that no flow around it binds. Every other broken rule of this section is `NoParse`.
 - Every header form is recognized from M1 on. A milestone gates sentence forms, not block kinds: a sentence of an M1 form is modeled in whatever block it stands.
 
 ### 5.3 Names, references and scope
@@ -541,7 +545,7 @@ The reference protocol for the inference example is `SPEC.html` L3. It is one pr
 
 ## 13. Diagnostics and conformance
 
-Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, `terms.json` gives the term classes of words from the 0.4 modules, and `golden.json` holds the reference calculations. Until M1 only the layout stage is checked. Accept files with model snapshots are added in M1.
+Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, `terms.json` gives the term classes of words from the 0.4 modules, and `golden.json` holds the reference calculations. The field `checked_by` of a reject case says which compiler stage decides it. The cases of sentence forms wait for their milestone. Accept files with model snapshots are added in M1.
 
 | Class | Condition | Example |
 |---|---|---|

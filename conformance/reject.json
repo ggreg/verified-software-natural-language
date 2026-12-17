@@ -1,5 +1,5 @@
 {
-  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error) or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
+  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error), \"structure\" (checked today, with the same use of \"message\") or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
   "cases": [
     {
       "id": "hyphenated-quantity",
@@ -186,9 +186,10 @@
       "text": "On cancellation of R:\n  Stop scheduling new operations for R.",
       "class": "Incomplete",
       "rule": "SPEC.md 5.2 and 5.3",
-      "checked_by": "sentence-forms",
+      "checked_by": "structure",
       "source": "SPEC.html §3.2",
-      "decided_in": "M4"
+      "message": "inside the Flow block",
+      "context": "Import \"systems\" version \"0.4\".\nImport \"performance\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "eventually-without-assumptions",
@@ -253,6 +254,87 @@
       "source": "new",
       "decided_in": "M1",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "removed-header",
+      "text": "Behavior \"Generate\":\n  Admit requests.",
+      "class": "NoParse",
+      "rule": "SPEC.md 5.2",
+      "checked_by": "structure",
+      "source": "new",
+      "message": "use Flow"
+    },
+    {
+      "id": "unnamed-concurrency",
+      "text": "Concurrency:\n  Requests may execute concurrently.",
+      "class": "NoParse",
+      "rule": "SPEC.md 5.2",
+      "checked_by": "structure",
+      "source": "new",
+      "message": "needs a name in quotes"
+    },
+    {
+      "id": "profile-kind-in-specification",
+      "text": "System \"S\".\n\nMeasurement \"Window\":\n  Warmup duration is 5 minutes.",
+      "class": "NoParse",
+      "rule": "SPEC.md 5.1",
+      "checked_by": "structure",
+      "source": "new",
+      "message": "belongs in an evaluation profile"
+    },
+    {
+      "id": "contract-in-profile",
+      "text": "Profile \"P\" for \"S\".\n\nContract \"C\":\n  Evaluate under \"W\".",
+      "class": "NoParse",
+      "rule": "SPEC.md 5.1",
+      "checked_by": "structure",
+      "source": "new",
+      "message": "belongs in a specification"
+    },
+    {
+      "id": "second-root",
+      "text": "System \"One\".\n\nSystem \"Two\".",
+      "class": "Conflict",
+      "rule": "SPEC.md 5.2",
+      "checked_by": "structure",
+      "source": "new",
+      "message": "one System sentence"
+    },
+    {
+      "id": "repeat-outside-flow",
+      "text": "Repeat until completion:\n  Generate one output token.",
+      "class": "NoParse",
+      "rule": "SPEC.md 5.2",
+      "checked_by": "structure",
+      "source": "new",
+      "message": "inside a Flow block"
+    },
+    {
+      "id": "variable-the-flow-does-not-bind",
+      "text": "Flow \"F\" for each request R:\n  Complete R.\n\n  On cancellation of Q:\n    Stop scheduling new operations for Q.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "structure",
+      "source": "new",
+      "message": "does not bind the variable Q"
+    },
+    {
+      "id": "type-noun-not-imported",
+      "text": "Pool \"Prefill\":\n  Contains 2 workers.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 5.2, 9",
+      "checked_by": "structure",
+      "source": "new",
+      "message": "type noun of module 'inference'"
+    },
+    {
+      "id": "unknown-module-version",
+      "text": "Import \"inference\" version \"0.3\".",
+      "class": "Incomplete",
+      "rule": "SPEC.md 9",
+      "checked_by": "structure",
+      "source": "new",
+      "message": "no module 'inference' version '0.3'"
     }
   ]
 }
