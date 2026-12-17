@@ -1,0 +1,148 @@
+# Function words of SPEC.md 6.1, the fixed words of the sentence forms, and the nouns that
+# every domain shares. Always imported. Core units (bytes, seconds, percent) are in vse.units.
+name = "core"
+version = "0.4"
+
+[words]
+modal = ["must", "must not", "may"]
+rejected = ["may not", "should", "shall", "will", "can", "quickly", "low", "efficiently", "balanced"]
+function = [
+  "every", "each", "any", "a", "an", "no", "all", "both", "either", "the",
+  "at least", "at most", "exactly", "more than", "more", "less than", "greater than", "exactly one of",
+  "no faster than", "below", "above", "within", "exceed", "exceeds", "equals", "fall below",
+  "and", "or", "unless", "when", "if", "if two", "as", "while", "before", "after", "until",
+  "concurrently", "eventually", "assuming", "increase by", "once", "twice",
+  "is", "are", "be", "been", "has been", "have been", "not", "do not",
+  "it", "its", "that", "they", "this",
+]
+fixed = [
+  "applies to", "evaluate under", "multiplied by", "divided by", "plus", "minus", "sum", "mean",
+  "relative to", "of type", "for each", "repeat", "including", "another", "only", "additional",
+  "increasing", "following", "preserve", "allow", "require", "permit",
+]
+preposition = [
+  "of", "to", "in", "on", "at", "by", "with", "for", "from", "over", "under", "through",
+  "between", "during", "per", "than",
+]
+
+[type]
+entity = { definition = "Anything a specification can name. In a signature it stands for every type." }
+request = { plural = "requests", count = true, definition = "One unit of work that a client submits and that ends in one terminal state." }
+operation = { plural = "operations", definition = "One action with a start and an end that an {entity} performs." }
+action = { plural = "actions", is = "operation", definition = "An {operation} that a policy starts." }
+execution = { plural = "executions", definition = "One run of the steps of a flow." }
+"execution step" = { plural = "execution steps", definition = "One step of an {execution}." }
+resource = { plural = "resources", definition = "An {entity} with limited capacity that operations use." }
+client = { plural = "clients", definition = "The party outside the system that submits a {type:request} and receives its result." }
+state = { plural = "states", definition = "One assignment of values to every {entity} at one instant." }
+"terminal state" = { plural = "terminal states", aliases = ["terminal status"], is = "state", definition = "A {state} that a {type:request} never leaves." }
+"terminal transition" = { plural = "terminal transitions", definition = "The change of a {type:request} into a {terminal state}." }
+contract = { plural = "contracts", definition = "The obligations of one Contract block." }
+workload = { plural = "workloads", definition = "The operating condition that one Workload block declares." }
+scenario = { plural = "scenarios", definition = "The changed operating condition that one Scenario block declares." }
+baseline = { plural = "baselines", definition = "The evidence record that one Baseline block describes." }
+candidate = { plural = "candidates", definition = "The system version that a Regression block compares with its reference." }
+policy = { plural = "policies", definition = "The controller that one Policy block declares." }
+configuration = { plural = "configurations", definition = "Named settings that hold for a whole run." }
+deadline = { plural = "deadlines", definition = "The latest instant at which an {operation} may end." }
+result = { plural = "results", definition = "What an {execution} or a measurement produces." }
+data = { definition = "Values that were observed or stored." }
+event = { plural = "events", definition = "Something that happens at one instant." }
+age = { definition = "Time since an {entity} was created or submitted." }
+time = { definition = "Position or distance on one clock." }
+use = { definition = "The purpose or share an {entity} is put to." }
+response = { plural = "responses", definition = "What the system returns to a {client}." }
+requirement = { plural = "requirements", aliases = ["attainment requirements"], definition = "One obligation of a specification." }
+count = { plural = "counts", definition = "How many members a set has." }
+evaluation = { plural = "evaluations", definition = "One time a {policy} reads its observations and decides." }
+generation = { plural = "generations", definition = "One attempt of a {type:request}, told apart from later attempts." }
+change = { plural = "changes", definition = "A difference between two versions of one {entity}." }
+
+[event]
+completion = { plural = "completions", of = ["operation", "request"], definition = "The {operation} or {type:request} ends with success." }
+failure = { plural = "failures", of = ["operation", "request", "resource"], definition = "The {entity} stops before it succeeds." }
+success = { of = ["request"], definition = "The {type:request} ends with a correct and complete result." }
+cancellation = { plural = "cancellations", of = ["operation", "request"], definition = "The {client} withdraws the {type:request} before it ends." }
+timeout = { plural = "timeouts", of = ["operation", "request"], definition = "The {deadline} passes before the {operation} ends." }
+termination = { plural = "terminations", of = ["entity"], definition = "The {entity} reaches a {terminal state}." }
+creation = { of = ["entity"], definition = "The {entity} begins to exist." }
+
+[verb]
+have = { finite = "has", subject = ["entity"], object = ["entity"], definition = "The subject is related to the object, which is one of its parts or roles." }
+contain = { finite = "contains", passive = "contained by", subject = ["entity"], object = ["entity"], definition = "The object is a part of the subject and of nothing else of the same type." }
+"belong to" = { finite = "belongs to", subject = ["entity"], object = ["entity"], definition = "The subject is a part of the object." }
+use = { finite = "uses", passive = "used by", past = "used", gerund = "using", subject = ["entity"], object = ["entity"], definition = "The subject needs the object in order to operate." }
+own = { finite = "owns", passive = "owned by", past = "owned", subject = ["entity"], object = ["entity"], definition = "The subject alone decides when the object is released." }
+share = { finite = "shares", passive = "shared by", past = "shared", subject = ["entity"], object = ["resource"], definition = "Several subjects use one object at the same time." }
+access = { finite = "accesses", subject = ["operation"], object = ["entity"], definition = "The {operation} reads or writes the object." }
+complete = { finite = "completes", past = "completed", subject = ["operation", "request"], object = ["entity"], definition = "The subject ends with {success}." }
+succeed = { finite = "succeeds", subject = ["operation", "request"], prepositions = { on = "entity" }, definition = "The subject ends with {success}." }
+fail = { finite = "fails", subject = ["entity"], definition = "The subject ends with a {failure}." }
+retry = { finite = "retries", past = "retried", gerund = "retrying", subject = ["entity"], object = ["operation", "request"], definition = "The subject starts the object again after a {failure}." }
+start = { finite = "starts", past = "started", gerund = "starting", subject = ["entity"], object = ["entity"], prepositions = { with = "entity" }, definition = "The object begins." }
+stop = { finite = "stops", past = "stopped", gerund = "stopping", subject = ["entity"], object = ["entity"], definition = "The object does not begin again." }
+end = { finite = "ends", past = "ended", subject = ["entity"], object = ["request"], definition = "The object reaches a {terminal state}." }
+enter = { finite = "enters", past = "entered", subject = ["entity"], object = ["state"], definition = "The subject changes into the {state}." }
+wait = { finite = "waits", gerund = "waiting", subject = ["entity"], prepositions = { for = "entity" }, definition = "The subject does nothing for the stated time." }
+release = { finite = "releases", past = "released", gerund = "releasing", subject = ["entity"], object = ["resource"], definition = "The subject gives up its hold on the object." }
+reserve = { finite = "reserves", past = "reserved", gerund = "reserving", subject = ["entity"], object = ["resource"], prepositions = { for = "entity" }, definition = "The object is set aside for one user before it is used." }
+increase = { finite = "increases", past = "increased", subject = ["entity"], object = ["entity"], definition = "A quantity becomes larger." }
+decrease = { finite = "decreases", past = "decreased", subject = ["entity"], object = ["entity"], definition = "A quantity becomes smaller." }
+double = { finite = "doubles", past = "doubled", subject = ["entity"], object = ["entity"], definition = "A quantity becomes twice its value." }
+keep = { finite = "keeps", past = "kept", subject = ["entity"], object = ["entity"], definition = "The object does not change." }
+maintain = { finite = "maintains", past = "maintained", subject = ["entity"], object = ["entity"], prepositions = { for = "entity" }, definition = "The object holds in every {state}." }
+ignore = { finite = "ignores", past = "ignored", subject = ["entity"], object = ["entity"], definition = "The object changes no {state}." }
+execute = { finite = "executes", past = "executed", gerund = "executing", subject = ["entity"], object = ["operation"], prepositions = { on = "resource", at = "entity" }, definition = "The subject performs the object." }
+"request" = { finite = "requests", past = "requested", gerund = "requesting", subject = ["policy"], object = ["entity"], definition = "The {policy} asks for one more object." }
+win = { finite = "wins", subject = ["entity"], definition = "The subject takes effect and its competitors do not." }
+contribute = { finite = "contributes", subject = ["entity"], prepositions = { to = "entity" }, definition = "The subject is counted in a total." }
+overlap = { finite = "overlaps", gerund = "overlapping", subject = ["operation"], prepositions = { with = "operation" }, definition = "Two operations are in progress at one instant." }
+persist = { finite = "persists", subject = ["entity"], prepositions = { between = "entity" }, definition = "The subject exists from one point to a later one." }
+disable = { finite = "disables", past = "disabled", subject = ["entity"], object = ["entity"], prepositions = { during = "entity" }, definition = "The object takes no {action}." }
+enable = { finite = "enables", past = "enabled", subject = ["entity"], object = ["entity"], prepositions = { for = "entity" }, definition = "The object may take its {action}." }
+
+[qualifier]
+active = { of = ["entity"], definition = "Started and not yet ended." }
+successful = { of = ["entity"], definition = "Ended with {success}." }
+failure-free = { of = ["entity"], definition = "Without any {failure}." }
+failed = { of = ["entity"], definition = "Ended with a {failure}." }
+terminated = { of = ["entity"], definition = "In a {terminal state}." }
+terminal = { of = ["entity"], definition = "Belonging to the {terminal transition}." }
+accepted = { of = ["event", "entity"], definition = "Received and acted on by the system." }
+committed = { of = ["entity"], definition = "Recorded so that it cannot be undone." }
+outstanding = { of = ["entity"], definition = "Started and without a known {result}." }
+pending = { of = ["entity"], definition = "Asked for and not yet available." }
+available = { of = ["entity"], definition = "Able to take new work." }
+unavailable = { of = ["entity"], definition = "Not {available}." }
+valid = { of = ["entity"], definition = "Existing and not released or expired." }
+exclusive = { of = ["entity"], definition = "Held by one user at a time." }
+fixed = { of = ["entity"], definition = "The same value in every case." }
+new = { of = ["entity"], definition = "Not present before." }
+ready = { of = ["entity"], definition = "With every precondition satisfied." }
+stale = { of = ["entity"], definition = "Older than its stated limit, or replaced." }
+missing = { of = ["entity"], definition = "Expected and not received." }
+correct = { of = ["entity"], definition = "Equal to what was specified." }
+sufficient = { of = ["entity"], definition = "At least as much as the {operation} needs." }
+absolute = { of = ["entity"], definition = "Compared with a stated value and not with a reference." }
+bounded = { of = ["entity"], definition = "With a finite upper limit." }
+eventual = { of = ["entity"], definition = "Reached after a finite time without a stated limit." }
+fair = { of = ["entity"], definition = "No participant that is always {ready} waits forever." }
+enforced = { of = ["entity"], definition = "Acted on by the system when it is reached." }
+first = { of = ["entity"], definition = "Before all others in the stated order." }
+oldest = { of = ["entity"], definition = "With the greatest age." }
+highest = { of = ["entity"], definition = "With the greatest value." }
+consecutive = { of = ["entity"], definition = "With no other member between them." }
+full = { of = ["entity"], definition = "Holding as many members as its limit permits." }
+older = { of = ["entity"], definition = "With an age greater than the stated time." }
+empty = { of = ["entity"], definition = "With no members." }
+required = { of = ["entity"], definition = "Needed to decide a requirement." }
+
+[adverb]
+successfully = { definition = "Ending with {success}." }
+atomically = { definition = "Taking effect at one instant, with no intermediate {state} visible." }
+safely = { definition = "Without breaking an invariant." }
+safe = { definition = "Breaking no invariant." }
+exclusively = { definition = "By one owner and no other." }
+jointly = { definition = "All conditions on the same member." }
+"at a time" = { definition = "At one instant." }
+"at each point" = { definition = "For each tested configuration separately." }

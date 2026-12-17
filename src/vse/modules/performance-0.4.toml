@@ -1,0 +1,104 @@
+# Measures, statistics and the vocabulary of measurement. The measures follow the metric table
+# in SPEC.html section 4. Token-level measures are in the inference module.
+name = "performance"
+version = "0.4"
+
+[unit]
+USD = { definition = "United States dollars." }
+
+[type]
+offer = { plural = "offers", definition = "One submission of a {type:request}, whatever happens to it." }
+population = { plural = "populations", definition = "The set of members that a statistic is taken over." }
+sample = { plural = "samples", aliases = ["measurement samples"], definition = "One observed value of a measure." }
+"class" = { plural = "classes", definition = "A part of a {population} that is reported separately." }
+metric = { plural = "metrics", definition = "A measure together with the rule that computes it." }
+clock = { plural = "clocks", definition = "The source of the instants that a measurement compares." }
+window = { plural = "windows", definition = "An interval of time in which events count." }
+"event window" = { plural = "event windows", is = "window", definition = "A {window} that counts an event by the instant at which it happens." }
+"half-open window" = { plural = "half-open windows", is = "window", definition = "A {window} that contains its start and not its end." }
+measurement = { plural = "measurements", definition = "The observation of samples under stated conditions." }
+"measurement method" = { plural = "measurement methods", definition = "The clock, the windows and the estimators of a {measurement}." }
+comparison = { plural = "comparisons", definition = "A statement about the difference of two results." }
+run = { plural = "runs", definition = "One {execution} of a {workload} under one {configuration}." }
+"confidence interval" = { plural = "confidence intervals", definition = "A range that a stated method gives for an estimated value." }
+"nearest rank" = { definition = "The percentile rule that takes the sample at rank ⌈p × n⌉ of the sorted samples." }
+percentile = { plural = "percentiles", aliases = ["latency percentiles"], definition = "The value that a stated share of samples does not exceed." }
+denominator = { plural = "denominators", aliases = ["cost denominator"], definition = "The number that a ratio divides by." }
+evidence = { definition = "Recorded results that support a decision." }
+gate = { plural = "gates", definition = "A {requirement} that blocks a decision until it passes." }
+criterion = { plural = "criteria", definition = "A condition that a {run} meets or does not meet." }
+"queue stability criterion" = { is = "criterion", definition = "The waiting work does not grow without limit during a {run}." }
+stability = { definition = "The {queue stability criterion} is met." }
+"capacity boundary" = { plural = "capacity boundaries", definition = "The load between the last passing and the first failing {run}." }
+increment = { plural = "increments", definition = "The difference between two neighbouring tested values." }
+"Cartesian product" = { definition = "Every combination of one value from each list." }
+list = { plural = "lists", definition = "Values given in order." }
+"random seed" = { plural = "random seeds", definition = "The number that makes a generated sequence repeatable." }
+parameter = { plural = "parameters", aliases = ["batching parameters"], definition = "A setting that a {run} holds fixed." }
+definition = { plural = "definitions", definition = "The text that says what a {metric} is." }
+load = { plural = "loads", definition = "The rate at which requests are offered." }
+"output quality" = { definition = "How well the content of a response meets its stated test." }
+equivalence = { definition = "A difference smaller than a stated margin." }
+"execution time" = { definition = "The time that an {operation} takes." }
+decision = { plural = "decisions", definition = "The choice of a {policy} at one evaluation." }
+
+[attribute]
+"arrival process" = { of = ["workload"], symbols = ["OpenLoopPoisson", "ClosedLoop"], definition = "The rule that places offers in time." }
+"arrival rate" = { plural = "arrival rates", of = ["workload"], value = "requests/second", definition = "The mean number of offers for each second." }
+"probability" = { plural = "probabilities", aliases = ["class probabilities"], of = ["class"], value = "percent", definition = "The share of offers that belong to the class." }
+"warmup duration" = { of = ["measurement"], value = "seconds", definition = "The time before the {measurement} during which no sample counts." }
+"measurement duration" = { of = ["measurement"], value = "seconds", definition = "The length of the {window} in which submitted offers count." }
+
+[measure]
+latency = { plural = "latencies", of = ["operation", "request"], value = "seconds", definition = "The time from the start of an {operation} to its end, as its caller observes it." }
+throughput = { of = ["entity"], value = "requests/second", definition = "Completions in the declared wall-clock {window} divided by its length." }
+"request throughput" = { of = ["entity"], value = "requests/second", definition = "The {throughput} counted in requests, whether or not they meet their objectives." }
+goodput = { of = ["entity"], value = "requests/second", definition = "Successful completions that meet every objective of their own request, for each second." }
+utilization = { of = ["resource"], value = "percent", definition = "The part of a {resource} in use divided by the part that could be used, averaged over a stated time." }
+"network utilization" = { of = ["resource"], value = "percent", definition = "Payload bytes carried in the preceding interval, divided by its length and the configured budget." }
+"admitted request rate" = { of = ["entity"], value = "requests/second", definition = "Requests that the system accepts for each second." }
+"sustainable capacity" = { of = ["entity"], value = "requests/second", definition = "The highest offered rate at which every contract holds and the {queue stability criterion} is met." }
+"available serving capacity" = { of = ["entity"], value = "requests/second", definition = "The rate that the parts able to take work now could serve." }
+attainment = { aliases = ["class attainment"], of = ["class"], value = "percent", definition = "The share of offers that meet every condition together." }
+cost = { of = ["entity"], value = "USD", definition = "The money spent on the provisioned resources during a {run}." }
+
+[aggregate]
+p50 = { definition = "The 50th {percentile} over the stated {population}." }
+p95 = { definition = "The 95th {percentile} over the stated {population}." }
+p99 = { definition = "The 99th {percentile} over the stated {population}." }
+"interval-weighted p99" = { definition = "The {p99} of samples pooled over all intervals, each interval with equal weight." }
+
+[verb]
+offer = { finite = "offers", past = "offered", subject = ["entity"], object = ["request"], prepositions = { for = "entity" }, definition = "The subject submits the object, whatever happens to it." }
+submit = { finite = "submits", past = "submitted", subject = ["client"], object = ["request", "offer"], prepositions = { during = "entity" }, definition = "The {client} sends the object for the first time." }
+measure = { finite = "measures", past = "measured", gerund = "measuring", subject = ["entity"], object = ["entity"], definition = "The subject observes samples of the object." }
+observe = { finite = "observes", past = "observed", subject = ["entity"], object = ["entity"], prepositions = { in = "entity" }, definition = "The subject reads the current value of the object." }
+compute = { finite = "computes", past = "computed", subject = ["entity"], object = ["entity"], prepositions = { by = "entity", over = "entity" }, definition = "The subject derives the object from samples." }
+count = { finite = "counts", past = "counted", gerund = "counting", subject = ["entity"], object = ["entity"], prepositions = { in = "entity" }, definition = "The object adds one to a total." }
+evaluate = { finite = "evaluates", past = "evaluated", subject = ["entity"], object = ["entity"], prepositions = { with = "entity", by = "class" }, definition = "The subject decides whether the object holds." }
+compare = { finite = "compares", past = "compared", subject = ["entity"], object = ["entity"], prepositions = { with = "entity" }, definition = "The subject states the difference between the object and a reference." }
+vary = { finite = "varies", past = "varied", subject = ["entity"], object = ["entity"], prepositions = { over = "list", from = "entity", to = "entity", in = "increment" }, definition = "Each {run} takes another value of the object." }
+refine = { finite = "refines", past = "refined", subject = ["entity"], object = ["entity"], prepositions = { in = "increment", with = "run" }, definition = "The subject tests values closer to the object." }
+find = { finite = "finds", subject = ["entity"], object = ["entity"], definition = "The subject searches the tested values for the object." }
+satisfy = { finite = "satisfies", past = "satisfied", gerund = "satisfying", subject = ["entity"], object = ["entity"], definition = "The object holds for the subject." }
+report = { finite = "reports", past = "reported", subject = ["entity"], object = ["entity"], definition = "The subject puts the object in the {result}." }
+record = { finite = "records", past = "recorded", subject = ["entity"], object = ["entity"], definition = "The subject stores the object with the {result}." }
+pin = { finite = "pins", past = "pinned", subject = ["entity"], object = ["entity"], definition = "The subject records the exact version of the object and refuses another." }
+"store" = { finite = "stores", past = "stored", subject = ["entity"], object = ["entity"], definition = "The subject keeps the object for later use." }
+treat = { finite = "treats", past = "treated", subject = ["entity"], object = ["entity"], definition = "The subject decides as if the object had the stated property." }
+follow = { finite = "follows", past = "followed", subject = ["entity"], object = ["entity"], prepositions = { through = "entity" }, definition = "The subject observes the object until a stated event." }
+return = { finite = "returns", past = "returned", subject = ["entity"], object = ["entity"], prepositions = { to = "entity" }, definition = "A quantity takes an earlier value again." }
+
+[qualifier]
+analytical = { of = ["entity"], definition = "Computed from the specification and not measured." }
+tested = { of = ["entity"], definition = "Used in at least one {run}." }
+eligible = { of = ["entity"], definition = "Member of the {population} that a statistic names." }
+monotonic = { of = ["clock"], definition = "Never moving backward." }
+immutable = { of = ["entity"], definition = "Not changed after it is written." }
+raw = { of = ["entity"], definition = "As observed, before any computation." }
+independent = { of = ["entity"], definition = "Sharing no cause of variation with the others." }
+confirmatory = { of = ["run"], definition = "Made to test a result that earlier runs suggested." }
+inconclusive = { of = ["result"], definition = "Deciding neither that a {requirement} holds nor that it fails." }
+blocking = { of = ["entity"], definition = "Having the same effect as a failed {gate}." }
+Undefined = { of = ["result"], definition = "Without a value, because the rule that computes it does not apply." }
+fresh = { of = ["entity"], definition = "Made from observations taken after the last one." }

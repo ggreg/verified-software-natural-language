@@ -189,7 +189,7 @@ Status: **Frozen**.
 
 - A declaration introduces a name in quotes. Names are unique per type within a specification and its imports.
 - A reference is the quoted name, or the bare name when it is a single word that matches no vocabulary term (`ProductionMix`). A multi-word name may be referenced bare with an optional leading "the" (`the Session Store`). A reference may follow the type noun of what it names: `request class "Interactive"`.
-- Term recognition is longest-match over declared names and vocabulary terms. A declaration whose words equal an existing term or function-word sequence is rejected. If two terms of equal length match at one position, the reference is ambiguous and the sentence is rejected.
+- Term recognition is longest-match over declared names and vocabulary terms. A declaration whose words equal an existing term or function-word sequence is rejected. If two terms of one class (section 6.4) and equal length match at one position, the reference is ambiguous and the sentence is rejected. Terms of different classes may share their words. The sentence form decides which class a position takes.
 - A variable is one capital letter with optional digits (`R`, `R2`). `A` and `I` are English words and cannot be variables. A variable is bound by a header or a quantifier and visible only inside that block or sentence.
 - A nested item inherits the subject, workload and conditions of its enclosing block unless it narrows them explicitly.
 - A pronoun (`it`, `its`, `that`, `they`) refers to an entity named earlier in the same sentence, or to the subject of the enclosing block when the sentence names none before it. If more than one earlier entity has a compatible type, the sentence is rejected.
@@ -346,7 +346,8 @@ Rules for these productions:
 
 - **Elided subject.** S2 may omit its subject only inside a block that declares an entity, or in a one-line declaration. The subject is then that entity: `Contains 2 workers.` in `Pool "Prefill":`.
 - **Verb forms.** A vocabulary entry lists each form of its verb that may be written: `uses`, `use`, `used by`. `VERB` is a finite or passive form. `VERB-BASE` is the base form. A passive form swaps the two arguments, so `Shared by "Prefill" and "Decode".` relates the pools to the block's entity. S2 takes only `VERB`, so a sentence that begins with the base form (`Hold at most 256 waiting requests.`) is an imperative. It is a step (S14), not an S2 with an elided subject.
-- **A word in two classes.** `workers`, `GPUs`, `tokens` and `requests` are type nouns and also count units (section 7). The position in the production decides: after a number inside `amount` or `quantity` the word is a unit, inside `nouns` it is a type noun. This is not the ambiguity that section 5.3 rejects.
+- **A word in two classes.** `workers` is a type noun and a count unit. `transfers` is a verb and a plural type noun. The position in the production decides: after a number inside `amount` or `quantity` the word is a unit, inside `nouns` it is a type noun. A sentence that still has two parses is `Ambiguous`.
+- **Participles.** The past participle of a verb is a `QUALIFIER`: `offered requests`, `a released block`.
 - **`is` and `are`.** S1 accepts either. The compiler does not check agreement.
 - **Articles.** `a` and `an` in subject position mean every. In object position they mean at least one.
 - **The quantity in S4 is a percentage.** Any other quantity is a `TypeError`.
@@ -412,14 +413,52 @@ Behavioral meaning is a labeled transition system with a monotonic clock, as ske
 
 Status: **Provisional**, frozen in M1.
 
-A module declares terms. Each entry has a kind (type noun, attribute, relation verb, event, measure, unit), a signature with argument types and cardinalities, units where relevant, and a definition in existing terms. Modules are versioned and imported by pinned version. A name collision between imports must be qualified or is rejected. Cyclic definitions are rejected.
+A module declares terms. `Import "inference" version "0.4".` imports one by pinned version. `core` is always imported.
+
+**Files.** A module is a TOML file named `<name>-<version>.toml`. The 0.4 modules ship with the compiler, in `src/vse/modules/`. A user module is in a directory called `modules` next to the specification that imports it. A user module cannot have the name of a shipped one. The file states its `name`, its `version` and, under `requires`, the modules whose terms its entries refer to.
+
+**Entries.** Each entry is in the table of its kind. Its key is the base form of the term. Every entry has a `definition`.
+
+| Kind | Other fields | Example |
+|---|---|---|
+| `type` | `plural`, `is` (a more general type), `count` (its name is also a count unit, section 7) | worker, output token |
+| `attribute` | `of` (the types that have it), and either `value` (a unit or `number`) or `symbols` (the permitted values) | layer count, prefix caching |
+| `measure` | `of`, `value` | TTFT, goodput |
+| `aggregate` | `plural` | p99 |
+| `verb` | `finite`, `passive`, `past`, `gerund`, `subject` and `object` (types), `objects` (`one` or `many`), `prepositions` (each with the type of its object) | serve, belong to |
+| `event` | `plural`, `of` | cancellation |
+| `qualifier` | `of` | successful, released |
+| `adverb` | | atomically |
+| `unit` | `plural` | USD |
+
+Every kind except `verb` may list `aliases`. In a signature, the type `entity` stands for every type. `core` also holds the function words of section 6.1 and the fixed words of the sentence forms. No other module may add such words.
+
+```toml
+name = "games"
+version = "1.0"
+
+[type]
+player = { plural = "players", count = true, definition = "A {client} that takes part in one game." }
+
+[verb]
+join = { finite = "joins", subject = ["player"], object = ["entity"], definition = "The {player} takes part in the object." }
+```
+
+**Definitions.** `{player}` in a definition refers to another term by its base form. `{type:request}` adds the kind, which is needed when two kinds share the word. A reference must resolve in the module itself, in `core` or in a module it requires. The terms of a required module are not added to the specification, which imports what it writes.
+
+**Rejected modules.** These are errors at the `Import` sentence:
+
+- A name and version for which there is no file.
+- An entry with an unknown field, a missing field, an unresolved reference or an unknown unit.
+- A collision: two imported terms of one class with the same words, or a term that is a function word or a core unit. VSE 0.4 has no syntax to qualify a term by its module.
+- A cycle: a definition that depends on itself, or modules that require each other.
 
 Modules for 0.4:
 
 | Module | Source of its definitions |
 |---|---|
-| `core` | Section 6 and 7 of this file. |
-| `performance` | Latency, throughput, goodput, utilization, percentile. `SPEC.html` §4 and T05. |
+| `core` | Section 6 of this file, and the nouns and verbs that every domain shares. The core units of section 7 are fixed in the compiler. |
+| `performance` | Measurement vocabulary. Latency, throughput, goodput, utilization, percentile. `SPEC.html` §4 and T05. |
 | `systems` | Type nouns for general system structure: Service, Replica, Instance, Database, Store, Queue, Scheduler, Resource, Hardware, Placement, Configuration, Tenant, Session. `SPEC.html` §2, G1, T01 to T08, X2. |
 | `inference` | Model, Pool, Worker, Request class, token, prefill, decode, KV cache, TTFT, ITL, TPOT. `SPEC.html` §3 to §5. The metric table in §4 is the normative definition of each measure. |
 
@@ -552,6 +591,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 23 | L2 | The listing imports no vocabulary, though L1 says modules are imported by version. | `Import "inference" version "0.4".` and two more (section 5.2). |
 | 24 | L1 | "A session must …" and "access a released block" use "a" without a stated reading. A sentence may start with a vocabulary term, which the case rule did not cover. | Sections 6.1 and 4.1 (issue #50). |
 | 25 | L2 | `Tenant "BatchTenant" uses request class "LongContext".` refers to a name after its type noun. The naming rules allowed only the quoted or bare name. | Section 5.3: a reference may follow its type noun. At the start of a sentence, a type noun and a quoted name are a declaration (section 5.2). |
+| 26 | L1, L2 | The examples use one word in two classes: "transfers" is a verb and a plural noun, "order" is a verb and a noun. The naming rules rejected any two terms of equal length. | Section 5.3: only two terms of one class collide (issue #54). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 

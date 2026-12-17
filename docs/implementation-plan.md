@@ -2,7 +2,7 @@
 
 [PLAN.md](../PLAN.md) says what each milestone delivers and what evidence ends it. This file says how the software is built: the architecture, the design decisions, the order of work and the task issues.
 
-Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check` and the units module exist. Every other row in section 2 is planned, not built.
+Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module and the vocabulary modules exist. Every other row in section 2 is planned, not built.
 
 ## 1. Constraints the design must meet
 
@@ -36,7 +36,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Planned, with each form |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Planned, #35 |
 
-Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (#31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. When the term recognizer exists (#33), the word lists move to the `core` module and the highlighter reads them from there.
+Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31; not yet called by the compiler), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. When the term recognizer exists (#33), the word lists move to the `core` module and the highlighter reads them from there.
 
 ### 2.2 Consumers of the model
 
@@ -62,7 +62,7 @@ Each decision is a recommendation. The task that implements it may overturn it w
 | I4 | Typed counts are separate base dimensions. | SPEC.md 7: requests and tokens do not convert without a named mean. | One "count" dimension with tags. It would let requests/second equal tokens/second. |
 | I5 | The content hash is SHA-256 over canonical JSON: sorted keys, no insignificant whitespace, quantities as numerator, denominator and canonical unit. | Stable across platforms and formatting. | Hashing source text. Formatting would change it. |
 | I6 | Model nodes are frozen dataclasses. A node ID is the path of enclosing blocks, each as kind and name, then the form and an ordinal among sentences of that form in the block. | Immutable values are safe to share between tools. Kind is part of the path because one name may be used by several kinds (`Flow`, `Concurrency` and `Termination` "Generate"). Stability is local: an edit renumbers only later sentences of the same form in the same block. Node IDs are not requirement identities; see I10. | Sequential integers. Inserting a sentence would renumber everything after it. |
-| I7 | Vocabulary modules are TOML files. The four 0.4 modules ship inside the package, in `src/vse/modules/`. A definition refers to other terms by identifier, so cycles can be detected. Where a user module lives and how a specification imports it are decided in #28 and #31. | Data, not code. Read by the standard library. Reviewable in a diff. | Writing modules in VSE itself. It needs the parser to parse its own vocabulary first. Reconsider after M1. |
+| I7 | Vocabulary modules are TOML files. The four 0.4 modules ship inside the package, in `src/vse/modules/`. A definition refers to other terms by identifier, so cycles can be detected. A user module is in a directory called `modules` next to the specification. | Data, not code. Read by the standard library. Reviewable in a diff. | Writing modules in VSE itself. It needs the parser to parse its own vocabulary first. Reconsider after M1. |
 | I8 | Runtime dependencies stay at zero through M1. Test dependencies may be added (`hypothesis` for property tests). | A compiler that defines a language should be easy to install and audit. | — |
 | I9 | The browser playground keeps mirroring the layout stage only. | A second parser in JavaScript would need its own conformance run. | Running the Python compiler in the browser. Decide after M1 if the site needs it (SPEC.md Q2). |
 | I10 | Requirement IDs in the ledger are assigned once and never derived from text or from node IDs. The ledger records which node a requirement currently maps to and checks the mapping on every compile. | SPEC.md 10: a reworded requirement keeps its identity. A node ID can move when a block is edited (I6), so the ledger must not trust it blindly. | Hash of wording. Every edit would create a new requirement. |
@@ -143,12 +143,12 @@ Each is resolved by the task named, and the answer is written into SPEC.md.
 | Question | Why it matters | Resolved in |
 |---|---|---|
 | Do all example sentences fit a form? | If many do not, the forms change before any parser exists. A review sampled six sentences and three fit none as written: "Contains 2 workers." (S2 without a subject), "Shared by "Prefill" and "Decode"." (a participle), "Client retries are Disabled." (S1 says `is`). A fourth compares a measure to a named budget, not to a quantity. | Resolved in #28: the three became an elided subject, a listed passive verb form and `are` in S1. A bound may be a named quantity. Seven other sentences were rewritten. |
-| Where do verb phrases come from? S2 and S5 need verbs such as "belongs to" and "access". | If verbs are module terms, modules grow large. If any word may be a verb, parsing is ambiguous. Recommendation: verbs are module terms. | #28, #31 |
+| Where do verb phrases come from? S2 and S5 need verbs such as "belongs to" and "access". | If verbs are module terms, modules grow large. If any word may be a verb, parsing is ambiguous. Recommendation: verbs are module terms. | Resolved in #31: verbs are module terms. The four modules hold 77. |
 | Is an unknown bare word an undeclared reference (`Incomplete`) or not a sentence (`NoParse`)? | SPEC.md 5.3 allows bare single-word references, so a typo and a missing declaration look alike. Recommendation: `Incomplete`, with the nearest declared name suggested. | #33 |
 | What does a one-line declaration parse as? | `Tenant "BatchTenant" uses request class "LongContext".` is a header and a sentence at once. | Resolved in #28 (SPEC.md 5.2): a block with one body sentence, an S2 without its subject. Implemented in #32. |
-| How are plurals and verb agreement handled? "2 workers", "Each worker uses". | Recommendation: modules list the plural and the third-person form of each term. No general morphology. | #31 |
+| How are plurals and verb agreement handled? "2 workers", "Each worker uses". | Recommendation: modules list the plural and the third-person form of each term. No general morphology. | Resolved in #31: each entry lists its forms. |
 | What is the node ID scheme? | The ledger (M3) and stale-marking (M2) depend on it. Decision I6 is the starting point. | #35 |
-| How does a specification import a module? | SPEC.md 9 says modules are imported by pinned version. Section 5.2 has no header for it. | Syntax resolved in #28: `Import "inference" version "0.4".` Loader in #31. |
+| How does a specification import a module? | SPEC.md 9 says modules are imported by pinned version. Section 5.2 has no header for it. | Resolved in #28 (syntax) and #31 (loader). |
 | How is a term matched at the start of a sentence? | SPEC.md 4.1 folds case only for function words. "Probability is" and "Contains" begin with module terms. | Resolved in #28 (SPEC.md 4.1): it matches with its first letter in lower case. Implemented in #33. |
 | What dimension is a bare "tokens"? | SPEC.md 7 names prompt tokens and output tokens. The examples write "2048 tokens". | Resolved in #30: tokens is a general count, and prompt and output tokens are kinds of it (SPEC.md 7). |
 | Do the M1 listings use only shipped vocabulary? | Listings 24, 27 and 28 use terms such as "Session Service" and quantifiers such as "zero or more" that SPEC.md 6.1 does not list. | Resolved in #28: re-tagged to M3, when the tutorials become the user guide. |
