@@ -799,305 +799,311 @@
    },
    {
     "line": 190,
+    "form": "S16",
+    "milestone": "M1",
+    "text": "Applies to \"ProductionMix\""
+   },
+   {
+    "line": 192,
     "form": "S3",
     "milestone": "M1",
     "text": "The sustained demand of \"KVFabric\" must not exceed its sustained payload budget"
    },
    {
-    "line": 193,
+    "line": 195,
     "form": "header",
     "milestone": "M1",
     "text": "Invariant \"KVCacheSafety\""
    },
    {
-    "line": 194,
+    "line": 196,
     "form": null,
     "milestone": "M4",
     "text": "Every allocated KV-cache block has a valid owner or a valid shared reference",
     "shape": "a relation whose object is a choice"
    },
    {
-    "line": 197,
+    "line": 199,
     "form": null,
     "milestone": "M4",
     "text": "No worker may allocate more KV-cache memory than its configured cache capacity",
     "shape": "a comparison inside a state constraint"
    },
    {
-    "line": 200,
+    "line": 202,
     "form": "S5",
     "milestone": "M1",
     "text": "No operation may access a released block"
    },
    {
-    "line": 202,
+    "line": 204,
     "form": "header",
     "milestone": "M1",
     "text": "Invariant \"RequestOwnership\""
    },
    {
-    "line": 203,
+    "line": 205,
     "form": "S2",
     "milestone": "M1",
     "text": "Every active request has exactly one authoritative scheduler"
    },
    {
-    "line": 206,
+    "line": 208,
     "form": "header",
     "milestone": "M1",
     "text": "Invariant \"PlacementSafety\""
    },
    {
-    "line": 207,
+    "line": 209,
     "form": null,
     "milestone": "M4",
     "text": "Every GPU assigned to a worker belongs to an allowed placement domain",
     "shape": "a subject with a participle clause"
    },
    {
-    "line": 210,
+    "line": 212,
     "form": "header",
     "milestone": "M1",
     "text": "Invariant \"ResourceConservation\""
    },
    {
-    "line": 211,
+    "line": 213,
     "form": "S5",
     "milestone": "M1",
     "text": "No GPU may belong to more than one exclusive allocation"
    },
    {
-    "line": 213,
+    "line": 215,
     "form": "header",
     "milestone": "M1",
     "text": "Liveness \"RequestCompletion\""
    },
    {
-    "line": 214,
+    "line": 216,
     "form": "S13",
     "milestone": "M4",
     "text": "Every admitted request eventually completes or enters a terminal state of failure or cancellation , assuming bounded execution steps , eventual resource availability , fair scheduling and enforced deadlines"
    },
    {
-    "line": 220,
+    "line": 222,
     "form": "header",
     "milestone": "M1",
     "text": "Contract \"CancellationRecovery\""
    },
    {
-    "line": 221,
+    "line": 223,
     "form": null,
     "milestone": "M4",
     "text": "Following cancellation of any request , all resources exclusively owned by that request must be released within 5 seconds",
     "shape": "a triggered response written without \"when\""
    },
    {
-    "line": 225,
+    "line": 227,
     "form": "header",
     "milestone": "M1",
     "text": "Contract \"TenantIsolation\""
    },
    {
-    "line": 226,
+    "line": 228,
     "form": "S9",
     "milestone": "M2",
     "text": "Increasing \"BatchTenant\" load by 100 percent must not increase \"InteractiveTenant\" TTFT p99 by more than 10 percent , in scenario \"BatchInterference\" relative to \"ProductionMix\""
    },
    {
-    "line": 231,
+    "line": 233,
     "form": "header",
     "milestone": "M1",
     "text": "Policy \"PrefillAutoscaler\""
    },
    {
-    "line": 232,
+    "line": 234,
     "form": "S14",
     "milestone": "M4",
     "text": "Evaluate every 10 seconds"
    },
    {
-    "line": 234,
+    "line": 236,
     "form": "S14",
     "milestone": "M4",
     "text": "Observe the oldest request age in \"PrefillQueue\""
    },
    {
-    "line": 235,
+    "line": 237,
     "form": "S14",
     "milestone": "M4",
     "text": "Observe the utilization of \"KVFabric\""
    },
    {
-    "line": 237,
+    "line": 239,
     "form": null,
     "milestone": "M4",
     "text": "If the oldest request age exceeds 200 milliseconds for 3 consecutive evaluations , and network utilization is below 70 percent , request one additional prefill worker",
     "shape": "a guarded action"
    },
    {
-    "line": 242,
+    "line": 244,
     "form": "S14",
     "milestone": "M4",
     "text": "Permit at most one pending scale-up action"
    },
    {
-    "line": 243,
+    "line": 245,
     "form": "S14",
     "milestone": "M4",
     "text": "Permit at most 16 prefill workers , including pending workers"
    },
    {
-    "line": 244,
+    "line": 246,
     "form": "S14",
     "milestone": "M4",
     "text": "Wait 60 seconds after a completed scale-up before requesting another scale-up"
    },
    {
-    "line": 247,
+    "line": 249,
     "form": null,
     "milestone": "M4",
     "text": "Pending workers do not contribute to available serving capacity",
     "shape": "a declaration with a negated verb"
    },
    {
-    "line": 250,
+    "line": 252,
     "form": "header",
     "milestone": "M1",
     "text": "Contract \"ScalingEfficiency\""
    },
    {
-    "line": 251,
+    "line": 253,
     "form": "S7",
     "milestone": "M2",
     "text": "As the worker count of both pools doubles , sustainable capacity must increase by at least 70 percent"
    },
    {
-    "line": 255,
+    "line": 257,
     "form": "S16",
     "milestone": "M1",
     "text": "Evaluate under \"ProductionMix\""
    },
    {
-    "line": 256,
+    "line": 258,
     "form": null,
     "milestone": "M2",
     "text": "Preserve all serving contracts",
     "shape": "scope sentence \"Preserve\""
    },
    {
-    "line": 258,
+    "line": 260,
     "form": "root",
     "milestone": "M1",
     "text": "Reference \"ServingReleaseA\""
    },
    {
-    "line": 260,
+    "line": 262,
     "form": "header",
     "milestone": "M1",
     "text": "Regression \"ServingReleaseB\""
    },
    {
-    "line": 261,
+    "line": 263,
     "form": null,
     "milestone": "M5",
     "text": "Compare the candidate with \"ServingReleaseA\"",
     "shape": "instruction"
    },
    {
-    "line": 262,
+    "line": 264,
     "form": null,
     "milestone": "M5",
     "text": "Allow changes only to the inference engine",
     "shape": "scope sentence \"Allow changes only to\""
    },
    {
-    "line": 264,
+    "line": 266,
     "form": "S15",
     "milestone": "M5",
     "text": "Allow TTFT p99 to increase by at most 5 percent"
    },
    {
-    "line": 265,
+    "line": 267,
     "form": "S15",
     "milestone": "M5",
     "text": "Allow ITL p99 to increase by at most 5 percent"
    },
    {
-    "line": 266,
+    "line": 268,
     "form": "S15",
     "milestone": "M5",
     "text": "Allow sustainable capacity to decrease by at most 3 percent"
    },
    {
-    "line": 268,
+    "line": 270,
     "form": "S15",
     "milestone": "M5",
     "text": "Allow cost per successful output token to increase by at most 2 percent"
    },
    {
-    "line": 271,
+    "line": 273,
     "form": null,
     "milestone": "M5",
     "text": "Require all absolute serving contracts",
     "shape": "\"Require\" obligation"
    },
    {
-    "line": 272,
+    "line": 274,
     "form": null,
     "milestone": "M5",
     "text": "Require output quality equivalence",
     "shape": "\"Require\" obligation"
    },
    {
-    "line": 273,
+    "line": 275,
     "form": null,
     "milestone": "M5",
     "text": "Require a 95 percent confidence interval",
     "shape": "\"Require\" obligation"
    },
    {
-    "line": 274,
+    "line": 276,
     "form": null,
     "milestone": "M5",
     "text": "Treat inconclusive results as blocking",
     "shape": "instruction"
    },
    {
-    "line": 276,
+    "line": 278,
     "form": "header",
     "milestone": "M1",
     "text": "Scenario \"PrefillBurst\""
    },
    {
-    "line": 277,
+    "line": 279,
     "form": null,
     "milestone": "M2",
     "text": "Start with the production pools and the ProductionMix class probabilities",
     "shape": "declaration of an operating condition"
    },
    {
-    "line": 278,
+    "line": 280,
     "form": null,
     "milestone": "M2",
     "text": "Offer 20 requests / second for 5 minutes",
     "shape": "declaration of an operating condition"
    },
    {
-    "line": 279,
+    "line": 281,
     "form": null,
     "milestone": "M2",
     "text": "Offer 30 requests / second for 2 minutes",
     "shape": "declaration of an operating condition"
    },
    {
-    "line": 280,
+    "line": 282,
     "form": null,
     "milestone": "M2",
     "text": "Return to 20 requests / second for 23 minutes",
     "shape": "declaration of an operating condition"
    },
    {
-    "line": 281,
+    "line": 283,
     "form": null,
     "milestone": "M2",
     "text": "Preserve output lengths , serving contracts and deadlines",

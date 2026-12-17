@@ -187,6 +187,8 @@ Dependency "KVTransfer":
     the mean of the payload per request over admitted requests.
 
 Contract "NetworkCapacity":
+  Applies to "ProductionMix".
+
   The sustained demand of "KVFabric"
     must not exceed its sustained payload budget.
 

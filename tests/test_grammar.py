@@ -25,7 +25,7 @@ WORLD = (
 )
 
 
-BUILT = ("S1", "S2", "S5", "S6", "S16", "declaration")
+BUILT = ("S1", "S2", "S3", "S4", "S5", "S6", "S16", "declaration")
 
 
 def last(text, world=WORLD):
@@ -246,8 +246,7 @@ def test_a_name_of_another_type_after_a_noun_that_is_also_a_verb():
 @pytest.mark.parametrize(
     "text",
     [
-        "At least 99 percent of requests must complete.",
-        "TTFT p99 must be at most 5 seconds.",
+        "Allow TTFT p99 at most 5 seconds.",
         'Flow "F":\n  Layer count is the queue.',
     ],
 )
@@ -291,7 +290,7 @@ def test_units_resolve_in_the_module_of_the_attribute(tmp_path):
 def test_check_says_how_much_it_did_not_parse(tmp_path, capsys):
     path = tmp_path / "a.vse"
     path.write_text(
-        IMPORTS + 'Model "M":\n  Layer count is 80.\n' + "TTFT must be at most 5 seconds.\n",
+        IMPORTS + 'Model "M":\n  Layer count is 80.\n' + "Allow TTFT p99 at most 5 seconds.\n",
         encoding="utf-8",
     )
     assert main(["check", str(path)]) == 0

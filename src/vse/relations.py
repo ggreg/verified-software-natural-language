@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from vse import grammar
-from vse.definitions import a
+from vse.definitions import a, misdescribed
 from vse.diagnostics import Diagnostic
 from vse.document import span_of
 from vse.modules import Entry, Vocabulary
@@ -23,6 +23,11 @@ class Population:
     qualifiers: tuple[tuple[str, str, str], ...]  # (module, kind, base form)
     name: str | None  # ID of an entity
     type: tuple[str, str]
+
+
+def population(nouns: grammar.Nouns, name: str | None) -> Population:
+    qualifiers = tuple((q.module, q.kind, q.id) for q in nouns.qualifiers)
+    return Population(qualifiers, name, (nouns.type.module, nouns.type.id))
 
 
 @dataclass(frozen=True)
@@ -188,11 +193,9 @@ class Reader:
         nouns = part.nouns
         if not self._fits(verb, names, [nouns.type]):
             raise self._wrong_type(verb, part.tokens, names, [nouns.type])
-        for qualifier in nouns.qualifiers:
-            if not self.vocabulary.describes(qualifier, nouns.type):
-                word = qualifier.fields.get("past", qualifier.id)
-                message = f"'{word}' does not describe {a(nouns.type.id)}"
-                raise Problem("TypeError", nouns.tokens, message)
+        message = misdescribed(self.vocabulary, nouns)
+        if message is not None:
+            raise Problem("TypeError", nouns.tokens, message)
         kind = self._kind(part) if part.kind is not None else None
         name = self.entity_id(nouns.name) if nouns.name is not None else None
         for ref, ident in ((nouns.name, name), (part.kind, kind)):
@@ -201,9 +204,7 @@ class Reader:
         self.earlier.append(Mention(f"the {role}", Same(role), (nouns.type,)))
         if part.variable is not None:
             self.letters[part.variable] = (role, nouns.type)
-        qualifiers = tuple((q.module, q.kind, q.id) for q in nouns.qualifiers)
-        of = Population(qualifiers, name, (nouns.type.module, nouns.type.id))
-        return Members(part.count, of, kind)
+        return Members(part.count, population(nouns, name), kind)
 
     def _kind(self, part: grammar.Members) -> str:
         """`GPUs of type "H100"`: H100 is declared as a GPU or as something more general."""

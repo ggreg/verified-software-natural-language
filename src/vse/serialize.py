@@ -12,9 +12,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from vse.model import Entity, Expression, Model, Operation, Source, Total, Value
+from vse.model import Entity, Expression, Model, Operation, Source, Total
 from vse.relations import Argument, Bound, Entities, Population, Same, Statement
+from vse.thresholds import Attainment, Limit, Outcome, Threshold
 from vse.units import Quantity, Unit
+from vse.values import Value
 
 VERSION = "0.1"
 SCHEMA = Path(__file__).parent / "schema" / f"model-{VERSION}.json"
@@ -70,6 +72,36 @@ def _statement(part: Statement) -> dict[str, Any]:
             {"preposition": preposition, "value": _argument(argument)}
             for preposition, argument in part.arguments
         ],
+    }
+
+
+def _criterion(part: Outcome | Limit) -> dict[str, Any]:
+    if isinstance(part, Outcome):
+        verb = {"module": part.verb[0], "name": part.verb[1]}
+        return {"verb": verb, "successfully": part.successfully}
+    return {
+        "measure": {"module": part.measure[0], "name": part.measure[1]},
+        "comparison": part.comparison,
+        "bound": _value(part.bound),
+    }
+
+
+def _predicate(part: Statement | Threshold | Attainment) -> dict[str, Any]:
+    if isinstance(part, Statement):
+        return _statement(part)
+    if isinstance(part, Attainment):
+        return {
+            "share": _value(part.share),
+            "of": _population(part.of),
+            "criteria": [_criterion(c) for c in part.criteria],
+        }
+    aggregate = part.aggregate and {"module": part.aggregate[0], "name": part.aggregate[1]}
+    return {
+        "aggregate": aggregate,
+        "quantity": _expression(part.quantity),
+        "over": _population(part.over) if part.over is not None else None,
+        "comparison": part.comparison,
+        "bound": _expression(part.bound),
     }
 
 
@@ -167,7 +199,9 @@ def to_json(model: Model, sources: bool = True) -> dict[str, Any]:
                     "id": r.id,
                     "modality": r.modality,
                     "scope": r.scope,
-                    "predicate": _statement(r.predicate),
+                    "under": r.under
+                    and {"class": r.under.request_class, "workload": r.under.workload},
+                    "predicate": _predicate(r.predicate),
                     "depends_on": list(r.depends_on),
                 },
                 r.source,

@@ -488,25 +488,7 @@
       "description": "An operand or an operation of form S6. An operator applies from left to right.",
       "oneOf": [
         {
-          "description": "An amount.",
-          "type": "object",
-          "properties": {
-            "quantity": {
-              "$ref": "#/$defs/quantity"
-            },
-            "provenance": {
-              "enum": [
-                "declared",
-                "derived",
-                "measured"
-              ]
-            }
-          },
-          "required": [
-            "quantity",
-            "provenance"
-          ],
-          "additionalProperties": false
+          "$ref": "#/$defs/amount"
         },
         {
           "description": "A term that another sentence defines.",
@@ -1033,7 +1015,7 @@
       "additionalProperties": false
     },
     "requirement": {
-      "description": "Form S5. `no X may` is stored as `every X must not`.",
+      "description": "Forms S3, S4 and S5. `no X may` is stored as `every X must not`.",
       "type": "object",
       "properties": {
         "id": {
@@ -1054,8 +1036,47 @@
           ],
           "minLength": 1
         },
+        "under": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "A scope that no Scope node states: an `under` clause, or the workload around the sentence.",
+              "type": "object",
+              "properties": {
+                "class": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "workload": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "class",
+                "workload"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
         "predicate": {
-          "$ref": "#/$defs/statement"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/statement"
+            },
+            {
+              "$ref": "#/$defs/threshold"
+            },
+            {
+              "$ref": "#/$defs/attainment"
+            }
+          ]
         },
         "depends_on": {
           "type": "array",
@@ -1072,9 +1093,281 @@
         "id",
         "modality",
         "scope",
+        "under",
         "predicate",
         "depends_on",
         "source"
+      ],
+      "additionalProperties": false
+    },
+    "amount": {
+      "description": "An amount.",
+      "type": "object",
+      "properties": {
+        "quantity": {
+          "$ref": "#/$defs/quantity"
+        },
+        "provenance": {
+          "enum": [
+            "declared",
+            "derived",
+            "measured"
+          ]
+        }
+      },
+      "required": [
+        "quantity",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "threshold": {
+      "description": "Form S3. A quantity with one value for a run has no aggregate and no `over`. `at most`, `at least` and `exactly` permit equality.",
+      "type": "object",
+      "properties": {
+        "aggregate": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "A term of the vocabulary.",
+              "type": "object",
+              "properties": {
+                "module": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "description": "A term that another sentence defines.",
+              "type": "object",
+              "properties": {
+                "definition": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "definition"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "description": "A measure.",
+              "type": "object",
+              "properties": {
+                "measure": {
+                  "description": "A term of the vocabulary.",
+                  "type": "object",
+                  "properties": {
+                    "module": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "module",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "owner": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "measure",
+                "owner"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "over": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/population"
+            }
+          ]
+        },
+        "comparison": {
+          "enum": [
+            "at most",
+            "at least",
+            "below",
+            "above",
+            "exactly"
+          ]
+        },
+        "bound": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/amount"
+            },
+            {
+              "description": "An attribute. Without an owner it stands for any entity that has it.",
+              "type": "object",
+              "properties": {
+                "attribute": {
+                  "description": "A term of the vocabulary.",
+                  "type": "object",
+                  "properties": {
+                    "module": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "module",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "owner": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "attribute",
+                "owner"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "aggregate",
+        "quantity",
+        "over",
+        "comparison",
+        "bound"
+      ],
+      "additionalProperties": false
+    },
+    "attainment": {
+      "description": "Form S4. At least this share of the population meets every criterion together.",
+      "type": "object",
+      "properties": {
+        "share": {
+          "$ref": "#/$defs/amount"
+        },
+        "of": {
+          "$ref": "#/$defs/population"
+        },
+        "criteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "description": "What each member does.",
+                "type": "object",
+                "properties": {
+                  "verb": {
+                    "description": "A term of the vocabulary.",
+                    "type": "object",
+                    "properties": {
+                      "module": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "module",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "successfully": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "verb",
+                  "successfully"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "description": "A limit for each member.",
+                "type": "object",
+                "properties": {
+                  "measure": {
+                    "description": "A term of the vocabulary.",
+                    "type": "object",
+                    "properties": {
+                      "module": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "module",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "comparison": {
+                    "enum": [
+                      "at most",
+                      "at least",
+                      "below",
+                      "above",
+                      "exactly"
+                    ]
+                  },
+                  "bound": {
+                    "$ref": "#/$defs/amount"
+                  }
+                },
+                "required": [
+                  "measure",
+                  "comparison",
+                  "bound"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "share",
+        "of",
+        "criteria"
       ],
       "additionalProperties": false
     }

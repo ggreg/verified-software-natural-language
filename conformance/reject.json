@@ -127,10 +127,10 @@
       "text": "Under Interactive, TTFT p99 must be at most 5 requests per second.",
       "class": "TypeError",
       "rule": "SPEC.md 7 and 13",
-      "checked_by": "sentence-forms",
+      "checked_by": "model",
       "source": "SPEC.html L1",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent.",
+      "message": "takes a quantity in seconds"
     },
     {
       "id": "wrong-count-kind",
@@ -674,6 +674,36 @@
       "source": "new",
       "message": "has no subject",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "threshold-without-a-workload",
+      "text": "TTFT p99 must be at most 500 milliseconds.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 6.3, stated population",
+      "checked_by": "model",
+      "source": "new",
+      "message": "under which workload",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "threshold-without-a-statistic",
+      "text": "Under Interactive, TTFT must be at most 500 milliseconds.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 6.4, statistics",
+      "checked_by": "model",
+      "source": "new",
+      "message": "needs a statistic",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent."
+    },
+    {
+      "id": "attainment-that-is-not-a-percentage",
+      "text": "Under Interactive, at least 99 of offered requests must complete.",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, quantity in S4",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is a percentage",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent."
     }
   ]
 }
