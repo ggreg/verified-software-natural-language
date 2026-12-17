@@ -86,6 +86,7 @@ class Recognizer:
         self.suggestions = 0
         self.longest = max(self.vocabulary.longest, names.longest)
         self.reported = set(document.missing) | document.failed
+        self.refused = False  # whether the current sentence defines a term that exists
         self.unbound = True  # whether to report unbound variables in the current sentence
         self.diagnostics: list[Diagnostic] = []
 
@@ -108,6 +109,7 @@ class Recognizer:
         starts = node.form is None  # the body of a declaration continues a sentence
         bound = {a.variable[1] for a in node.ancestors() if a.variable}
         # A rejected header may have lost its binding, and it is reported.
+        self.refused = id(node) in self.names.refused  # a wrong definition is reported once
         self.unbound = not any(a.rejected for a in node.ancestors())
         at = 0
         while at < len(tokens):
@@ -152,10 +154,9 @@ class Recognizer:
                 return term, self._rejected(term) or self._ambiguous(term, before)
         return Recognized((token,), ()), self._unknown(tokens, at, start, before)
 
-    @staticmethod
-    def _rejected(term: Recognized) -> _Problem | None:
+    def _rejected(self, term: Recognized) -> _Problem | None:
         """A word that VSE leaves out on purpose: `should`, `low` (SPEC.md 6.1)."""
-        if any(r.role != "rejected" for r in term.readings):
+        if self.refused or any(r.role != "rejected" for r in term.readings):
             return None
         hint = REPLACEMENTS.get(term.text.lower(), THRESHOLD)
         return _Problem("NoParse", term.tokens, f"'{term.text}' is not used in VSE", hint)

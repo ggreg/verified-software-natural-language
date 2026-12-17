@@ -9,6 +9,8 @@ import pytest
 
 from vse import serialize
 from vse.compile import compile_text
+from vse.force import force as decide
+from vse.model import named_block
 from vse.serialize import content_hash, to_json
 
 ROOT = Path(__file__).parent.parent
@@ -71,6 +73,9 @@ def test_the_rows_are_those_of_the_specification():
     ("text", "force"), [(text, force) for _, text, force in ROWS if text is not None]
 )
 def test_each_row(text, force):
+    block = compile_text(WORLD + text).parsed[-1]
+    kind = named_block(block.sentence.node)
+    assert decide(block.tree, kind.kind if kind is not None else None) == force
     before, after = model(""), model(text)
     kinds = {
         "definition": after.definitions,
@@ -93,14 +98,71 @@ def test_every_reachable_state(kind):
     assert plain.requirements[0].predicate == modal.requirements[0].predicate
 
 
+@pytest.mark.parametrize("value", [80, 81])
+def test_an_attribute_has_one_value_as_a_fact_or_an_obligation(value):
+    fact = f'Invariant "I":\n  Layer count of "M1x" is {value}.'
+    assert problem(fact).cls == "Conflict"
+    both = f'Invariant "I":\n  Layer count of "M2x" is 80.\n  Layer count of "M2x" is {value}.'
+    found = problem('Model "M2x" uses "Fabric".\n' + both)
+    assert found.cls == "Conflict" and "already stated on line 12" in found.message
+    late = 'Model "M2x":\n  Layer count is 80.'
+    first = f'Invariant "I":\n  Layer count of "M2x" is {value}.\n{late}'
+    assert problem(first).cls == "Conflict"
+
+
+def test_a_definition_depends_on_a_value_in_an_invariant(tmp_path):
+    stated = 'Resource "R2" uses "Fabric".\nInvariant "I":\n'
+    stated += '  Sustained payload budget of "R2" is 5 GiB/second.\n'
+    rule = 'The spare equals sustained payload budget of "R2".'
+    [found] = model(stated + rule).definitions
+    assert 'invariant "I"/S1.1' in found.depends_on
+    (tmp_path / "x.vse").write_text('System "S".\n' + WORLD + stated)
+    text = 'Profile "P" for "S".\n' + rule
+    result = compile_text(text, tmp_path / "x.eval.vse")
+    assert result.ok, result.diagnostics
+    assert 'specification/invariant "I"/S1.1' in result.model.definitions[0].depends_on
+
+
+CLASSES = """Workload "W":
+  Request class "A":
+    {a}
+  Request class "B":
+    {b}
+Invariant "I":
+"""
+
+
+@pytest.mark.parametrize(("share", "cls"), [(50, None), (10, "Conflict")])
+def test_probabilities_in_an_invariant_count(share, cls):
+    length = "Input length is 5 prompt tokens."
+    inside = CLASSES.format(a="Probability is 50 percent.", b=length)
+    one = inside + f'  Probability of "B" is {share} percent.'
+    two = CLASSES.format(a=length, b=length) + (
+        f'  Probability of "A" is 50 percent.\n  Probability of "B" is {share} percent.'
+    )
+    for text in (one, two):
+        if cls is None:
+            model(text)
+        else:
+            assert problem(text).cls == cls and "sum to 60 percent" in problem(text).message
+
+
+@pytest.mark.parametrize("limit", ["not exceed", "be at most", "not fall below", "be at least"])
+def test_a_limit_is_an_obligation(limit):
+    """SPEC.md 14, row 30: the `not` belongs to the comparison."""
+    [found] = model(f'Under Mix, utilization of "Fabric" must {limit} 50 percent.').requirements
+    assert found.force == "obligation"
+
+
 def test_an_attribute_as_an_obligation_is_no_fact():
-    built = model('Invariant "I":\n  Layer count of "M1x" is 80.')
+    world = 'Model "M2x" uses "Fabric".\n'
+    built = model(world + 'Invariant "I":\n  Layer count of "M2x" is 80.')
     [found] = built.requirements
-    assert found.force == "obligation" and found.predicate.owner == 'model "M1x"'
+    assert found.force == "obligation" and found.predicate.owner == 'model "M2x"'
     assert found.predicate.value.quantity.value == 80
-    assert found.depends_on == ('model "M1x"',)
+    assert found.depends_on == ('model "M2x"',)
     assert len(built.attributes) == 3  # those of WORLD
-    other = model('Invariant "I":\n  Layer count of "M1x" is 81.')
+    other = model(world + 'Invariant "I":\n  Layer count of "M2x" is 81.')
     assert content_hash(built) != content_hash(other)
 
 
@@ -147,6 +209,10 @@ def test_rejected_words(text, word, hint):
     assert hint in found.suggestion
 
 
+def test_a_rejected_word_as_a_term_is_reported_once():
+    assert problem("The low equals 5.").cls == "Conflict"
+
+
 def test_a_rejected_word_may_be_part_of_a_term():
     assert model("The low load equals 5.").definitions[0].term == "low load"
 
@@ -161,6 +227,13 @@ def test_a_rejected_word_may_be_part_of_a_term():
         "When a request or a worker and a host fails, it must use a queue.",
         "Every request must use a queue when a worker or a host and a pool fails.",
         'Flow "F":\n  Admit a request and a worker or a host.',
+        'Flow "F":\n  Wait for a queue, a host or a pool and a worker.',
+        'Flow "F":\n  Admit a worker, and release a pool or a host.',
+        'Invariant "I":\n  Every request has a queue, a host or a pool and a worker.',
+        "When a request, a worker or a host and a pool fails, it must use a queue.",
+        "When a request fails, a worker, a host or a pool and a queue must use a worker.",
+        "Every request must use a queue when a worker or a host, and a pool fails.",
+        "Every request must use a queue and a worker, use a host or a pool.",
         "Every request, a worker and a host and a queue or a pool must use a queue.",
     ],
 )
@@ -169,12 +242,26 @@ def test_and_with_or(text):
     assert found.cls == "NoParse" and "mixes" in found.message and found.suggestion
 
 
+def test_a_name_is_no_operator():
+    text = 'Pool "or" uses "Fabric".\nWhen "or" and a host and a worker fails, it must use a queue.'
+    assert not any("mixes" in d.message for d in compile_text(WORLD + text).diagnostics)
+
+
 @pytest.mark.parametrize(
     "text",
     [
         "When a request or a worker fails, a host and a pool must use a queue.",
-        "When a request and a host fails, a worker must use a queue or a pool.",
-        "Every request must use a queue and a host when a worker or a pool fails.",
+        "When a request, a worker and a host fails, a pool must use a queue or a host.",
+        "When a request, a worker, and a host fails, a pool must use a queue or a host.",
+        *(
+            f"{word} a request and a host fails, a worker must use a queue or a pool."
+            for word in ("When", "If", "While", "Unless", "Assuming", "As", "Following")
+        ),
+        "Under a request and a host, a worker must use a queue or a pool.",
+        *(
+            f"Every request must use a queue and a host {word} a worker or a pool fails."
+            for word in ("when", "if", "while", "unless", "assuming")
+        ),
         "When a request and a host fails, it must use a queue when a worker or a pool fails.",
         "When a request fails, a host, a pool and a worker must use a queue or a pool.",
         'Flow "F":\n  Wait between a request and a worker or a host.',

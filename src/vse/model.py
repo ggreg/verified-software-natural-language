@@ -184,6 +184,13 @@ class Model:
     scopes: tuple[Scope, ...]
     unparsed: tuple[Unparsed, ...]
 
+    def values(self) -> list[tuple[str, Attribute | Equality]]:
+        """Each value that an S1 sentence states, with its ID: facts first, then obligations."""
+        out: list[tuple[str, Attribute | Equality]] = [(a.id, a) for a in self.attributes]
+        return out + [
+            (r.id, r.predicate) for r in self.requirements if isinstance(r.predicate, Equality)
+        ]
+
 
 # ---------------------------------------------------------------------------
 # IDs
@@ -259,6 +266,8 @@ class _Builder:
         self.here = {id(n) for n in document.walk()}  # declarations of this file
         self.paths = _Paths(self.here)
         self.attributes: dict[tuple[str, str, str], Attribute] = {}  # by owner, module, name
+        # The ID and line of each S1 sentence, also of one that is an obligation.
+        self.values: dict[tuple[str, str, str], tuple[str, int]] = {}
         self.scopes: dict[str | None, Scope] = {}  # by block
         self.names = names
         self.above = specification
@@ -300,7 +309,7 @@ class _Builder:
             elif isinstance(tree, grammar.ThresholdSentence | grammar.AttainmentSentence):
                 ident = self.sentence_id(node, tree.form)
                 self.limits[ident] = tree  # read when all scopes and definitions are known
-                self.constraints.append((node, ident, OBLIGATION, None, []))
+                self.constraints.append((node, ident, self.force(node, tree), None, []))
             elif isinstance(tree, grammar.DefinitionSentence):
                 self.definition(node, tree)
             elif isinstance(tree, grammar.ScopeSentence):
@@ -359,16 +368,17 @@ class _Builder:
         commits = self.force(node, tree)
         if commits is None:
             return
+        key = (owner_id, tree.attribute.module, tree.attribute.id)
+        if key in self.values:
+            line = self.values[key][1]
+            message = f"'{tree.attribute.id}' of {kind} \"{owner.name}\" is already stated"
+            self.report("Conflict", term, f"{message} on line {line}")
+            return
+        self.values[key] = (ident, _source(node).span.line)
         if commits == OBLIGATION:
             entry = tree.attribute
             equality = Equality(entry.module, entry.id, owner_id, self.value(tree))
             self.constraints.append((node, ident, commits, equality, [owner_id]))
-            return
-        key = (owner_id, tree.attribute.module, tree.attribute.id)
-        if key in self.attributes:
-            line = self.attributes[key].source.span.line
-            message = f"'{tree.attribute.id}' of {kind} \"{owner.name}\" is already stated"
-            self.report("Conflict", term, f"{message} on line {line}")
             return
         self.attributes[key] = Attribute(
             ident,
@@ -629,11 +639,11 @@ class _Builder:
     def stated(self, owner: str, entry: grammar.Entry) -> str | None:
         """The ID of the S1 sentence that gives this attribute a value."""
         key = (owner, entry.module, entry.id)
-        if key in self.attributes:
-            return self.attributes[key].id
-        for known in self.above.attributes if self.above is not None else ():
+        if key in self.values:
+            return self.values[key][0]
+        for ident, known in self.above.values() if self.above is not None else ():
             if (ABOVE + known.owner, known.module, known.name) == key:
-                return ABOVE + known.id
+                return ABOVE + ident
         return None
 
     # S16 -------------------------------------------------------------------------------

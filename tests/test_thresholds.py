@@ -565,6 +565,8 @@ def test_a_state_constraint_waits_for_its_scope_too():
 def test_a_state_constraint_in_a_class_without_a_workload():
     alone = 'Request class "Alone":\n  Every request must complete.'
     rejected(alone, "Incomplete", 'no workload declares request class "Alone"')
+    inner = 'Request class "Alone":\n  Pool "P":\n    Every request must complete.'
+    rejected(inner, "Incomplete", 'no workload declares request class "Alone"')
     for kind in ('Pool "P"', 'Request class "Alone"'):
         scoped = f'Contract "C":\n  Applies to "Mix".\n  {kind}:\n    Every request must complete.'
         assert requirement(scoped).scope == 'contract "C"/S16.1'

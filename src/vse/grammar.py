@@ -11,6 +11,7 @@ tree and without a diagnostic, because this stage cannot judge it yet.
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -929,30 +930,54 @@ def parse(
     return out, diagnostics
 
 
-def _mixed(terms: list[Recognized]) -> Diagnostic | None:
-    """A clause with both `and` and `or` (SPEC.md 6.1).
+CLAUSES = ("when", "if", "while", "unless", "assuming")
+OPENINGS = (*CLAUSES, "as", "under", "following")
 
-    The `and` at the end of a list with commas, and the one after `between`, are no operators.
+
+def _mixed(terms: list[Recognized]) -> Diagnostic | None:
+    """A clause with both `and` and `or` (SPEC.md 6.1)."""
+    words = [t.text for t in terms]  # a name keeps its quotation marks
+    words[0] = words[0].lower()
+    starts = [0, *(i for i, word in enumerate(words) if i and word in CLAUSES), len(words)]
+    for start, end in itertools.pairwise(starts):
+        at = _mixture(words, start, end)
+        if at is not None and words[start] in OPENINGS:
+            # A comma may end this clause, and nothing says which one. Each is tried.
+            for comma in range(start, end - 1):
+                if words[comma] == "," and words[comma + 1] not in ("and", "or"):
+                    parts = ((start, comma), (comma + 1, end))
+                    if all(_mixture(words, *part) is None for part in parts):
+                        at = None
+        if at is not None:
+            message = "this clause mixes 'and' with 'or', which can be grouped in two ways"
+            hint = "Write two sentences, or a list."
+            return Diagnostic("NoParse", span_of(list(terms[at].tokens)), message, hint)
+    return None
+
+
+def _mixture(words: list[str], start: int, end: int) -> int | None:
+    """The place of the operator that makes a mixture of `and` and `or`.
+
+    The `and` that ends a list (`a, b and c` or `a, b, and c`) and the one that belongs to
+    `between` are no operators.
     """
-    leading = terms[0].text.lower() in ("when", "if", "while", "as", "under", "following")
     seen: set[str] = set()
-    joined = False  # whether the next `and` belongs to a list or to `between`
-    for place, found in enumerate(terms):
-        text = found.text
-        if place and text in ("when", "if", "while", "unless", "assuming"):
-            seen, joined = set(), False
-        elif text == "," and leading:
-            seen, joined, leading = set(), False, False  # the main clause begins
-        elif text in (",", "between"):
-            joined = True
-        elif text == "and" and joined:
-            joined = False
-        elif text in ("and", "or"):
-            seen.add(text)
+    commas, between = 0, False
+    for at in range(start, end):
+        word = words[at]
+        if word == ",":
+            commas += 1
+        elif word == "between":
+            between = True
+        elif word == "and" and between:
+            between = False
+        elif word == "and" and commas > (words[at - 1] == ","):
+            commas = 0
+        elif word in ("and", "or"):
+            commas = 0
+            seen.add(word)
             if len(seen) == 2:
-                message = "this clause mixes 'and' with 'or', which can be grouped in two ways"
-                hint = "Write two sentences, or a list."
-                return Diagnostic("NoParse", span_of(list(found.tokens)), message, hint)
+                return at
     return None
 
 
