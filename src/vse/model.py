@@ -7,7 +7,8 @@ and Edge come with forms S2 to S5.
 
 A node ID is the path of enclosing blocks, each as type and name, then the form and an ordinal
 among the sentences of that form in the block: `workload "Mix"/S1.2`. A name holds no double
-quote, so a path cannot be read in two ways.
+quote, so a path cannot be read in two ways. In the model of a profile, the ID of a node of its
+specification begins with `specification/`.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from vse.definitions import Definitions, Draft
 from vse.diagnostics import Diagnostic, Span
 from vse.document import HANDLERS, PROFILE, Document, Node, span_of
 from vse.modules import Module, Vocabulary
-from vse.names import Declaration, Names, Words, lowered
+from vse.names import Declaration, Names
 from vse.units import PERCENT, Quantity, Unit, base_unit
 
 # Types with a meaning in the language: (module, base form).
@@ -180,10 +181,14 @@ def type_of(node: Node) -> str:
     return kind if node.vocabulary_type else kind.lower()
 
 
+ABOVE = "specification/"  # before the IDs of a specification, in the model of its profile
+
+
 class _Paths:
     """IDs of blocks. A path is built from the path above it, without recursion."""
 
-    def __init__(self) -> None:
+    def __init__(self, here: set[int]) -> None:
+        self._here = here
         self._known: dict[int, str] = {}
         self._handlers: dict[int, int] = {}  # ordinal among the handlers of one kind in a block
 
@@ -197,7 +202,10 @@ class _Paths:
             node = node.parent
         path = self._known[id(node)] if node is not None else None
         for block in reversed(chain):
-            path = f"{path}/{self._own(block)}" if path else self._own(block)
+            own = self._own(block)
+            if path is None and id(block) not in self._here:
+                own = ABOVE + own
+            path = f"{path}/{own}" if path else own
             self._known[id(block)] = path
         return path
 
@@ -228,19 +236,20 @@ class _Builder:
         names: Names,
         parsed: list[grammar.Parsed],
         specification: Model | None,
+        above: list[grammar.Parsed],
     ) -> None:
         self.document = document
         self.vocabulary: Vocabulary = document.vocabulary
         self.parsed = parsed
         self.diagnostics: list[Diagnostic] = []
         self.here = {id(n) for n in document.walk()}  # declarations of this file
-        self.paths = _Paths()
+        self.paths = _Paths(self.here)
         self.attributes: dict[tuple[str, str, str], Attribute] = {}  # by owner, module, name
         self.scopes: dict[str | None, Scope] = {}  # by block
         self.names = names
         self.above = specification
-        self.pending = {id(p.sentence.node) for p in parsed if p.pending}
-        self.terms = Definitions(self.vocabulary, self.owner_id, self.is_pending)
+        self.above_parsed = above
+        self.terms = Definitions(self.vocabulary, self.owner_id)
         self.nodes: dict[str, Node] = {}  # sentences of the definitions, by ID
         self.definitions: list[Definition] = []
         self.unparsed: list[Unparsed] = []
@@ -248,10 +257,16 @@ class _Builder:
 
     def run(self) -> list[Entity]:
         for known in self.above.definitions if self.above is not None else ():
+            owner = ABOVE + known.owner if known.owner is not None else None
             words = tuple(known.term.split(" "))
-            self.terms.add(Draft(known.id, words, known.owner, None, known.unit))
+            self.terms.add(Draft(ABOVE + known.id, words, owner, None, known.unit))
+        for parsed in self.above_parsed:
+            if parsed.tree is None:
+                self.unread(parsed)
         for parsed in self.parsed:
             node, tree = parsed.sentence.node, parsed.tree
+            if tree is None:
+                self.unread(parsed)
             if isinstance(tree, grammar.AttributeSentence):
                 self.attribute(node, tree, parsed.sentence.terms[0].tokens)
             elif isinstance(tree, grammar.DefinitionSentence):
@@ -266,6 +281,7 @@ class _Builder:
         for draft in self.terms.resolve():
             self.definitions.append(self.defined(draft))
         self.diagnostics += self.terms.diagnostics
+        self.account()
         return self.entities()
 
     def report(self, cls: str, tokens: tuple, message: str, hint: str | None = None) -> None:
@@ -340,17 +356,37 @@ class _Builder:
     def owner_id(self, ref: grammar.Ref | None) -> str | None:
         return self.paths.of(ref.declaration.node) if ref is not None else None
 
-    def is_pending(self, words: Words) -> bool:
-        node = self.names.defined.get(words)
-        return node is not None and id(node) in self.pending
+    def unread(self, parsed: grammar.Parsed) -> None:
+        """Remember a definition that has no tree, with its owner if that can be read."""
+        node = parsed.sentence.node
+        words = self.names.terms_of.get(id(node))
+        if words is None:
+            return
+        state = "pending" if parsed.pending else "reported"
+        term = grammar.defined_term(parsed.sentence, self.vocabulary)
+        if term is None:
+            self.terms.unclear[words] = state
+            return
+        line = node.item.line if id(node) in self.here else None
+        owner = self.owner_id(term.owner)
+        self.terms.add(Draft("", words, owner, None, state=state, line=line))
 
     def definition(self, node: Node, tree: grammar.DefinitionSentence) -> None:
         ident = self.sentence_id(node, "S6")
-        words = tree.term.words
-        if words not in self.names.defined:  # the first word of the sentence
-            words = lowered(words)
         self.nodes[ident] = node
-        self.terms.add(Draft(ident, words, self.owner_id(tree.term.owner), tree))
+        words = self.names.terms_of[id(node)]
+        owner = self.owner_id(tree.term.owner)
+        self.terms.add(Draft(ident, words, owner, tree, line=node.item.line))
+
+    def account(self) -> None:
+        """No definition may be missing from the model without a diagnostic."""
+        failed = any(p.tree is None and not p.pending for p in self.parsed)
+        if failed or self.diagnostics or len(self.definitions) == len(self.nodes):
+            return
+        modeled = {d.id for d in self.definitions}
+        node = next(n for ident, n in self.nodes.items() if ident not in modeled)
+        message = "the meaning of this definition cannot be determined"
+        self.report("Incomplete", tuple(node.body), message)
 
     def defined(self, draft: Draft) -> Definition:
         needs: dict[str, None] = {draft.owner: None} if draft.owner is not None else {}
@@ -398,8 +434,10 @@ class _Builder:
         key = (owner, entry.module, entry.id)
         if key in self.attributes:
             return self.attributes[key].id
-        above = self.above.attributes if self.above is not None else ()
-        return next((a.id for a in above if (a.owner, a.module, a.name) == key), None)
+        for known in self.above.attributes if self.above is not None else ():
+            if (ABOVE + known.owner, known.module, known.name) == key:
+                return ABOVE + known.id
+        return None
 
     # S16 -------------------------------------------------------------------------------
 
@@ -489,9 +527,10 @@ def build(
     names: Names,
     parsed: list[grammar.Parsed],
     specification: Model | None = None,
+    above: list[grammar.Parsed] | None = None,
 ) -> tuple[Model, list[Diagnostic]]:
     """The model, and what is wrong with it. The caller drops a model with a diagnostic."""
-    builder = _Builder(document, names, parsed, specification)
+    builder = _Builder(document, names, parsed, specification, above or [])
     entities = builder.run()
     modules = document.vocabulary.modules
     model = Model(

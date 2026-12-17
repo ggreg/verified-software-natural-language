@@ -370,7 +370,7 @@ Rules for these productions:
 - **`must not exceed` and `must be at most` are the same limit.** Both permit equality (section 6.1).
 - **A bound may be a named quantity.** `must not exceed its sustained payload budget` compares the measure with an attribute of the entity the measure belongs to.
 - **One operator kind per expression.** `expression` repeats a single operator and applies it from left to right. A second kind needs parentheses: `plus` and `minus` are two kinds. A sentence with more than 32 parentheses, sums and means is `Unsupported`.
-- **Units of expressions.** The compiler infers the unit of every S6 sentence. `plus` and `minus` need operands of one dimension. Percent and a plain number do not add. A sum or a mean has the unit of its operand. An attribute whose values are symbols is not a quantity.
+- **Units of expressions.** The compiler infers the unit of every S6 sentence. `plus` and `minus` need operands of one dimension. A general count takes the specific one, as in section 7: `input length plus 5 tokens` is in prompt tokens. Percent and a plain number do not add. A sum or a mean has the unit of its operand. An attribute whose values are symbols is not a quantity. An attribute without `of` in an expression stands for any entity that has it, also inside a block of such an entity.
 - **Terms and owners.** A term has one definition for each owner. A use without an owner means the only definition, or the one without an owner. When several remain, the sentence is `Ambiguous`. A definition that depends on itself is a `Conflict`.
 - **Populations.** A qualifier after `over` must describe the type noun. A participle describes what its verb acts on: `admitted requests`.
 - **A definition names its term.** The words between the optional `the` and `equals` (or `of`) become a `TERM`. Term recognition collects them before sentences are parsed.
@@ -430,7 +430,7 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 
 - Built so far: Entity, Quantity, Attribute, Definition and Scope. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text.
 - Only a file without diagnostics has a model.
-- A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`.
+- A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`. In the model of a profile, the IDs of its specification begin with `specification/`.
 - The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.
 - The hash covers the content of every vocabulary module that is used. The hash of a profile covers the hash of its specification.
 

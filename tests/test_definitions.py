@@ -289,3 +289,128 @@ def test_other_sentences_with_equals_are_pending(text):
 
 def test_equals_elsewhere_is_not_vse():
     assert problem("If load equals 5, release it.").cls == "NoParse"
+
+
+# ---------------------------------------------------------------------------
+# Findings of the review of pull request 62
+
+
+def test_a_capital_letter_does_not_lose_a_definition():
+    text = """Peak share of "Mix" equals 5.
+The Peak share equals 6.
+The y share equals peak share.
+The z share equals y share plus {}."""
+    assert len(definitions(text.format("5"))) == 4
+    assert problem(text.format("5 GB")).cls == "TypeError"
+    assert len(definitions("Peak share equals 5.\nThe Peak share equals 6.")) == 2
+
+
+PENDING = 'Flow "F":\n  The x share{} equals the first.\n'
+
+
+def test_a_profile_and_a_pending_definition_of_its_specification(tmp_path):
+    spec = f'System "S".\n{WORLD}{PENDING.format("")}'
+    (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
+    text = (
+        'Profile "P" for "S".\nThe y share equals x share plus TTFT.\nThe z share equals y share.'
+    )
+    [found] = compile_text(text, tmp_path / "x.eval.vse").diagnostics
+    assert found.cls == "Incomplete" and "'x share' is not parsed yet" in found.message
+
+
+def test_a_pending_definition_counts_as_one():
+    both = PENDING.format(' of "Mix"') + 'The x share of "Other" equals 6 GB.\n'
+    assert problem(f"{both}The y share equals x share plus 5 GB.").cls == "Ambiguous"
+    found = problem(f'{both}The y share equals x share of "Mix".')
+    assert found.cls == "Incomplete" and "is not parsed yet" in found.message
+    result = compile_text(f'{WORLD}{both}The y share equals x share of "Other".')
+    assert result.ok and result.pending == 1
+
+
+def test_a_failed_definition_is_reported_once_however_often_it_is_used():
+    text = 'The x share of "Mix" equals 5 plus.\nThe x share of "Other" equals 5.\n'
+    uses = "".join(f'The y{n} share equals x share of "Mix".\n' for n in range(3))
+    assert problem(text + uses).span.line == 12
+
+
+def test_the_ids_of_a_specification_differ_from_those_of_its_profile(tmp_path):
+    spec = f'System "S".\n{WORLD}The x share equals 8 GB.\n'
+    (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
+    root = 'Profile "P" for "S".\nThe k1 share equals 5 GB.\n'
+    hashes = set()
+    for use in ("k1 share", "x share"):
+        result = compile_text(f"{root}The b share equals {use}.", tmp_path / "x.eval.vse")
+        hashes.add(content_hash(result.model))
+        last = result.model.definitions[-1]
+        assert last.depends_on == (("S6.1",) if use == "k1 share" else ("specification/S6.1",))
+    assert len(hashes) == 2
+    rate = 'The c share equals arrival rate of "Mix".'
+    [*_, last] = compile_text(root + rate, tmp_path / "x.eval.vse").model.definitions
+    mix = 'specification/workload "Mix"'
+    assert last.depends_on == (mix, f"{mix}/S1.1")
+
+
+def test_words_with_two_readings_do_not_take_exponential_time(tmp_path):
+    (tmp_path / "modules").mkdir()
+    entry = '{ of = ["entity"], value = "number", definition = "Both." }'
+    tables = f"[attribute]\nscore = {entry}\n[measure]\nscore = {entry}\n"
+    module = f'name = "games"\nversion = "1.0"\n{tables}'
+    (tmp_path / "modules" / "games-1.0.toml").write_text(module, encoding="utf-8")
+    start = 'Import "games" version "1.0".\nThe x share equals '
+    started = time.perf_counter()
+    for end, cls in ((".", "Ambiguous"), (" 5.", "NoParse")):
+        text = start + " plus ".join(["score"] * 200) + end
+        [found] = compile_text(text, tmp_path / "a.vse").diagnostics
+        assert found.cls == cls
+    [found] = compile_text(f"{start}score.", tmp_path / "a.vse").diagnostics
+    assert "attribute 'score'; or x share equals measure 'score'" in found.message
+    assert time.perf_counter() - started < 3
+
+
+def test_a_definition_whose_owner_is_unknown_is_not_taken_for_missing():
+    text = 'The x share of "Nope" equals 5.\nThe x share of "Other" equals 6.\n'
+    assert '"Nope"' in problem(f'{text}The y share equals x share of "Mix".').message
+
+
+def test_a_profile_names_the_owner_of_a_term_of_its_specification(tmp_path):
+    spec = f'System "S".\n{WORLD}The x share of "Mix" equals 8 GB.\n'
+    (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
+    text = 'Profile "P" for "S".\nThe y share equals x share of "Mix".'
+    [found] = compile_text(text, tmp_path / "x.eval.vse").model.definitions
+    assert found.depends_on == ("specification/S6.1",)
+
+
+def test_a_very_long_sum_is_linear():
+    started = time.perf_counter()
+    assert unit(" plus ".join(["5"] * 12000)) == ""
+    assert time.perf_counter() - started < 6
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("input length plus 5 tokens", "prompt tokens"),
+        ("5 tokens plus input length", "prompt tokens"),
+        ("5 tokens plus token length", "tokens"),
+    ],
+)
+def test_a_general_count_takes_the_specific_one(expression, expected):
+    assert unit(expression) == expected
+    [found] = definitions(f"The x share equals {expression}.")
+    result = compile_text(f"{WORLD}The x share equals {expression}.")
+    assert to_json(result.model)["definitions"][0]["unit"] == found.unit.symbol
+
+
+@pytest.mark.parametrize(
+    "word", ["As", "Increasing", "Preserve", "When", "If two", "Following", "Allow", "Require"]
+)
+def test_the_first_words_of_later_forms(word):
+    result = compile_text(f"{WORLD}{word} load equals 5.")
+    assert result.ok and result.pending == 1
+
+
+def test_a_base_verb_is_a_step_only_in_an_entity_block():
+    assert problem("Release it when load equals 5.").cls == "NoParse"
+    assert problem('Contract "C":\n  Release it when load equals 5.').cls == "NoParse"
+    text = 'Pool "P":\n  Share equals 5 plus.'  # `share` is a verb, and here a defined term
+    assert problem(text).cls == "NoParse"

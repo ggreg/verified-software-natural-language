@@ -17,6 +17,11 @@ from vse.units import NUMBER_WORDS
 
 Words = tuple[str, ...]
 
+# First words that only a form of a later milestone has (SPEC.md 6.4).
+LATER_WORDS = {
+    "as", "increasing", "preserve", "when", "if two", "following", "allow", "require",
+}  # fmt: skip
+
 
 @dataclass(frozen=True, eq=False)
 class Declaration:
@@ -39,6 +44,7 @@ class Names:
     defined: dict[Words, Node] = field(default_factory=dict)  # terms of S6 sentences
     bare: dict[Words, list[Declaration]] = field(default_factory=dict)  # by the words of a name
     conflicting: set[str] = field(default_factory=set)  # names reported as being a term too
+    terms_of: dict[int, Words] = field(default_factory=dict)  # the term each S6 sentence defines
     refused: set[int] = field(default_factory=set)  # definitions reported here, by node identity
     uncertain: set[str] = field(default_factory=set)  # names whose declaration was rejected
 
@@ -74,6 +80,7 @@ def collect(
             for declaration in declarations:
                 names.add(declaration)
         names.defined.update(source.defined)
+        names.terms_of.update(source.terms_of)
         names.uncertain |= source.uncertain
     nodes = list(document.walk())
     for node in nodes:
@@ -142,6 +149,8 @@ def _define(
         roles = {t.role for t in vocabulary.terms.get((word,), ()) if t.cls == "FUNCTION"}
         if roles & {"function", "modal"}:
             return
+    if words[0] in LATER_WORDS:
+        return
     if words in shipped_terms() and shipped_terms()[words][0] not in vocabulary.imported:
         return
     # A term stands where an attribute or a measure can, so it cannot share their words.
@@ -153,6 +162,7 @@ def _define(
         diagnostics.append(Diagnostic("Conflict", span_of(left), message))
         return
     names.defined.setdefault(words, node)
+    names.terms_of[id(node)] = words
 
 
 _SAME_PLACE = ("ATTRIBUTE", "MEASURE", "AGGREGATE", "FUNCTION")

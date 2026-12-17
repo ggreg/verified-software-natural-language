@@ -14,18 +14,24 @@ from vse.diagnostics import Diagnostic
 from vse.document import span_of
 from vse.modules import Entry, Vocabulary
 from vse.names import Words
-from vse.units import PERCENT, Quantity, Unit, base_unit
+from vse.units import PERCENT, Quantity, Registry, Unit, UnitError, base_unit
 
 
 @dataclass(eq=False)
 class Draft:
-    """A definition while it is read. One from the specification of a profile has no tree."""
+    """A definition while it is read.
+
+    Only one of this document that parsed has a tree. Every other one is known too, so that a
+    use of it is never taken for a use of something else: `state` says why it has no tree.
+    """
 
     id: str
     words: Words
     owner: str | None  # ID of the entity that the term belongs to
     tree: grammar.DefinitionSentence | None
     unit: Unit | None = None
+    state: str = "parsed"  # or "pending", or "reported" when it has a diagnostic
+    line: int | None = None  # None in the specification of a profile
     uses: dict[int, Draft] = field(default_factory=dict)  # by the identity of the Named node
 
     @property
@@ -50,13 +56,12 @@ class Definitions:
         self,
         vocabulary: Vocabulary,
         owner_id: Callable[[grammar.Ref | None], str | None],
-        is_pending: Callable[[Words], bool],
     ) -> None:
         self.vocabulary = vocabulary
         self.owner_id = owner_id
-        self.is_pending = is_pending  # whether the definition of a term is not parsed yet
         self.drafts: list[Draft] = []
         self.by_words: dict[Words, dict[str | None, Draft]] = {}
+        self.unclear: dict[Words, str] = {}  # state of definitions whose owner is not known
         self.diagnostics: list[Diagnostic] = []
 
     def report(self, cls: str, tokens: tuple, message: str, hint: str | None = None) -> None:
@@ -65,14 +70,12 @@ class Definitions:
     def add(self, draft: Draft) -> None:
         known = self.by_words.setdefault(draft.words, {})
         if draft.owner in known and draft.tree is not None:
-            first = known[draft.owner]
-            where = "in the specification"
-            if first.tree is not None:
-                where = f"on line {first.tree.tokens[0].line}"
+            line = known[draft.owner].line
+            where = "in the specification" if line is None else f"on line {line}"
             message = f"'{draft.tree.term}' is already defined {where}"
             self.report("Conflict", draft.tree.term.tokens, message)
             return
-        known[draft.owner] = draft
+        known.setdefault(draft.owner, draft)
         self.drafts.append(draft)
 
     def resolve(self) -> list[Draft]:
@@ -101,25 +104,32 @@ class Definitions:
         return complete
 
     def _find(self, part: grammar.Named) -> Draft | None:
+        """The parsed definition that a use means. Without one, the cause is reported."""
         known = self.by_words.get(part.words, {})
         term = " ".join(part.words)
-        if not known:
-            if self.is_pending(part.words):
-                message = f"the definition of '{term}' is not parsed yet"
-                self.report("Incomplete", part.tokens, message)
-            return None  # otherwise its definition is reported
         owner = self.owner_id(part.owner)
         if owner in known:
-            return known[owner]
-        if part.owner is not None:
+            found = known[owner]
+        elif part.words in self.unclear:
+            return self._not_parsed(part, self.unclear[part.words])
+        elif part.owner is not None and known:
             self.report("Incomplete", part.tokens, f"'{term}' is not defined for {part.owner}")
             return None
-        if len(known) == 1:
-            return next(iter(known.values()))
-        owners = " and ".join(sorted(str(o) for o in known))
-        message = f"'{term}' is defined for several entities: {owners}"
-        self.report("Ambiguous", part.tokens, message, f"Say which one: the {term} of ...")
-        return None
+        elif len(known) == 1:
+            found = next(iter(known.values()))
+        elif known:
+            owners = " and ".join(sorted(str(o) for o in known))
+            message = f"'{term}' is defined for several entities: {owners}"
+            self.report("Ambiguous", part.tokens, message, f"Say which one: the {term} of ...")
+            return None
+        else:
+            return None  # a specification with problems, which the profile reports
+        return found if found.state == "parsed" else self._not_parsed(part, found.state)
+
+    def _not_parsed(self, part: grammar.Named, state: str) -> None:
+        if state == "pending":
+            message = f"the definition of '{' '.join(part.words)}' is not parsed yet"
+            self.report("Incomplete", part.tokens, message)
 
     def _order(self, drafts: list[Draft]) -> list[Draft]:
         """Definitions after the ones they use. Reports those that depend on themselves."""
@@ -140,6 +150,7 @@ class Definitions:
                     ready.append(user)
         # Every definition left over is in a cycle or uses one.
         left = {id(d): d for d in drafts if waits[id(d)]}
+        place = {ident: n for n, ident in enumerate(left)}
         seen: set[int] = set()
         for start in drafts:
             path: list[Draft] = []
@@ -147,7 +158,7 @@ class Definitions:
             while id(here) in left and id(here) not in seen:
                 seen.add(id(here))
                 path.append(here)
-                here = left[min(waits[id(here)], key=list(left).index)]
+                here = left[min(waits[id(here)], key=place.__getitem__)]
             if here in path:
                 cycle = path[path.index(here) :]
                 names = " → ".join(f"'{d.term}'" for d in (*cycle, here))
@@ -199,6 +210,16 @@ class Definitions:
         unit = self.vocabulary.value_unit(entry)
         return unit if unit is PERCENT else base_unit(unit.dimension)
 
+    @staticmethod
+    def _common(one: Unit, other: Unit) -> Unit | None:
+        """The unit of a sum. A general count takes the specific one (SPEC.md 7)."""
+        # Percent and a plain number have the same dimension and are still different.
+        if (one is PERCENT) != (other is PERCENT):
+            return None
+        if one.dimension == other.dimension or _narrower(other, one):
+            return one
+        return other if _narrower(one, other) else None
+
     def _operation(self, draft: Draft, part: grammar.Operation) -> Unit | None:
         total: Unit | None = None
         for operand in part.operands:
@@ -209,10 +230,10 @@ class Definitions:
                 total = unit
                 continue
             if part.operator in ("plus", "minus"):
-                # Percent and a plain number have the same dimension and are still different.
-                if (unit is PERCENT) != (total is PERCENT) or unit.dimension != total.dimension:
+                total, before = self._common(total, unit), total
+                if total is None:
                     verb = "add" if part.operator == "plus" else "subtract"
-                    message = f"cannot {verb} {_name(total)} and {_name(unit)}"
+                    message = f"cannot {verb} {_name(before)} and {_name(unit)}"
                     self.report("TypeError", operand.tokens, message)
                     return None
                 continue
@@ -220,6 +241,14 @@ class Definitions:
             product = one * other if part.operator == "multiplied by" else one / other
             total = base_unit(product.unit.dimension)
         return total
+
+
+def _narrower(general: Unit, specific: Unit) -> bool:
+    try:
+        Registry().narrow(Quantity(1, general), specific)
+    except UnitError:
+        return False
+    return True
 
 
 def _name(unit: Unit) -> str:

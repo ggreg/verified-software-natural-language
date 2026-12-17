@@ -18,7 +18,7 @@ from vse.diagnostics import Diagnostic
 from vse.document import PROFILE, Document, span_of
 from vse.layout import Token
 from vse.modules import Entry, Vocabulary
-from vse.names import Declaration, Names
+from vse.names import LATER_WORDS, Declaration, Names
 from vse.terms import Recognized, Sentence
 from vse.units import PERCENT, Quantity, UnitError, parse_number
 
@@ -224,7 +224,10 @@ class Named:
     owner: Ref | None
 
     def __str__(self) -> str:
-        return " ".join(self.words) + (f" of {self.owner}" if self.owner else "")
+        words = " ".join(self.words)
+        if self.entry is not None:
+            words = f"{self.entry.kind} '{words}'"
+        return words + (f" of {self.owner}" if self.owner else "")
 
 
 @dataclass(frozen=True)
@@ -424,27 +427,47 @@ def _operand(source: Input, at: int) -> Iterator[tuple[Expression, int]]:
 def _expression(source: Input, at: int) -> Iterator[tuple[Expression, int]]:
     """Operands with one kind of operator. A second kind needs parentheses."""
     # A list of open readings and not recursion: a sum may have thousands of operands.
-    reading = [(None, (first,), end) for first, end in _operand(source, at)]
+    # What follows a place is the same for all readings that end there, so two of them are
+    # enough to show an ambiguity. Without a limit, n words with two readings give 2^n trees.
+    # The operands are linked from the last to the first, so that readings share them.
+    kept: dict[int, int] = {}
+    reading: list[tuple[str | None, tuple[Any, Expression], int]] = [
+        (None, (None, first), end) for first, end in _operand(source, at)
+    ]
+    reading.reverse()  # the last one is read first
     while reading:
-        operator, operands, end = reading.pop()
-        if operator is None:
-            yield operands[0], end
-        else:
-            first, *others = operands
-            if isinstance(first, Operation) and first.operator == operator:
-                first, others = first.operands[0], [*first.operands[1:], *others]
-            yield Operation(_tokens(source, at, end), operator, (first, *others)), end
+        operator, link, end = reading.pop()
+        kept[end] = kept.get(end, 0) + 1
+        if kept[end] > 2:
+            continue
+        following = source.terms[end].text if end < len(source.terms) else ""
+        if following not in OPERATORS:  # an operator can only continue the expression
+            yield _fold(_tokens(source, at, end), operator, link), end
         for found, after in word(*([operator] if operator else OPERATORS))(source, end):
-            for following, stop in _operand(source, after):
-                reading.append((found, (*operands, following), stop))
+            longer = [(found, (link, part), stop) for part, stop in _operand(source, after)]
+            reading.extend(longer)
 
 
+def _fold(tokens: Tokens, operator: str | None, link: tuple[Any, Expression]) -> Expression:
+    operands = []
+    while link is not None:
+        link, operand = link
+        operands.append(operand)
+    first, *others = reversed(operands)
+    if operator is None:
+        return first
+    if isinstance(first, Operation) and first.operator == operator:
+        return Operation(tokens, operator, (*first.operands, *others))
+    return Operation(tokens, operator, (first, *others))
+
+
+TERM_DEFINED = build(
+    seq(opt(word("the")), defined, opt(owner)),
+    lambda tokens, _, found, of: Named(tokens, *found, of),
+)
 S6 = build(
     seq(
-        build(
-            seq(opt(word("the")), defined, opt(owner)),
-            lambda tokens, _, found, of: Named(tokens, *found, of),
-        ),
+        TERM_DEFINED,
         word("equals"),
         _expression,
     ),
@@ -521,6 +544,15 @@ def parse(
     return out, diagnostics
 
 
+def defined_term(sentence: Sentence, vocabulary: Vocabulary) -> Named | None:
+    """The left side of an S6 sentence, also when the rest of it does not parse."""
+    texts = [t.text for t in sentence.terms]
+    if "equals" not in texts:
+        return None
+    found = parses(TERM_DEFINED, Input(sentence.terms[: texts.index("equals")], vocabulary))
+    return found[0] if len(found) == 1 else None
+
+
 def _attempted(terms: list[Recognized]) -> bool:
     """Whether the sentence can only be one of the forms built so far.
 
@@ -542,12 +574,6 @@ def _attempted(terms: list[Recognized]) -> bool:
     )
 
 
-# First words that only a form of a later milestone has (SPEC.md 6.4).
-LATER_WORDS = {
-    "as", "increasing", "preserve", "when", "if two", "following", "allow", "require",
-}  # fmt: skip
-
-
 def _later(document: Document, sentence: Sentence) -> bool:
     """Whether a sentence that matches no M1 form belongs to a later milestone."""
     node, first = sentence.node, sentence.terms[0]
@@ -561,8 +587,8 @@ def _later(document: Document, sentence: Sentence) -> bool:
 
 
 def _ambiguous(sentence: Sentence, trees: list[Tree]) -> Diagnostic:
-    readings = "; or ".join(str(t) for t in trees)
-    message = f"this sentence has {len(trees)} readings: {readings}"
+    readings = "; or ".join(str(t) for t in trees[:2])
+    message = f"this sentence has more than one reading: {readings}"
     hint = "Name each thing so that only one reading is left."
     return Diagnostic("Ambiguous", span_of(sentence.node.body), message, hint)
 

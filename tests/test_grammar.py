@@ -225,7 +225,7 @@ def test_more_than_one_parse_is_ambiguous():
     both = type(reading)("REF", "bare", declarations=(*reading.declarations, other))
     sentence.terms[1] = Recognized(sentence.terms[1].tokens, (both,))
     parsed, [found] = grammar.parse(result.document, result.names, [sentence])
-    assert found.cls == "Ambiguous" and "has 2 readings" in found.message
+    assert found.cls == "Ambiguous" and "has more than one reading" in found.message
     assert 'workload "ProductionMix"; or applies to pool "Session Store"' in found.message
     assert parsed[0].tree is None and not parsed[0].pending
 
