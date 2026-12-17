@@ -202,7 +202,7 @@ class Recognizer:
         noun = self._noun(before)
         if noun is None:
             return declarations
-        return [d for d in declarations if self._is_a(d.type, noun)]
+        return [d for d in declarations if self.vocabulary.is_a(d.type, noun)]
 
     @staticmethod
     def _noun(before: list[Recognized]) -> Entry | None:
@@ -210,14 +210,6 @@ class Recognizer:
             return None
         noun = before[-1].reading("TYPE")
         return noun.entries[0] if noun is not None else None
-
-    def _is_a(self, declared: str, wanted: Entry) -> bool:
-        if declared == wanted.id:
-            return True
-        for term in self.vocabulary.terms.get(tuple(declared.split(" ")), ()):
-            if term.cls == "TYPE" and wanted in self.vocabulary.ancestors(term.entries[0]):
-                return True
-        return False
 
     def _quoted(self, token: Token, before: list[Recognized]) -> tuple[Recognized, _Problem | None]:
         name = token.text[1:-1]

@@ -19,7 +19,7 @@ from types import MappingProxyType
 from typing import Any
 
 from vse.layout import TOKEN
-from vse.units import NUMBER_WORDS, Base, Registry, UnitError
+from vse.units import NUMBER_WORDS, ONE, Base, Registry, Unit, UnitError
 
 SHIPPED = Path(__file__).parent
 CORE = ("core", "0.4")
@@ -489,6 +489,27 @@ class Vocabulary:
                 raise InvalidModule(f"{entry}: more than {DEEPEST} levels of 'is'")
         return out
 
+    def is_a(self, declared: str, wanted: Entry) -> bool:
+        """Whether a declared type, given by its noun, is `wanted` or narrower."""
+        if declared == wanted.id:
+            return True
+        return any(
+            term.cls == "TYPE" and wanted in self.ancestors(term.entries[0])
+            for term in self.terms.get(split_words(declared), ())
+        )
+
+    def value_unit(self, entry: Entry) -> Unit:
+        """The unit of an attribute or a measure. Its module may name units this file cannot."""
+        value = entry.fields["value"]
+        return (
+            ONE if value == "number" else self._units_of(self.modules[entry.module]).lookup(value)
+        )
+
+    def _units_of(self, module: Module) -> Registry:
+        """The units that the entries of one module may name."""
+        visible = {CORE[0], module.name, *(name for name, _ in module.requires)}
+        return self._registry(n for n in self.modules if n in visible)
+
     def accepts(self, owner: Entry, field_name: str, given: Entry) -> bool:
         """Whether a type fits a signature field (`of`, `subject`, `object`) of an entry."""
         wanted = [self.resolve(owner.module, i, "type") for i in owner.fields[field_name]]
@@ -499,8 +520,7 @@ class Vocabulary:
     def _check_values(self) -> None:
         """Each `value` is `number` or a unit that the module itself can name."""
         for module in self.modules.values():
-            visible = {CORE[0], module.name, *(name for name, _ in module.requires)}
-            registry = self._registry(n for n in self.modules if n in visible)
+            registry = self._units_of(module)
             for entry in module.entries:
                 value = entry.fields.get("value")
                 if value in (None, "number"):

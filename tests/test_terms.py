@@ -380,7 +380,8 @@ def test_units_after_numbers():
     assert named[-1].text == "requests / second"
     word = last("Every worker uses two requests/second.", WORLD)
     assert word[-1].text != "requests / second"
-    assert "UNIT" not in last("Probability is 5% requests.")[-1].classes
+    percent = compile_text(WORLD + "Probability is 5% requests.")
+    assert "UNIT" not in percent.sentences[-1].terms[-1].classes
 
 
 def test_a_quantifier_binds_across_nouns_only():

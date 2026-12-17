@@ -1,8 +1,8 @@
 """The compile pipeline. Each stage adds to one result.
 
 Stages that exist: layout (SPEC.md section 4), document structure (5.1 and 5.2), names and
-term recognition (5.3). Later stages are added here as they are built, so that every tool runs
-the same pipeline.
+term recognition (5.3), and sentence parsing (6.4) for the forms built so far. Later stages are
+added here as they are built, so that every tool runs the same pipeline.
 
 Known gap: the layout stage stops at its first violation, so a document with a layout error
 yields one diagnostic and no items. Later stages report per item and do not stop.
@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from vse import document, layout, names, terms
+from vse import document, grammar, layout, names, terms
 from vse.diagnostics import Diagnostic, Span
 
 
@@ -25,6 +25,12 @@ class Result:
     document: document.Document | None = None
     names: names.Names | None = None
     sentences: list[terms.Sentence] = field(default_factory=list)
+    parsed: list[grammar.Parsed] = field(default_factory=list)  # one for each sentence
+
+    @property
+    def pending(self) -> int:
+        """Sentences whose form no stage can judge yet."""
+        return sum(p.pending for p in self.parsed)
 
     @property
     def ok(self) -> bool:
@@ -58,8 +64,10 @@ def compile_text(text: str, path: Path | None = None) -> Result:
     # A profile without its specification lacks names and vocabulary. Do not report them.
     known = structure.layer != document.PROFILE or specification is not None
     sentences, found = terms.recognize(structure, declared, known)
+    diagnostics += found
+    parsed, found = grammar.parse(structure, declared, sentences)
     diagnostics = sorted(diagnostics + found, key=lambda d: (d.span.line, d.span.column))
-    return Result(items, diagnostics, structure, declared, sentences)
+    return Result(items, diagnostics, structure, declared, sentences, parsed)
 
 
 def _specification(
