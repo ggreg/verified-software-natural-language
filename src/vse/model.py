@@ -260,7 +260,8 @@ class _Builder:
         self.limits: dict[str, grammar.ThresholdSentence | grammar.AttainmentSentence] = {}
         self.requirements: list[Requirement] = []
         self.stopped: list[Node] = []  # sentences that use something with a diagnostic
-        self.unscoped: set[str | None] = set()  # blocks with a scope sentence that is wrong
+        # Blocks with a scope sentence that is wrong, or not parsed yet: then with its node.
+        self.unscoped: dict[str | None, Node | None] = {}
         self.holds: dict[str | None, str | None] = {}  # the scope in each block
         self.unparsed: list[Unparsed] = []
         self.ordinals: Counter[tuple[str | None, str]] = Counter()
@@ -278,7 +279,9 @@ class _Builder:
             if tree is None:
                 self.unread(parsed)
             if parsed.sentence.terms[0].text.lower() in ("applies to", "evaluate under"):
-                self.unscoped.add(self.paths.of(named_block(node)))  # until `scope` accepts it
+                # Until `scope` accepts it.
+                waits = node if parsed.pending else None
+                self.unscoped[self.paths.of(named_block(node))] = waits
             if isinstance(tree, grammar.AttributeSentence):
                 self.attribute(node, tree, parsed.sentence.terms[0].tokens)
             elif isinstance(tree, grammar.RelationSentence):
@@ -301,7 +304,6 @@ class _Builder:
         entities = self.entities()
         self.require()
         self.diagnostics += self.terms.diagnostics
-        self.account()
         return entities
 
     def report(self, cls: str, tokens: tuple, message: str, hint: str | None = None) -> None:
@@ -408,21 +410,20 @@ class _Builder:
         self.declared = {self.paths.of(d.node) or "": d for d in known}
         for node, ident, modality, statement, needs in self.constraints:
             block = named_block(node)
-            scope = self.holds.get(self.paths.of(block))
-            under, predicate = None, statement
-            if predicate is None:
+            place, waits = self.place(block)
+            if statement is None:
                 tree = self.limits[ident]
-                place = self.place(block)
                 if place is None and tree.under is None:
+                    if waits is not None:
+                        self.await_scope(waits)
                     self.stopped.append(node)
                     continue
                 place = place or Place(None, False, self.entity_of(block))
-                scope = scope if place.stated else None
                 reader = Limits(
                     self.vocabulary,
                     self.terms,
                     lambda d: self.paths.of(d.node) or "",
-                    self.declared.__getitem__,
+                    self.declared.get,
                     self.under,
                     lambda part, into: self.operand(
                         part, self.terms.find(part) if part.entry is None else None, into
@@ -438,13 +439,20 @@ class _Builder:
                     self.stopped.append(node)
                     continue
                 needs = list(reader.needs)
+            else:
+                predicate = statement
+                under = place.under if place is not None and not place.stated else None
+                needs = [*needs, *(under.ids if under is not None else ())]
+            scope = None
+            if place is not None and place.stated:
+                scope = self.holds.get(self.paths.of(block))
             needs = tuple(dict.fromkeys([*needs, scope] if scope is not None else needs))
             self.requirements.append(
                 Requirement(ident, modality, scope, under, predicate, needs, _source(node))
             )
 
-    def place(self, block: Node | None) -> Place | None:
-        """The scope around a sentence. None when a scope sentence there is wrong.
+    def place(self, block: Node | None) -> tuple[Place | None, Node | None]:
+        """The scope around a sentence. None when it is wrong, or not parsed yet: then with it.
 
         A workload or a class is also the scope of what stands inside it (SPEC.md 5.3).
         """
@@ -454,18 +462,26 @@ class _Builder:
             path = self.paths.of(around)
             if path in self.scopes:
                 scope = self.scopes[path]
-                return Place(Under(scope.request_class, scope.workload), True, entity)
+                return Place(Under(scope.request_class, scope.workload), True, entity), None
             if path in self.unscoped:
-                return None
+                return None, self.unscoped[path]
             if around is None:
-                return Place(None, False, entity)
+                return Place(None, False, entity), None
+            if self.scoping(type_of(around)) and path not in self.declared:
+                return None, None  # its header has a diagnostic
             if self.scoping(type_of(around)):
                 found = self.workload_of(around)
                 if found is not None:
-                    return Place(found, False, entity)
+                    return Place(found, False, entity), None
             around = named_block(around)
             if around is None:
-                return Place(None, False, entity)
+                return Place(None, False, entity), None
+
+    def await_scope(self, node: Node) -> None:
+        message = "this scope is not parsed yet, and other sentences of the block need it"
+        found = Diagnostic("Incomplete", span_of(node.item.tokens), message)
+        if found not in self.diagnostics:
+            self.diagnostics.append(found)
 
     def scoping(self, kind: str) -> bool:
         return any(self.vocabulary.is_kind(kind, *k) for k in (WORKLOAD, SCENARIO, CLASS))
@@ -515,7 +531,7 @@ class _Builder:
 
     def account(self) -> None:
         """No sentence may be missing from the model without a diagnostic."""
-        if self.diagnostics or any(p.tree is None and not p.pending for p in self.parsed):
+        if self.diagnostics:
             return
         modeled = {d.id for d in self.definitions}
         lost = [n for ident, n in self.nodes.items() if ident not in modeled] + self.stopped
@@ -608,7 +624,7 @@ class _Builder:
             hint = "Use one block for each scope."
             self.report("Conflict", tuple(node.body), message, hint)
             return
-        self.unscoped.discard(block)
+        self.unscoped.pop(block, None)
         self.scopes[block] = Scope(
             ident,
             tree.verb,
@@ -668,10 +684,18 @@ def build(
     parsed: list[grammar.Parsed],
     specification: Model | None = None,
     above: list[grammar.Parsed] | None = None,
+    *,
+    clean: bool = True,
 ) -> tuple[Model, list[Diagnostic]]:
-    """The model, and what is wrong with it. The caller drops a model with a diagnostic."""
+    """The model, and what is wrong with it. The caller drops a model with a diagnostic.
+
+    `clean` says that no earlier stage reported anything. Then a sentence that cannot be
+    modeled has no diagnostic yet.
+    """
     builder = _Builder(document, names, parsed, specification, above or [])
     entities = builder.run()
+    if clean:
+        builder.account()
     modules = document.vocabulary.modules
     model = Model(
         "profile" if document.layer == PROFILE else "specification",

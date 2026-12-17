@@ -30,6 +30,7 @@ The demand of "Fabric" equals 5 GiB/second.
 The size equals 5 GB.
 """
 )
+CLASS_Q = 'Workload "Z":\n  Request class "Q":\n'
 FAST, MIX = 'workload "Mix"/request class "Fast"', 'workload "Mix"'
 
 
@@ -150,8 +151,14 @@ def test_its_means_what_the_sentence_names():
     rates = "The rate equals 5 requests/second.\n"
     found = requirement(f"{rates}Under Mix, the rate must not exceed its arrival rate.")
     assert found.predicate.bound.owner == MIX
-    other = 'The pace of "Other" equals 5 requests/second.\n'
-    rejected(f"{other}Under Mix, the pace must not exceed its arrival rate.", "Ambiguous", "'its'")
+    nested = """Workload "Z":
+  Request class "Q":
+    Input length is 5 tokens.
+    Request class "R1x":
+      Input length is 5 tokens.
+The weight equals 5 prompt tokens.
+Under Q, weight p99 over R1x requests must not exceed its input length."""
+    rejected(nested, "Ambiguous", "'its'")
     over = "Under Mix, size p99 over Fast requests must not exceed its probability."
     rejected(over, "TypeError", "cannot be")  # the probability of Fast, and not of nothing
 
@@ -465,3 +472,81 @@ def test_the_nearest_scope_counts():
     TTFT p99 must be below 5 seconds."""
     found = requirement(text)
     assert found.scope is None and found.under.workload == 'contract "C"/workload "Inner"'
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'Workload "New":\n  Request class "Fast":\n    Attainment must be above 5 percent.',
+        "Workload:\n  Utilization must be above 5 percent.",
+        'Workload "New" for each request R:\n  Utilization must be above 5 percent.',
+        'Workload "Z":\n  Workload "Z":\n    Utilization must be above 5 percent.',
+        'Workload:\n  Request class "Q":\n    Utilization must be above 5 percent.',
+        'Workload:\n  Request class "Q":\n    Input length is 5 tokens.\n'
+        "Under Q, utilization must be above 5 percent.",
+        'Workload "":\n  Request class "":\n    Attainment must be above 5 percent.',
+    ],
+)
+def test_a_wrong_header_around_a_threshold_does_not_crash(text):
+    assert compile_text(WORLD + text).diagnostics
+
+
+def test_a_wrong_header_is_reported_once():
+    found = problem("Workload:\n  Utilization must be above 5 percent.")
+    assert found.span.line == WORLD.count("\n") + 1
+
+
+def test_a_workload_block_in_a_profile_does_not_crash(tmp_path):
+    (tmp_path / "x.vse").write_text(f'System "S".\n{WORLD}', encoding="utf-8")
+    body = 'Workload "New":\n  Utilization must be above 5 percent.'
+    assert compile_text(f'Profile "P" for "S".\n{body}', tmp_path / "x.eval.vse").diagnostics
+
+
+def test_an_inherited_workload_is_a_dependency():
+    inherited = f"{CLASS_Q}    TTFT p99 must be below 5 seconds."
+    written = f"{CLASS_Q}    Under Q, TTFT p99 must be below 5 seconds."
+    found = requirement(inherited)
+    assert found.depends_on == ('workload "Z"/request class "Q"', 'workload "Z"')
+    assert found.under == requirement(written).under
+    assert found.depends_on == requirement(written).depends_on
+
+
+@pytest.mark.parametrize(
+    "measure", ["attainment must be above 5 percent", "goodput must be above 5 requests/second"]
+)
+def test_the_owner_lies_in_the_scope_also_when_it_is_not_written(measure):
+    for scope in ('"Mix"', '"Fast" in "Mix"'):
+        text = f"{CLASS_Q}    Applies to {scope}.\n    The {measure}."
+        assert problem(text).cls in ("Conflict", "Ambiguous")
+    rejected(f'{CLASS_Q}    Applies to "Mix".\n    The {measure}.', "Conflict", "outside the scope")
+
+
+def test_the_owner_of_a_term_lies_in_the_scope():
+    text = 'The pace of "Fast" equals 5 tokens.\nUnder {}, the pace{} must be below 5 tokens.'
+    for owner in ("", ' of "Fast"'):
+        assert requirement(text.format("Mix", owner))
+        for under in ("Other", "Slow"):
+            rejected(text.format(under, owner), "Conflict", "outside the scope")
+
+
+def test_a_scope_that_is_not_parsed_yet():
+    text = """Scenario "Burst":
+  Evaluate under every class.
+  TTFT p99 must be below 5 seconds.
+  TPOT p99 must be below 5 seconds."""
+    found = problem(text)
+    assert found.cls == "Incomplete" and "not parsed yet" in found.message
+    assert found.span.line == WORLD.count("\n") + 2
+
+
+def test_a_state_constraint_has_the_same_scope_as_a_threshold():
+    text = """Contract "C":
+  Applies to "Mix".
+  Workload "Inner":
+    Every request must complete.
+    TTFT p99 must be below 5 seconds."""
+    result = compile_text(WORLD + text)
+    one, other = result.model.requirements
+    assert (one.scope, one.under, one.depends_on) == (other.scope, other.under, other.depends_on)
+    assert one.under.workload == 'contract "C"/workload "Inner"'
+    assert requirement("Every request must complete.").under is None

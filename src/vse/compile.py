@@ -48,7 +48,10 @@ def compile_text(text: str, path: Path | None = None) -> Result:
         return result
     above = result.specification.model if result.specification is not None else None
     higher = result.specification.parsed if result.specification is not None else None
-    built, found = semantic.build(result.document, result.names, result.parsed, above, higher)
+    clean = not result.diagnostics
+    built, found = semantic.build(
+        result.document, result.names, result.parsed, above, higher, clean=clean
+    )
     diagnostics = [*result.diagnostics, *found]
     if not diagnostics:
         diagnostics = checks.check(built, result.document.vocabulary)

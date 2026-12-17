@@ -25,6 +25,10 @@ class Under:
     request_class: str | None
     workload: str
 
+    @property
+    def ids(self) -> tuple[str, ...]:
+        return tuple(i for i in (self.request_class, self.workload) if i is not None)
+
 
 @dataclass(frozen=True)
 class Threshold:
@@ -80,7 +84,7 @@ class Reader:
         vocabulary: Vocabulary,
         terms: Definitions,
         ident: Callable[[Declaration], str],
-        declared: Callable[[str], Declaration],
+        declared: Callable[[str], Declaration | None],
         under: Callable[[grammar.Ref], Under],
         operand: Callable[[grammar.Named, dict[str, None]], Operand],
         place: Place,
@@ -101,6 +105,7 @@ class Reader:
         own = self._scope(tree)
         if own is None and not self.place.stated:
             own = self.place.under  # no Scope node says it, so the requirement does
+            self._need(own)
         holds = own or self.place.under
         if holds is None:
             message = "nothing says under which workload this holds"
@@ -120,10 +125,12 @@ class Reader:
                 raise Problem("Conflict", tree.under.tokens, message, "Use a block of its own.")
             if own.request_class is not None:
                 own = replace(own, workload=around.workload)
-        for part in (own.request_class, own.workload):
-            if part is not None:
-                self.needs[part] = None
+        self._need(own)
         return own
+
+    def _need(self, scope: Under | None) -> None:
+        if scope is not None:
+            self.needs.update(dict.fromkeys(scope.ids))
 
     # S3 --------------------------------------------------------------------------------
 
@@ -172,17 +179,22 @@ class Reader:
     def _owned(self, named: grammar.Named, holds: Under) -> grammar.Named:
         """The measure with its owner, also when the sentence does not write it."""
         entry = named.entry
-        if entry is None or self._per_member(entry):
+        if entry is not None and self._per_member(entry):
             return named
         if named.owner is not None:
             self._check_inside(named.owner, holds)
+            return named
+        if entry is None:
+            owner = self._term_owner(named)
+            if owner is not None:
+                self._check_inside(grammar.Ref(named.tokens, owner), holds)
             return named
         around = self.place.entity
         if "entity" in entry.fields["of"]:
             if around is None:
                 return named  # a value for the whole system
-            return self._of(named, around)
-        scope = [self.declared(i) for i in (holds.request_class, holds.workload) if i is not None]
+            return self._of(named, around, holds)
+        scope = [self.declared(i) for i in holds.ids]
         near = [d for d in (around, *scope) if d is not None and self._has(entry, d)]
         found = list({self.ident(d): d for d in near}.values())
         kinds = " or ".join(entry.fields["of"])
@@ -191,16 +203,22 @@ class Reader:
             message = f"'{entry.id}' can be that of {_names(found)}"
             raise Problem("Ambiguous", named.tokens, message, hint)
         if found:
-            return self._of(named, found[0])
+            return self._of(named, found[0], holds)
         if around is not None:
             message = f"'{entry.id}' is {a(entry.kind)} of {kinds}, not of {around.type}"
             raise Problem("TypeError", named.tokens, message)
         message = f"nothing says which {kinds} has this {entry.id}"
         raise Problem("Incomplete", named.tokens, message, hint)
 
-    @staticmethod
-    def _of(named: grammar.Named, declared: Declaration) -> grammar.Named:
-        return replace(named, owner=grammar.Ref(named.tokens, declared))
+    def _of(self, named: grammar.Named, declared: Declaration, holds: Under) -> grammar.Named:
+        owner = grammar.Ref(named.tokens, declared)
+        self._check_inside(owner, holds)  # as if it were written
+        return replace(named, owner=owner)
+
+    def _term_owner(self, named: grammar.Named) -> Declaration | None:
+        """The entity that a defined term belongs to, when the sentence does not write it."""
+        owner = self._quietly(lambda: self.terms.find(named)).owner
+        return self.declared(owner) if owner is not None else None
 
     def _has(self, entry: Entry, declared: Declaration) -> bool:
         """Whether the type of an entity is one that has this attribute or measure."""
@@ -260,8 +278,8 @@ class Reader:
         if named.owner is not None:
             before.append(named.owner.declaration)
         elif named.entry is None:  # the term belongs to the entity of its definition
-            owner = self._quietly(lambda: self.terms.find(named)).owner
-            before += [self.declared(owner)] if owner is not None else []
+            owner = self._term_owner(named)
+            before += [owner] if owner is not None else []
         if tree.measure.over is not None and tree.measure.over.name is not None:
             before.append(tree.measure.over.name.declaration)
         if not before and self.place.entity is not None:
