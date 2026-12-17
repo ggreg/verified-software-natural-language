@@ -94,7 +94,7 @@ WORD_LISTS = ("modal", "rejected", "function", "fixed", "preposition")
 NAME = re.compile(r"[a-z][a-z0-9_]*(-[a-z][a-z0-9_]*)*")
 VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")
 VARIABLE = re.compile(r"[B-HJ-Z][0-9]*")  # SPEC.md 5.3
-DEEPEST = 32  # longest chain of `is`
+DEEPEST = 32  # longest chain of `is` or `requires`
 REFERENCE = re.compile(r"\{([^{}]*)\}")
 
 
@@ -311,6 +311,8 @@ class Vocabulary:
     def _load(self, name: str, version: str, path: tuple[str, ...]) -> None:
         if name in path:
             raise Cycle(f"modules require each other: {' -> '.join((*path, name))}")
+        if len(path) > DEEPEST:
+            raise InvalidModule(f"{name}: more than {DEEPEST} levels of 'requires'")
         loaded = self.modules.get(name)
         if loaded is not None:
             if loaded.version != version:

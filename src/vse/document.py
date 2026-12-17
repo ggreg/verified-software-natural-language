@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 
 from vse.diagnostics import Diagnostic, Span
@@ -19,8 +20,6 @@ from vse.layout import Item, Token
 from vse.modules import (
     SHIPPED,
     VARIABLE,
-    Collision,
-    Cycle,
     ModuleError,
     Vocabulary,
     parse_module,
@@ -110,25 +109,40 @@ def _unquoted(token: Token) -> str:
     return token.text[1:-1] if token.kind == "STRING" else token.text
 
 
-def _type_noun(vocabulary: Vocabulary, words: tuple[str, ...]) -> tuple[str, str] | None:
-    """(base form, role) of a type noun written at the start of an item or inside one."""
-    for candidate in (words, (words[0][0].lower() + words[0][1:], *words[1:])):
+def _type_noun(
+    vocabulary: Vocabulary, words: tuple[str, ...], starts: bool = True
+) -> tuple[str, str] | None:
+    """(base form, role) of a type noun. Only the first word of an item may be capitalized."""
+    lowered = (words[0][0].lower() + words[0][1:], *words[1:])
+    for candidate in (words, lowered) if starts else (words,):
         for term in vocabulary.terms.get(candidate, ()):
             if term.cls == "TYPE" and term.entry is not None:
                 return term.entry.id, term.role
     return None
 
 
-def _provider(words: tuple[str, ...]) -> tuple[str, str] | None:
-    """The shipped module, as name and version, that defines a type noun."""
-    text = " ".join(words)
-    wanted = {text, text[0].lower() + text[1:]}
-    for path in sorted(SHIPPED.glob("*.toml"), reverse=True):  # a newer version first
+@cache
+def _shipped_types() -> dict[str, tuple[str, str]]:
+    """Each written form of a type noun, with the name and version of its shipped module."""
+    out: dict[str, tuple[str, str]] = {}
+    for path in sorted(SHIPPED.glob("*.toml")):  # a newer version replaces an older one
         name, version = path.stem.rsplit("-", 1)
         for entry in parse_module(path.read_text(encoding="utf-8"), name, version).entries:
-            if entry.kind == "type" and wanted & {t for t, cls, _ in entry.forms()}:
-                return name, version
-    return None
+            if entry.kind == "type":
+                out.update({t: (name, version) for t, cls, _ in entry.forms() if cls == "TYPE"})
+    return out
+
+
+def _provider(words: tuple[str, ...]) -> tuple[str, str] | None:
+    """The shipped module that defines a type noun."""
+    text = " ".join(words)
+    table = _shipped_types()
+    return table.get(text) or table.get(text[0].lower() + text[1:])
+
+
+def _with_first(word: str, tokens: list[Token], end: str) -> str:
+    """The item with another first word, to suggest as a rewrite."""
+    return " ".join([word, *(t.text for t in tokens[1:])]) + end
 
 
 class _Builder:
@@ -137,6 +151,8 @@ class _Builder:
         self.directory = directory
         self.vocabulary = Vocabulary()
         self.diagnostics: list[Diagnostic] = []
+        self.failed: set[str] = set()  # modules whose import was reported
+        self.missing: set[str] = set()  # modules whose missing import was reported
 
     def report(
         self,
@@ -178,16 +194,21 @@ class _Builder:
     def _roots_and_imports(self, document: Document, ordered: list[Node]) -> None:
         sentences = [n for n in ordered if n.item.kind == "sentence"]
         main = "Profile" if self.layer == PROFILE else "System"
-        systems = [n for n in sentences if self._starts(n, main)]
-        imported: list[tuple[str, str]] = []
-        for node in sentences:
+        has_root = any(self._starts(n, main) for n in sentences)
+        seen_root = False
+        imports: list[Node] = []
+        for node in sentences:  # in document order
             tokens = node.item.tokens
             first = tokens[0].text
             if first in ROOTS and _named(tokens, 1):
+                seen_root = seen_root or first == main
                 self._root(document, node, main)
             elif first == "Import" and _named(tokens, 1):
-                after = not systems or node.item.line > systems[0].item.line
-                self._import(node, imported, after)
+                if self._import(node, seen_root or not has_root):
+                    imports.append(node)
+                else:
+                    self.failed.add(_unquoted(tokens[1]))
+        self._load(imports)
 
     @staticmethod
     def _starts(node: Node, word: str) -> bool:
@@ -198,11 +219,8 @@ class _Builder:
         word = tokens[0].text
         shape = f'{word} "N" for "S".' if word == "Profile" else f'{word} "N".'
         if word == "Profile":
-            fits = (
-                len(tokens) == 4
-                and tokens[2].text == "for"
-                and tokens[3].kind in ("STRING", "WORD")
-            )
+            target = self._target(tokens[2:])
+            fits = target is not None
         else:
             fits = len(tokens) == 2
         if not fits:
@@ -225,7 +243,7 @@ class _Builder:
             return
         node.kind, node.name = word, _unquoted(tokens[1])
         if word == "Profile":
-            node.target = _unquoted(tokens[3])
+            node.target = target
         if word == main:
             if document.root is not None:
                 line = document.root.item.line
@@ -238,33 +256,65 @@ class _Builder:
             document.root = node
         node.form = "root"
 
-    def _import(self, node: Node, imported: list[tuple[str, str]], after_root: bool) -> None:
+    def _target(self, tokens: list[Token]) -> str | None:
+        """The system after `for`: a quoted name, after its type noun or not, or a bare name."""
+        if len(tokens) < 2 or tokens[0].text != "for":
+            return None
+        words = [t for t in tokens[1:] if t.kind == "WORD"]
+        if tokens[-1].kind == "STRING" and len(words) == len(tokens) - 2:
+            return _unquoted(tokens[-1])
+        if len(words) != len(tokens) - 1:
+            return None
+        texts = [t.text for t in words]
+        texts = texts[1:] if texts[0] == "the" else texts
+        # A bare name is one that matches no vocabulary term (SPEC.md 5.3).
+        return None if not texts or tuple(texts) in self.vocabulary.terms else " ".join(texts)
+
+    def _import(self, node: Node, after_root: bool) -> bool:
+        """Check the form and the place of an Import sentence."""
         tokens = node.item.tokens
+        message = None
         if not (len(tokens) == 4 and tokens[2].text == "version" and tokens[3].kind == "STRING"):
-            self.report(
-                node, "NoParse", 'an Import sentence has the form: Import "module" version "0.4".'
-            )
-            return
-        if self.layer == PROFILE:
-            self.report(node, "NoParse", "a profile uses the imports of its specification")
-            return
-        if node.parent is not None:
-            self.report(node, "NoParse", "an Import sentence stands at the top level")
-            return
-        if not after_root:
-            self.report(node, "NoParse", "an Import sentence stands after the System sentence")
-            return
+            message = 'an Import sentence has the form: Import "module" version "0.4".'
+        elif self.layer == PROFILE:
+            message = "a profile uses the imports of its specification"
+        elif node.parent is not None:
+            message = "an Import sentence stands at the top level"
+        elif not after_root:
+            message = "an Import sentence stands after the System sentence"
+        if message is not None:
+            self.report(node, "NoParse", message)
+            return False
         node.kind, node.name, node.target = "Import", _unquoted(tokens[1]), _unquoted(tokens[3])
-        wanted = (node.name, node.target)
+        return True
+
+    def _load(self, imports: list[Node]) -> None:
+        """Load all imports together. When that fails, find the ones that cause it."""
+        pairs = [(n.name or "", n.target or "") for n in imports]
         try:
-            self.vocabulary = Vocabulary([*imported, wanted], self.directory)
-        except (Collision, Cycle) as error:
-            self.report(node, "Conflict", str(error))
-        except ModuleError as error:
-            self.report(node, "Incomplete", str(error))
+            self.vocabulary = Vocabulary(pairs, self.directory)
+        except ModuleError:
+            good: list[tuple[str, str]] = []
+            for node, pair in zip(imports, pairs, strict=True):
+                try:
+                    self.vocabulary = Vocabulary([*good, pair], self.directory)
+                except ModuleError as error:
+                    self._bad_import(node, pair, error)
+                else:
+                    good.append(pair)
+                    node.form = "import"
         else:
-            imported.append(wanted)
-            node.form = "import"
+            for node in imports:
+                node.form = "import"
+
+    def _bad_import(self, node: Node, pair: tuple[str, str], error: ModuleError) -> None:
+        self.failed.add(pair[0])
+        try:
+            Vocabulary([pair], self.directory)
+        except ModuleError:  # the module is unusable by itself
+            self.report(node, "Incomplete", str(error))
+        else:  # it contradicts an earlier import
+            self.report(node, "Conflict", str(error))
 
     # Headers ---------------------------------------------------------------------------
 
@@ -278,35 +328,43 @@ class _Builder:
         first = tokens[0].text
         node.name = _unquoted(tokens[len(words)]) if _named(tokens, len(words)) else None
         node.body = tokens[len(words) + 1 :] if node.name is not None else tokens[1:]
-        if first in HANDLERS and node.name is None or words[:1] in (["On"], ["Repeat"]):
+        if first in HANDLERS:
             self._handler(node, first)
-            return
-        if first in REMOVED and len(words) == 1:
+        elif len(words) > 1 and _type_noun(self.vocabulary, tuple(words)):
+            self._entity(node, tuple(words))
+        elif first in REMOVED:
             # The replacement decides what may stand inside, so one mistake is one diagnostic.
-            replacement = node.kind = REMOVED[first]
-            name = node.item.tokens[1].text if node.name is not None else '"N"'
+            node.kind = REMOVED[first]
+            self._bind(node, quiet=True)
+            self._removed(node, first, ":")
+        elif first in (*ROOTS, "Import"):
+            message = f"{first} is a sentence, not a block; end it with a period"
+            self.report(node, "NoParse", message)
+        elif first == "Note":
+            self.report(node, "NoParse", "a Note header has no name", "Note:")
+        elif first in SPECIFICATION_KINDS + PROFILE_KINDS:
+            self._kind(node, first, len(words) > 1)
+        else:
+            self._entity(node, tuple(words))
+
+    def _removed(self, node: Node, word: str, end: str) -> None:
+        new = REMOVED[word]
+        if (new in PROFILE_KINDS) == (self.layer == PROFILE):
+            hint = _with_first(new, node.item.tokens, end)
+        else:
+            suffix = ".eval.vse" if new in PROFILE_KINDS else ".vse"
+            hint = f"Write a block of kind {new} in a file whose name ends in {suffix}."
+        self.report(node, "NoParse", f"{word} is no longer a block kind; use {new}", hint)
+
+    def _kind(self, node: Node, kind: str, words_before_name: bool) -> None:
+        node.kind = kind
+        if node.name is None or words_before_name:
             self.report(
                 node,
                 "NoParse",
-                f"{first} is no longer a block kind; use {replacement}",
-                f"{replacement} {name}:",
+                f"a {kind} block needs a name in quotes after its kind",
+                f'{kind} "N":',
             )
-            self._bind(node, quiet=True)
-            return
-        if first in ROOTS and len(words) == 1 and node.name is not None:
-            self.report(
-                node, "NoParse", f"{first} is a sentence, not a block; end it with a period"
-            )
-            return
-        if len(words) == 1 and first in SPECIFICATION_KINDS + PROFILE_KINDS:
-            self._kind(node, first)
-            return
-        self._entity(node, tuple(words))
-
-    def _kind(self, node: Node, kind: str) -> None:
-        node.kind = kind
-        if node.name is None:
-            self.report(node, "NoParse", f"a {kind} block needs a name in quotes", f'{kind} "N":')
             return
         if kind == "Flow":
             if not self._bind(node):
@@ -346,7 +404,7 @@ class _Builder:
                 )
                 self.report(node, "NoParse", message, hint, at=rest)
             return False
-        found = _type_noun(self.vocabulary, tuple(texts[2:-1]))
+        found = _type_noun(self.vocabulary, tuple(texts[2:-1]), starts=False)
         node.variable = (found[0] if found else " ".join(texts[2:-1]), texts[-1])
         if found is None and not quiet:
             self._unknown_type(node, tuple(texts[2:-1]), rest[2:-1])
@@ -356,8 +414,13 @@ class _Builder:
     def _handler(self, node: Node, word: str) -> None:
         node.kind, node.name, node.body = word, None, node.item.tokens[1:]
         texts = [t.text for t in node.body]
+        flows = [a for a in node.ancestors() if a.kind == "Flow"]
         if self.layer == PROFILE:
-            self.report(node, "NoParse", f"{word} belongs in a Flow block of a specification")
+            if flows or self._in_bad_handler(node):
+                node.rejected = True  # the block around it is reported
+            else:
+                message = f"{word} belongs in a Flow block of a specification"
+                self.report(node, "NoParse", message)
             return
         if word == "Repeat" and (texts[:1] != ["until"] or len(texts) < 2):
             self.report(node, "NoParse", "a Repeat header has the form: Repeat until condition:")
@@ -365,9 +428,10 @@ class _Builder:
         if not texts:
             self.report(node, "NoParse", "an On header names an event: On cancellation of R:")
             return
-        flow = next((a for a in node.ancestors() if a.kind == "Flow"), None)
-        if flow is None:
-            if word == "Repeat":
+        if not flows:
+            if self._in_bad_handler(node):
+                node.rejected = True
+            elif word == "Repeat":
                 self.report(node, "NoParse", "a Repeat block stands inside a Flow block")
             else:
                 self.report(
@@ -377,20 +441,31 @@ class _Builder:
                     "Which flow does this event belong to? Nest the block in it.",
                 )
             return
-        bound = flow.variable[1] if flow.variable else None
-        for token in node.body:
-            if token.kind == "WORD" and VARIABLE.fullmatch(token.text) and token.text != bound:
-                self.report(
-                    node,
-                    "Incomplete",
-                    f"the enclosing flow does not bind the variable {token.text}",
-                    f"Flow {flow.item.tokens[1].text} for each request {token.text}:"
-                    if bound is None
-                    else f"Write {bound}, or bind {token.text} in the header of the flow.",
-                    at=[token],
-                )
-                return
+        if not any(flow.rejected for flow in flows):  # a wrong header may have lost its binding
+            bound = {flow.variable[1] for flow in flows if flow.variable}
+            for token in node.body:
+                if (
+                    token.kind == "WORD"
+                    and VARIABLE.fullmatch(token.text)
+                    and token.text not in bound
+                ):
+                    self._unbound(node, flows[0], bound, token)
+                    return
         node.form = "header"
+
+    @staticmethod
+    def _in_bad_handler(node: Node) -> bool:
+        return any(a.kind in HANDLERS and a.rejected for a in node.ancestors())
+
+    def _unbound(self, node: Node, flow: Node, bound: set[str], token: Token) -> None:
+        name = flow.item.tokens[1].text
+        if bound:
+            choices = " or ".join(sorted(bound))
+            hint = f"Write {choices}, or bind {token.text} in the header of the flow."
+        else:
+            hint = f"Flow {name} for each request {token.text}:"
+        message = f"the enclosing flow does not bind the variable {token.text}"
+        self.report(node, "Incomplete", message, hint, at=[token])
 
     def _entity(self, node: Node, words: tuple[str, ...]) -> None:
         """A header that declares an entity of a vocabulary type."""
@@ -430,8 +505,15 @@ class _Builder:
         provider = _provider(words)
         if provider is not None and provider[0] not in self.vocabulary.imported:
             name, version = provider
+            if name in self.failed or name in self.missing:
+                node.rejected = True  # the import is reported, once
+                return
+            self.missing.add(name)
             message = f"'{text}' is a type noun of module '{name}', which is not imported"
             hint = f'Import "{name}" version "{version}".'
+        elif self.failed - {name for name, _ in _shipped_types().values()}:
+            node.rejected = True  # an import that failed may define it
+            return
         else:
             message = f"'{text}' is not a block kind or a type noun of an imported module"
             hint = None
@@ -444,7 +526,10 @@ class _Builder:
         tokens = node.item.tokens
         node.body = tokens
         first = tokens[0].text
-        if first in ROOTS and len(tokens) == 1 or first == "Import":
+        texts = [t.text for t in tokens]
+        bare_root = first in ("System", "Reference") and len(tokens) <= 2
+        bare_root = bare_root or (first == "Profile" and (len(tokens) == 1 or "for" in texts))
+        if bare_root or first == "Import":
             self.report(node, "NoParse", f"{first} needs a name in quotes")
             return
         words = []
@@ -460,8 +545,11 @@ class _Builder:
                 node,
                 "NoParse",
                 f"{first} is a block kind; its name is followed by a colon and a body",
-                f"{first} {name.text}:",
+                _with_first(first, tokens, ":"),
             )
+            return
+        if len(words) == 1 and first in REMOVED:
+            self._removed(node, first, ":")
             return
         if self.layer == PROFILE:
             return  # a profile declares nothing, so this is a sentence about an entity

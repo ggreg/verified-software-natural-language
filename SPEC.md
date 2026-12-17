@@ -183,8 +183,8 @@ predicate   = VERB , object , { PREPOSITION , object } ;      (* S2 without its 
 - Roots and imports are not sentences of section 6. They have no force.
 - A file whose name ends in `.eval.vse` is a profile. Any other `.vse` file is a specification. Text that is not in a `.vse` file is a profile when it has a `Profile` sentence.
 - Roots and imports stand at the top level. A second `System` or `Profile` sentence is a `Conflict`. A text without one is a fragment: its items are checked, and it declares no system.
-- An import of an unknown or malformed module is `Incomplete`. An import that collides with an earlier one is a `Conflict`.
-- A type noun in a header that no imported module defines is `Incomplete`. So is an `On` block outside a flow, or one that names a variable its flow does not bind. Every other broken rule of this section is `NoParse`.
+- An import of a module that is unknown or cannot be used by itself is `Incomplete`. An import that contradicts an earlier one is a `Conflict`.
+- A type noun in a header that no imported module defines is `Incomplete`. So is an `On` block outside a flow, or one that names a variable that no flow around it binds. Every other broken rule of this section is `NoParse`.
 - Every header form is recognized from M1 on. A milestone gates sentence forms, not block kinds: a sentence of an M1 form is modeled in whatever block it stands.
 
 ### 5.3 Names, references and scope
@@ -545,7 +545,7 @@ The reference protocol for the inference example is `SPEC.html` L3. It is one pr
 
 ## 13. Diagnostics and conformance
 
-Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, `terms.json` gives the term classes of words from the 0.4 modules, and `golden.json` holds the reference calculations. Until M1 only the layout stage is checked. Accept files with model snapshots are added in M1.
+Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, `terms.json` gives the term classes of words from the 0.4 modules, and `golden.json` holds the reference calculations. The field `checked_by` of a reject case says which compiler stage decides it. The cases of sentence forms wait for their milestone. Accept files with model snapshots are added in M1.
 
 | Class | Condition | Example |
 |---|---|---|
