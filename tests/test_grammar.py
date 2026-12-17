@@ -91,14 +91,14 @@ def test_a_parse_covers_every_term_and_failure_says_where():
 
 @pytest.mark.parametrize("path", sorted(FORMS["files"]))
 def test_the_examples_parse_as_the_corpus_says(path):
-    """S1 and S16 sentences have one parse of that form. No other sentence has a parse."""
+    """S1, S6 and S16 sentences have one parse of that form. No other sentence has a parse."""
     result = compile_text((ROOT / path).read_text(encoding="utf-8"), ROOT / path)
     assert result.ok
     expected = {e["line"]: e["form"] for e in FORMS["files"][path]}
     built = 0
     for parsed in result.parsed:
         form = expected[parsed.sentence.node.item.line]
-        if form in ("S1", "S16"):
+        if form in ("S1", "S6", "S16"):
             built += 1
             assert parsed.tree.form == form and not parsed.pending
             # The stage reports a second parse. Check the count here without its help.
@@ -106,7 +106,7 @@ def test_the_examples_parse_as_the_corpus_says(path):
             assert len(parses(grammar.SENTENCE, source)) == 1
         else:
             assert parsed.tree is None and parsed.pending
-    assert built == sum(f in ("S1", "S16") for f in expected.values())
+    assert built == sum(f in ("S1", "S6", "S16") for f in expected.values())
     assert result.pending == len(result.parsed) - built
 
 

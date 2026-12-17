@@ -12,11 +12,15 @@ import json
 from pathlib import Path
 from typing import Any
 
-from vse.model import Entity, Model, Source, Value
-from vse.units import Quantity
+from vse.model import Entity, Expression, Model, Operation, Source, Total, Value
+from vse.units import Quantity, Unit
 
 VERSION = "0.1"
 SCHEMA = Path(__file__).parent / "schema" / f"model-{VERSION}.json"
+
+
+def _dimension(unit: Unit) -> list[list[Any]]:
+    return [[base.singular, power] for base, power in unit.dimension]
 
 
 def _quantity(quantity: Quantity) -> dict[str, Any]:
@@ -25,7 +29,7 @@ def _quantity(quantity: Quantity) -> dict[str, Any]:
         "numerator": str(quantity.value.numerator),
         "denominator": str(quantity.value.denominator),
         "unit": quantity.unit.symbol,
-        "dimension": [[base.singular, power] for base, power in quantity.unit.dimension],
+        "dimension": _dimension(quantity.unit),
         "nature": quantity.nature,
     }
 
@@ -34,6 +38,24 @@ def _value(value: Value) -> dict[str, Any]:
     if value.quantity is None:
         return {"symbol": value.symbol, "provenance": value.provenance}
     return {"quantity": _quantity(value.quantity), "provenance": value.provenance}
+
+
+def _expression(part: Expression) -> dict[str, Any]:
+    if isinstance(part, Value):
+        return _value(part)
+    if isinstance(part, Operation):
+        operands = [_expression(p) for p in part.operands]
+        return {"operator": part.operator, "operands": operands}
+    if isinstance(part, Total):
+        over = {
+            "qualifiers": [{"module": m, "kind": k, "name": n} for m, k, n in part.over.qualifiers],
+            "name": part.over.name,
+            "type": {"module": part.over.type[0], "name": part.over.type[1]},
+        }
+        return {"function": part.function, "of": _expression(part.operand), "over": over}
+    if part.kind == "definition":
+        return {"definition": part.target}
+    return {part.kind: {"module": part.module, "name": part.name}, "owner": part.owner}
 
 
 def _source(source: Source) -> dict[str, Any]:
@@ -87,6 +109,21 @@ def to_json(model: Model, sources: bool = True) -> dict[str, Any]:
                 a.source,
             )
             for a in model.attributes
+        ],
+        "definitions": [
+            node(
+                {
+                    "id": d.id,
+                    "term": d.term,
+                    "owner": d.owner,
+                    "expression": _expression(d.expression),
+                    "unit": d.unit.symbol,
+                    "dimension": _dimension(d.unit),
+                    "depends_on": list(d.depends_on),
+                },
+                d.source,
+            )
+            for d in model.definitions
         ],
         "scopes": [
             node(

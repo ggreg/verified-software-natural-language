@@ -344,6 +344,7 @@ class Vocabulary:
         self.terms: dict[tuple[str, ...], tuple[Term, ...]] = {}
         self._add_terms()
         self.registry = self._registry(self.imported)
+        self._value_units: dict[tuple[str, str], Unit] = {}
         self._check_values()
         self.longest = max(len(words) for words in self.terms)
 
@@ -527,9 +528,12 @@ class Vocabulary:
     def value_unit(self, entry: Entry) -> Unit:
         """The unit of an attribute or a measure. Its module may name units this file cannot."""
         value = entry.fields["value"]
-        return (
-            ONE if value == "number" else self._units_of(self.modules[entry.module]).lookup(value)
-        )
+        if value == "number":
+            return ONE
+        key = (entry.module, value)
+        if key not in self._value_units:
+            self._value_units[key] = self._units_of(self.modules[entry.module]).lookup(value)
+        return self._value_units[key]
 
     def _units_of(self, module: Module) -> Registry:
         """The units that the entries of one module may name."""

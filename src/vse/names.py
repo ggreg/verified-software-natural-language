@@ -39,6 +39,7 @@ class Names:
     defined: dict[Words, Node] = field(default_factory=dict)  # terms of S6 sentences
     bare: dict[Words, list[Declaration]] = field(default_factory=dict)  # by the words of a name
     conflicting: set[str] = field(default_factory=set)  # names reported as being a term too
+    refused: set[int] = field(default_factory=set)  # definitions reported here, by node identity
     uncertain: set[str] = field(default_factory=set)  # names whose declaration was rejected
 
     def add(self, declaration: Declaration) -> None:
@@ -148,6 +149,7 @@ def _define(
     if taken or words in names.bare:
         what = describe(taken[0]) if taken else f'the name "{" ".join(words)}"'
         message = f"'{' '.join(words)}' is already defined as {what}"
+        names.refused.add(id(node))
         diagnostics.append(Diagnostic("Conflict", span_of(left), message))
         return
     names.defined.setdefault(words, node)
