@@ -7,13 +7,13 @@ before its declaration. A declaration introduces a name in quotes. The left side
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from vse.diagnostics import Diagnostic
 from vse.document import Document, Node, span_of
 from vse.layout import Token
-from vse.modules import Term, Vocabulary, split_words
+from vse.modules import VARIABLE, Term, Vocabulary, shipped_terms, split_words
+from vse.units import NUMBER_WORDS
 
 Words = tuple[str, ...]
 
@@ -75,7 +75,7 @@ def collect(
         names.uncertain |= source.uncertain
     nodes = list(document.walk())
     for node in nodes:
-        if node.form in ("root", "header", "declaration") and node.name and node.kind:
+        if node.form in ("root", "header", "declaration") and node.name is not None and node.kind:
             _declare(names, document.vocabulary, node, diagnostics)
         elif node.rejected and node.name:
             names.uncertain.add(node.name)
@@ -92,14 +92,23 @@ def _declare(
     # A block kind names a type in lower case. A type noun keeps its form: `GPU`.
     declared = Declaration(kind if node.vocabulary_type else kind.lower(), node.name or "", node)
     quoted = next(t for t in node.item.tokens if t.kind == "STRING")
+    if not declared.name.strip():
+        diagnostics.append(Diagnostic("NoParse", span_of([quoted]), "a name cannot be empty"))
+        return
     same = [d for d in names.declarations.get(declared.name, ()) if d.type == declared.type]
-    readings = vocabulary.terms.get(split_words(declared.name), ())
     if same:
         message = f"{declared.type} {quoted.text} is already declared on line {same[0].line}"
         diagnostics.append(Diagnostic("Conflict", span_of([quoted]), message))
         return
-    if readings:
-        message = f"the name {quoted.text} is also {describe(readings[0])}"
+    words = split_words(declared.name)
+    readings = vocabulary.terms.get(words, ())
+    what = describe(readings[0]) if readings else None
+    if what is None and vocabulary.registry.is_core(words):
+        what = "a core unit"
+    if what is None and len(words) == 1 and words[0] in NUMBER_WORDS:
+        what = "a number word"
+    if what is not None:
+        message = f"the name {quoted.text} is also {what}"
         hint = "Choose a name that is not a term of the vocabulary."
         diagnostics.append(Diagnostic("Conflict", span_of([quoted]), message, hint))
     names.add(declared)
@@ -108,7 +117,11 @@ def _declare(
 def _define(
     names: Names, vocabulary: Vocabulary, node: Node, diagnostics: list[Diagnostic]
 ) -> None:
-    """Record the term before `equals`, without `the` and without its owner."""
+    """Record the term before `equals`, without `the` and without its owner.
+
+    A left side that cannot be a definition is left alone. Term recognition then reads it as
+    ordinary words and reports what is wrong with them.
+    """
     tokens = node.item.tokens
     at = next((i for i, t in enumerate(tokens) if t.text == "equals"), 0)
     left = tokens[:at]
@@ -118,22 +131,38 @@ def _define(
         if token.text == "of" and i > 0 and _is_reference(left[i + 1 :], names, vocabulary):
             left = left[:i]
             break
-    if not left or any(t.kind != "WORD" for t in left):
+    if not left or any(t.kind != "WORD" or VARIABLE.fullmatch(t.text) for t in left):
         return
     words = tuple(t.text for t in left)
     words = lowered(words) if left[0] is tokens[0] else words
-    if any(t.cls == "FUNCTION" for t in vocabulary.terms.get(words[:1], ())):
-        return  # "If X equals Y, ..." is not a definition
-    readings = vocabulary.terms.get(words, ())
-    if readings:
-        message = f"'{' '.join(words)}' is already defined as {describe(readings[0])}"
+    for word in words:  # "If X equals Y, ..." is not a definition, nor is "Release it when ..."
+        roles = {t.role for t in vocabulary.terms.get((word,), ()) if t.cls == "FUNCTION"}
+        if roles & {"function", "modal"}:
+            return
+    if words in shipped_terms() and shipped_terms()[words][0] not in vocabulary.imported:
+        return
+    # A term stands where an attribute or a measure can, so it cannot share their words.
+    taken = [t for t in vocabulary.terms.get(words, ()) if t.cls in _SAME_PLACE]
+    if taken or words in names.bare:
+        what = describe(taken[0]) if taken else f'the name "{" ".join(words)}"'
+        message = f"'{' '.join(words)}' is already defined as {what}"
         diagnostics.append(Diagnostic("Conflict", span_of(left), message))
         return
     names.defined.setdefault(words, node)
 
 
-def _is_reference(tokens: Iterable[Token], names: Names, vocabulary: Vocabulary) -> bool:
-    tokens = list(tokens)
+_SAME_PLACE = ("ATTRIBUTE", "MEASURE", "AGGREGATE", "FUNCTION")
+
+
+def looks_like_a_name(word: str) -> bool:
+    """SPEC.md 5.3: a capital letter or a digit marks a word as a name."""
+    return any(c.isupper() or c.isdigit() for c in word)
+
+
+def _is_reference(tokens: list[Token], names: Names, vocabulary: Vocabulary) -> bool:
+    """Whether the words after `of` name an owner, declared or not."""
+    if tokens and tokens[0].text == "the":
+        tokens = tokens[1:]
     if not tokens:
         return False
     words = tuple(t.text for t in tokens if t.kind == "WORD")
@@ -141,4 +170,6 @@ def _is_reference(tokens: Iterable[Token], names: Names, vocabulary: Vocabulary)
         return not words or any(t.cls == "TYPE" for t in vocabulary.terms.get(words, ()))
     if len(words) != len(tokens):
         return False
-    return (words[1:] if words[0] == "the" else words) in names.bare
+    if words in names.bare:
+        return True
+    return len(words) == 1 and words not in vocabulary.terms and looks_like_a_name(words[0])

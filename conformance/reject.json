@@ -96,7 +96,7 @@
       "id": "should",
       "text": "Under Interactive, latency should be fast.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.1, rejected words",
+      "rule": "SPEC.md 5.3, unknown word; 6.1 from #39",
       "checked_by": "terms",
       "source": "SPEC.html L1",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent.",
@@ -156,7 +156,7 @@
       "id": "no-threshold",
       "text": "Performance must not regress.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.3, no sentence form has a measure without a comparator and quantity",
+      "rule": "SPEC.md 5.3, unknown word",
       "checked_by": "terms",
       "source": "SPEC.html §10",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
@@ -226,7 +226,7 @@
       "id": "improve",
       "text": "Improve caching.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.3, matches no sentence form",
+      "rule": "SPEC.md 5.3, unknown word",
       "checked_by": "terms",
       "source": "SPEC.html §10",
       "message": "'Improve' is not a word",
@@ -236,7 +236,7 @@
       "id": "scale-when-overloaded",
       "text": "Scale when overloaded.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.3, matches no sentence form",
+      "rule": "SPEC.md 5.3, unknown word",
       "checked_by": "terms",
       "source": "SPEC.html §10",
       "message": "'Scale' is not a word",
@@ -246,7 +246,7 @@
       "id": "in-parallel",
       "text": "Requests execute in parallel.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.3, matches no sentence form",
+      "rule": "SPEC.md 5.3, unknown word",
       "checked_by": "terms",
       "source": "SPEC.html §10",
       "message": "'parallel' is not a word",
@@ -363,7 +363,7 @@
       "rule": "SPEC.md 5.3",
       "checked_by": "terms",
       "source": "new",
-      "message": "is a workload, not a request class",
+      "message": "is declared as workload, not as request class",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
@@ -414,6 +414,36 @@
       "checked_by": "terms",
       "source": "new",
       "message": "term of module 'performance'"
+    },
+    {
+      "id": "empty-name",
+      "text": "Pool \"\":\n  Contains 2 workers.",
+      "class": "NoParse",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "a name cannot be empty",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "term-that-is-an-attribute",
+      "text": "The layer count equals 5.",
+      "class": "Conflict",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "already defined as attribute",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "undeclared-owner-of-a-definition",
+      "text": "The wasted share of Mox equals 5.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "Mox is not declared",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     }
   ]
 }

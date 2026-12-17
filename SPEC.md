@@ -118,7 +118,7 @@ A project has four layers. Each has one owner and one kind of file.
 | Specification | The system's entities and requirements. | `*.vse` | Reviewer approval. |
 | Evaluation profile | Measurement protocol, experiments, baselines, bindings to real observations. | `*.eval.vse` | Reviewer approval of the method. Never changes what a requirement means. |
 
-The specification of a profile `x.eval.vse` is `x.vse` in the same directory. The `Profile` sentence must name its system. When the file is missing or declares another system, the profile is `Incomplete`.
+The specification of a profile `x.eval.vse` is `x.vse` in the same directory. The `Profile` sentence must name its system. When the file is missing or declares another system, the profile is `Incomplete`. A profile that uses a term of an unimported module needs the import in its specification.
 
 ### 5.2 Block kinds
 
@@ -197,7 +197,7 @@ Status: **Frozen**.
 - A reference is the quoted name, or the bare name when it is a single word that matches no vocabulary term (`ProductionMix`). A multi-word name may be referenced bare with an optional leading "the" (`the Session Store`). A reference may follow the type noun of what it names: `request class "Interactive"`.
 - Term recognition is longest-match over declared names and vocabulary terms. A declaration whose words equal an existing term or function-word sequence is rejected. If two terms of one class (section 6.4) and equal length match at one position, the reference is ambiguous and the sentence is rejected. Terms of different classes may share their words. The sentence form decides which class a position takes.
 - A word that belongs to no term and no name is one of three things. A term of a 0.4 module that is not imported is `Incomplete`. A word that looks like a name, with a capital letter or a digit, is an undeclared reference and `Incomplete`. The capital that starts a sentence does not count. Any other word is not VSE: `NoParse`.
-- A name that is declared twice for one type, or whose words equal a term, is a `Conflict`. A name that several types share needs its type noun before it. Without one the reference is `Ambiguous`.
+- A name that is declared twice for one type, or whose words equal a term, a unit or a number word, is a `Conflict`. So is an `equals` sentence whose left side is already a name, an attribute, a measure or an aggregate. An empty name is `NoParse`. A name that several types share needs its type noun before it. Every block kind is a type noun of `core`: `flow "Generate"`. Without one the reference is `Ambiguous`.
 - A variable is one capital letter with optional digits (`R`, `R2`). `A` and `I` are English words and cannot be variables. A variable is bound by a header or a quantifier and visible only inside that block or sentence.
 - A nested item inherits the subject, workload and conditions of its enclosing block unless it narrows them explicitly.
 - A pronoun (`it`, `its`, `that`, `they`) refers to an entity named earlier in the same sentence, or to the subject of the enclosing block when the sentence names none before it. If more than one earlier entity has a compatible type, the sentence is rejected.

@@ -16,7 +16,6 @@ clock = { plural = "clocks", definition = "The source of the instants that a mea
 window = { plural = "windows", definition = "An interval of time in which events count." }
 "event window" = { plural = "event windows", is = "window", definition = "A {window} that counts an event by the instant at which it happens." }
 "half-open window" = { plural = "half-open windows", is = "window", definition = "A {window} that contains its start and not its end." }
-measurement = { plural = "measurements", definition = "The observation of samples under stated conditions." }
 "measurement method" = { plural = "measurement methods", definition = "The clock, the windows and the estimators of a {measurement}." }
 comparison = { plural = "comparisons", definition = "A statement about the difference of two results." }
 run = { plural = "runs", definition = "One {execution} of a {workload} under one {configuration}." }

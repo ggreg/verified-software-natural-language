@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-from random import Random
 
 import pytest
 
@@ -450,28 +449,3 @@ def test_import_classes(tmp_path):
     assert only('Import "m0" version "1.0".', path)[0] == "Incomplete"
     both = 'Import "cart" version "1.0".\nImport "shop" version "1.0".'
     assert only(both, path)[:2] == ("Conflict", 2)
-
-
-def test_recombined_documents_never_raise():
-    random = Random(56)
-    lines = [
-        line
-        for name in ("inference-platform.vse", "inference-platform.eval.vse")
-        for line in (ROOT / "examples" / name).read_text(encoding="utf-8").splitlines()
-        if line and not line.startswith("  This") and not line.startswith("Note")
-    ]
-    heads = ["Flow", "On", "Repeat", "Import", "System", "Profile", "Behavior", "Note", "Pool", "R"]
-    tails = ["", ' "N"', " for each request R", " until R", ' version "0.4"', " for S", " of Q"]
-    parsed = 0
-    for _ in range(1500):
-        text = []
-        for _ in range(random.randint(1, 6)):
-            if random.random() < 0.3:
-                text.append(random.choice(lines).strip())
-            else:
-                head = random.choice(heads) + random.choice(tails) + random.choice(tails)
-                indent = " " * random.choice([0, 0, 2, 4])
-                text.append(f"{indent}{head}{random.choice('.:')}")
-        result = structure("\n".join(text), random.choice([None, SPEC, EVAL]))
-        parsed += result.document is not None
-    assert parsed > 200

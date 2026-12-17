@@ -35,7 +35,8 @@ def compile_text(text: str, path: Path | None = None) -> Result:
     """Run every stage on one document. Never raises for a problem in the document.
 
     The path decides the layer (SPEC.md 5.1), where user modules are found (section 9) and,
-    for a profile, where its specification is.
+    for a profile, where its specification is. The sentences of a profile without a path are
+    not checked against names and vocabulary.
     """
     try:
         items = layout.parse(text)
@@ -50,6 +51,8 @@ def compile_text(text: str, path: Path | None = None) -> Result:
             diagnostics.append(problem)
         if specification is not None:
             structure.vocabulary = specification.document.vocabulary
+            structure.failed |= specification.document.failed
+            structure.missing |= specification.document.missing
     declared, found = names.collect(structure, specification.names if specification else None)
     diagnostics += found
     # A profile without its specification lacks names and vocabulary. Do not report them.
@@ -62,24 +65,41 @@ def compile_text(text: str, path: Path | None = None) -> Result:
 def _specification(
     profile: document.Document, path: Path | None
 ) -> tuple[Result | None, Diagnostic | None]:
-    """The specification of `x.eval.vse` is `x.vse` in the same directory (SPEC.md 5.1)."""
-    if path is None or profile.root is None:
+    """The specification of `x.eval.vse` is `x.vse` in the same directory (SPEC.md 5.1).
+
+    A profile without a Profile sentence is a fragment. It is read with the same file. Without
+    a path there is no file to read, and the caller checks the structure only.
+    """
+    if path is None or not profile.nodes:
         return None, None
-    at = document.span_of(profile.root.item.tokens)
+    root = profile.root
+    broken = any(
+        n.rejected and n.item.tokens[:1] and n.item.tokens[0].text == "Profile"
+        for n in profile.nodes
+    )
+    at = document.span_of((root or profile.nodes[0]).item.tokens)
+
+    def problem(message: str, hint: str | None = None) -> tuple[None, Diagnostic | None]:
+        if broken:  # the Profile sentence itself is reported
+            return None, None
+        return None, Diagnostic("Incomplete", at, message, hint)
+
     source = path.with_name(path.name.removesuffix(".eval.vse") + ".vse")
+    if source.name.endswith(".eval.vse"):
+        return problem(f"{source.name} is a profile, not the specification of this one")
     try:
         result = compile_text(source.read_text(encoding="utf-8"), source)
-    except (OSError, UnicodeDecodeError):
-        message = f"the specification of this profile is not found: {source.name} cannot be read"
-        return None, Diagnostic("Incomplete", at, message)
+    except (OSError, ValueError):  # ValueError: not UTF-8
+        return problem(
+            f"the specification of this profile is not found: {source.name} cannot be read"
+        )
     if result.document is None:
-        message = f"the specification in {source.name} has a layout error"
-        return None, Diagnostic("Incomplete", at, message, f"Run: vse check {source.name}")
-    root = result.document.root
-    if root is None or root.name != profile.root.target:
-        declared = f'System "{root.name}"' if root is not None else "no System"
-        message = f'{source.name} declares {declared}, not System "{profile.root.target}"'
-        return None, Diagnostic("Incomplete", at, message)
+        hint = f"Run: vse check {source.name}"
+        return problem(f"the specification in {source.name} has a layout error", hint)
+    system = result.document.root
+    if root is not None and (system is None or system.name != root.target):
+        declared = f'System "{system.name}"' if system is not None else "no System"
+        return problem(f'{source.name} declares {declared}, not System "{root.target}"')
     return result, None
 
 

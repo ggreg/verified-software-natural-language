@@ -550,6 +550,7 @@ class _Builder:
             return
         name = tokens[len(words)]
         if len(words) == 1 and first in SPECIFICATION_KINDS + PROFILE_KINDS:
+            node.name = _unquoted(name)  # so that its uses are not reported again
             self.report(
                 node,
                 "NoParse",
@@ -565,6 +566,7 @@ class _Builder:
         found = _type_noun(self.vocabulary, tuple(words))
         if found is None:
             if _provider(tuple(words)) is not None:
+                node.name = _unquoted(name)
                 self._unknown_type(node, tuple(words), tokens[: len(words)])
             return
         if found[1] == "plural":

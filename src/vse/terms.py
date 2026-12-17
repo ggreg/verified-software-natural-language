@@ -9,16 +9,17 @@ nothing defines, a reference without a declaration, an unbound variable.
 from __future__ import annotations
 
 import difflib
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from functools import cache
 
 from vse.diagnostics import Diagnostic
-from vse.document import Document, Node, span_of
+from vse.document import PROFILE, Document, Node, span_of
 from vse.layout import Token
-from vse.modules import VARIABLE, Entry, Term, Vocabulary, shipped_modules
-from vse.names import Declaration, Names, Words, lowered
+from vse.modules import VARIABLE, Entry, Term, Vocabulary, shipped_terms
+from vse.names import Declaration, Names, looks_like_a_name, lowered
 from vse.units import NUMBER_WORDS, Unit
 
+SUGGESTIONS = 20  # for each document; comparing a name with every other one is slow
 QUANTIFIERS = ("every", "each", "any", "a", "an", "no")
 
 
@@ -61,24 +62,16 @@ class Sentence:
     complete: bool = True  # False when a diagnostic was reported for it
 
 
-@cache
-def _shipped_terms() -> dict[Words, tuple[str, str]]:
-    """The words of every shipped term, with the module and version that defines it."""
-    return {
-        tuple(text.split(" ")): (module.name, module.version)
-        for module in shipped_modules()
-        for entry in module.entries
-        for text, _, _ in entry.forms()
-    }
-
-
 class Recognizer:
     def __init__(self, document: Document, names: Names, known: bool = True) -> None:
         """`known` is False when names or vocabulary may be missing, as in a lone profile."""
         self.document = document
         self.vocabulary: Vocabulary = document.vocabulary
         self.names = names
-        self.known = known and not document.failed_user_modules
+        self.known = known
+        # A module that failed to load may define any word. It defines no names or variables.
+        self.words_known = known and not document.failed_user_modules
+        self.suggestions = 0
         self.longest = max(self.vocabulary.longest, names.longest)
         self.reported = set(document.missing) | document.failed
         self.unbound = True  # whether to report unbound variables in the current sentence
@@ -94,6 +87,7 @@ class Recognizer:
             ):
                 continue
             out.append(self.sentence(node))
+        self.document.missing |= self.reported - self.document.failed
         return out
 
     def sentence(self, node: Node) -> Sentence:
@@ -137,8 +131,8 @@ class Recognizer:
                 readings = [r for r in readings if r.cls != "UNIT"]
             if readings:
                 term = Recognized(run, tuple(readings))
-                return term, self._ambiguous(term)
-        return Recognized((token,), ()), self._unknown(tokens, at, start)
+                return term, self._ambiguous(term, before)
+        return Recognized((token,), ()), self._unknown(tokens, at, start, before)
 
     def _readings(
         self, run: tuple[Token, ...], start: bool, before: list[Recognized], bound: set[str]
@@ -200,12 +194,22 @@ class Recognizer:
     def _of_type(
         self, declarations: list[Declaration], before: list[Recognized]
     ) -> list[Declaration]:
-        """Keep those of the type noun right before the name: `request class "Interactive"`."""
-        noun = before[-1].reading("TYPE") if before else None
+        """Keep those of the type noun right before the name: `request class "Interactive"`.
+
+        A word that is also a verb may be one here: `Every tenant must use "KVFabric"`. The
+        sentence form decides that, so nothing is dropped.
+        """
+        noun = self._noun(before)
         if noun is None:
             return declarations
-        wanted = noun.entries[0]
-        return [d for d in declarations if self._is_a(d.type, wanted)]
+        return [d for d in declarations if self._is_a(d.type, noun)]
+
+    @staticmethod
+    def _noun(before: list[Recognized]) -> Entry | None:
+        if not before or before[-1].classes & {"VERB", "VERB-BASE"}:
+            return None
+        noun = before[-1].reading("TYPE")
+        return noun.entries[0] if noun is not None else None
 
     def _is_a(self, declared: str, wanted: Entry) -> bool:
         if declared == wanted.id:
@@ -221,27 +225,41 @@ class Recognizer:
         fitting = self._of_type(declared, before)
         term = Recognized((token,), (Reading("REF", "quoted", declarations=tuple(fitting)),))
         if fitting:
-            return term, self._ambiguous(term)
+            return term, self._ambiguous(term, before)
         if not self.known:
             return term, _Problem("quiet")
         if declared:
-            noun = before[-1].text
-            message = f"{token.text} is a {declared[0].type}, not a {noun}"
-            return term, _Problem("Incomplete", (token,), message)
+            return term, self._other_type((token,), declared, before)
         return term, self._undeclared(token, name)
+
+    def _other_type(
+        self, run: tuple[Token, ...], declared: list[Declaration], before: list[Recognized]
+    ) -> _Problem:
+        noun = self._noun(before)
+        text = " ".join(t.text for t in run)
+        message = f"{text} is declared as {declared[0].type}, not as {noun.id if noun else '?'}"
+        return _Problem("Incomplete", run, message)
 
     def _undeclared(self, token: Token, name: str) -> _Problem:
         if name in self.names.uncertain:
             return _Problem("quiet")  # its declaration is reported
-        close = difflib.get_close_matches(name, self.names.declarations, n=1)
+        close = self._close(name, self.names.declarations, 0.6)
         hint = f'Did you mean "{close[0]}"?' if close else f"Where is {token.text} declared?"
         return _Problem("Incomplete", (token,), f"{token.text} is not declared", hint)
 
-    def _ambiguous(self, term: Recognized) -> _Problem | None:
+    def _close(self, word: str, known: Iterable[str], cutoff: float) -> list[str]:
+        self.suggestions += 1
+        if self.suggestions > SUGGESTIONS:
+            return []
+        return difflib.get_close_matches(word, known, n=1, cutoff=cutoff)
+
+    def _ambiguous(self, term: Recognized, before: list[Recognized]) -> _Problem | None:
         """A name with several declarations, when the term can be nothing but a reference."""
         reference = term.reading("REF")
         if reference is None or len(reference.declarations) < 2 or len(term.readings) > 1:
             return None
+        if before and "TYPE" in before[-1].classes and self._noun(before) is None:
+            return None  # a noun or a verb stands before it; the sentence form decides
         places = " and ".join(f"{d.type} (line {d.line})" for d in reference.declarations)
         first = reference.declarations[0]
         return _Problem(
@@ -253,10 +271,17 @@ class Recognizer:
 
     # Unknown words ---------------------------------------------------------------------
 
-    def _unknown(self, tokens: list[Token], at: int, start: bool) -> _Problem:
+    def _unknown(
+        self, tokens: list[Token], at: int, start: bool, before: list[Recognized]
+    ) -> _Problem:
         token = tokens[at]
         if not self.known:
             return _Problem("quiet")
+        for length in range(min(self.names.longest, len(tokens) - at), 0, -1):
+            run = tuple(tokens[at : at + length])
+            declared = self.names.bare.get(tuple(t.text for t in run))
+            if declared:  # a declared name that the type noun before it does not fit
+                return self._other_type(run, declared, before)
         provider = self._provider(tokens, at, start)
         if provider is not None:
             run, name, version = provider
@@ -265,34 +290,44 @@ class Recognizer:
             self.reported.add(name)
             text = " ".join(t.text for t in run)
             message = f"'{text}' is a term of module '{name}', which is not imported"
-            return _Problem("Incomplete", run, message, f'Import "{name}" version "{version}".')
-        if VARIABLE.fullmatch(token.text) and not self.unbound:
-            return _Problem("quiet")
+            hint = f'Import "{name}" version "{version}".'
+            if self.document.layer == PROFILE:
+                hint = f"Add to the specification of this profile: {hint}"
+            return _Problem("Incomplete", run, message, hint)
         if VARIABLE.fullmatch(token.text):
+            if not self.unbound:
+                return _Problem("quiet")
             message = f"the variable {token.text} is not bound"
             hint = "Bind it in the header of a flow, or with a quantifier: every request R."
             return _Problem("Incomplete", (token,), message, hint)
-        inner = token.text[1:] if start else token.text
-        if any(c.isupper() or c.isdigit() for c in inner):
+        if not self.words_known:
+            return _Problem("quiet")
+        if looks_like_a_name(token.text[1:] if start else token.text):
             return self._undeclared(token, token.text)
         message = f"'{token.text}' is not a word of VSE, a term of an imported module or a name"
         words = {" ".join(w) for w in self.vocabulary.terms if len(w) == 1}
-        close = difflib.get_close_matches(token.text.lower(), words, n=1, cutoff=0.85)
-        return _Problem(
-            "NoParse", (token,), message, f"Did you mean '{close[0]}'?" if close else None
-        )
+        close = self._close(token.text.lower(), words, 0.85)
+        hint = f"Did you mean '{close[0]}'?" if close else None
+        return _Problem("NoParse", (token,), message, hint)
 
     def _provider(
         self, tokens: list[Token], at: int, start: bool
     ) -> tuple[tuple[Token, ...], str, str] | None:
-        """The longest term of a shipped module that begins here and is not imported."""
-        shipped = _shipped_terms()
-        for length in range(min(8, len(tokens) - at), 0, -1):
-            run = tuple(tokens[at : at + length])
-            words = tuple(t.text for t in run)
-            for form in (words, lowered(words)) if start else (words,):
-                if form in shipped and shipped[form][0] not in self.vocabulary.imported:
-                    return run, *shipped[form]
+        """The longest term that covers this word, of a shipped module that is not imported.
+
+        It may begin earlier: `request` is a term of core, `request class` is not.
+        """
+        shipped = shipped_terms()
+        for length in range(8, 0, -1):
+            for first in range(max(0, at - length + 1), at + 1):
+                run = tuple(tokens[first : first + length])
+                if len(run) < length:
+                    continue
+                words = tuple(t.text for t in run)
+                starts = first == 0 and (start or first < at)
+                for form in (words, lowered(words)) if starts else (words,):
+                    if form in shipped and shipped[form][0] not in self.vocabulary.imported:
+                        return run, *shipped[form]
         return None
 
 

@@ -290,6 +290,17 @@ def shipped_modules() -> tuple[Module, ...]:
     return tuple(out)
 
 
+@cache
+def shipped_terms() -> dict[tuple[str, ...], tuple[str, str]]:
+    """The words of every shipped term, with the name and version of its module."""
+    return {
+        tuple(text.split(" ")): (module.name, module.version)
+        for module in shipped_modules()
+        for entry in module.entries
+        for text, _, _ in entry.forms()
+    }
+
+
 class Vocabulary:
     """The terms of `core` and the imported modules.
 

@@ -1,7 +1,9 @@
 """Names and term recognition: SPEC.md section 5.3, issue #33."""
 
 import json
+import time
 from pathlib import Path
+from random import Random
 
 import pytest
 
@@ -143,7 +145,7 @@ def test_the_type_noun_selects_among_declarations():
     assert found.suggestion == 'Write the type noun first: workload "ProductionMix".'
     (declaration,) = last('Applies to queue "ProductionMix".', both)[2].reading("REF").declarations
     assert declaration.type == "queue"
-    assert "not a worker" in problem('Applies to worker "ProductionMix".', both).message
+    assert "not as worker" in problem('Applies to worker "ProductionMix".', both).message
 
 
 def test_a_more_general_type_noun_also_selects():
@@ -269,3 +271,214 @@ def test_a_specification_does_not_see_the_names_of_a_profile(tmp_path, capsys):
     (tmp_path / "x.vse").write_text(SPEC + 'Applies to "B".\n', encoding="utf-8")
     assert main(["check", str(tmp_path / "x.vse")]) == 1
     assert '"B" is not declared' in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# Findings of the review of pull request 58
+
+SPEC_PATH = Path("nowhere") / "a.vse"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Every tenant must use {}.",
+        "Every policy requests {}.",
+        "Every worker transfers {}.",
+        "Every queue orders {}.",
+    ],
+)
+def test_a_verb_that_is_also_a_noun_does_not_filter_the_name(text):
+    for name in ('"Session Store"', "Session Store"):
+        assert last(text.format(name))[-1].reading("REF").declarations[0].type == "pool"
+
+
+@pytest.mark.parametrize(
+    ("text", "cls", "word"),
+    [
+        ("Gizmos explode if load equals 5.", "NoParse", "Gizmos"),
+        ("Release R when load equals 5.", "Incomplete", "variable R"),
+        ("The wasted share of Mox equals 5.", "Incomplete", "Mox"),
+        ("R equals 5.", "Incomplete", "variable R"),
+        ('The wasted share of "Mox" equals 5.', "Incomplete", "Mox"),
+    ],
+)
+def test_equals_hides_nothing(text, cls, word):
+    found = problem(text)
+    assert found.cls == cls and word in found.message
+
+
+def test_a_definition_of_an_unimported_term():
+    assert "module 'performance'" in problem("The goodput equals 5.", "").message
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The low watermark equals 5.",
+        "The mean wasted share equals 5.",
+        'The wasted share of the workload "ProductionMix" equals 5.',
+        'The wasted share of workload "ProductionMix" equals 5.',
+        "The wasted share of the Session Store equals 5.",
+        "The share equals 5.",
+    ],
+)
+def test_valid_definitions(text):
+    assert any("TERM" in t.classes for t in last(text))
+
+
+def test_a_failed_module_hides_only_words():
+    start = 'Import "games" version "1.0".\n'
+    found = compile_text(f'{start}Players use gizmos.\nStart "Nope".\nRelease Q.').diagnostics
+    assert [d.span.line for d in found] == [1, 3, 4]
+
+
+def test_a_bare_name_of_another_type():
+    found = problem("Applies to worker Session Store.")
+    assert found.message == "Session Store is declared as pool, not as worker"
+    assert (found.span.column, found.span.end_column) == (19, 32)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["Flow", "Concurrency", "Dependency", "Invariant", "Liveness", "Regression", "Termination",
+     "Policy", "Scenario", "Contract", "Workload"],
+)  # fmt: skip
+def test_the_ambiguity_suggestion_works_for_every_kind(kind):
+    world = f'{WORLD}{kind} "Z":\n  Contains 2 workers.\nQueue "Z":\n  Hold 5 requests.\n'
+    found = problem('Applies to "Z".', world)
+    assert found.cls == "Ambiguous"
+    phrase = found.suggestion.removeprefix("Write the type noun first: ")
+    reference = last(f"Applies to {phrase}", world)[-2 if phrase.endswith(".") else -1]
+    assert compile_text(f"{world}Applies to {phrase}").ok, reference
+
+
+def test_one_wrong_declaration_is_one_problem():
+    assert problem('Contract "C" applies to "ProductionMix".\nApplies to "C".').span.line == 11
+    assert problem('Tenant "T" uses "T".', "").cls == "Incomplete"
+
+
+def test_the_module_of_the_whole_term_is_suggested():
+    found = problem("Every request class uses it.", "")
+    assert found.suggestion == 'Import "inference" version "0.4".'
+    assert found.message.startswith("'request class'")
+
+
+@pytest.mark.parametrize("name", ["seconds", "GiB", "two", "wasted share"])
+def test_other_names_that_conflict(name):
+    text = f'Pool "{name}":\n  Contains 2 workers.\nThe wasted share equals 5.'
+    assert problem(text).cls == "Conflict"
+
+
+def test_an_empty_name():
+    assert problem('Pool "":\n  Contains 2 workers.').cls == "NoParse"
+    assert problem('Pool " ":\n  Contains 2 workers.').cls == "NoParse"
+
+
+def test_units_after_numbers():
+    named = last("Offer 15 ProductionMix requests/second.")
+    assert named[-1].text == "requests / second"
+    word = last("Every worker uses two requests/second.", WORLD)
+    assert word[-1].text != "requests / second"
+    assert "UNIT" not in last("Probability is 5% requests.")[-1].classes
+
+
+def test_a_quantifier_binds_across_nouns_only():
+    assert last("Every admitted Interactive request R uses R.")[-1].classes == {"VAR"}
+    assert problem("Every worker uses request R.").cls == "Incomplete"
+
+
+def test_a_digit_marks_a_name():
+    assert problem("Applies to mix2.").cls == "Incomplete"
+    assert problem("Mix uses it.").cls == "NoParse"
+
+
+def test_a_term_stays_a_term_when_a_name_repeats_it():
+    result = compile_text(WORLD + 'Pool "goodput":\n  Contains 2 workers.\nApplies to goodput.')
+    assert [d.cls for d in result.diagnostics] == ["Conflict"]
+    assert "REF" not in result.sentences[-1].terms[-1].classes
+
+
+def test_many_undeclared_names_are_fast():
+    pools = "".join(f'Pool "Name{n}x":\n  Contains 2 workers.\n' for n in range(1000))
+    uses = "".join(f'Applies to "Name{n}y".\n' for n in range(1000))
+    started = time.perf_counter()
+    found = compile_text(WORLD + pools + uses).diagnostics
+    assert len(found) == 1000
+    assert sum("Did you mean" in (d.suggestion or "") for d in found) == 20
+    assert time.perf_counter() - started < 5
+
+
+def test_a_profile_fragment_is_checked(tmp_path, capsys):
+    fragment = 'Baseline "B":\n  Record gizmos.\n'
+    status, out = check(tmp_path, capsys, fragment)
+    assert status == 1 and "x.vse cannot be read" in out
+    spec = SPEC + 'Import "performance" version "0.4".\n'
+    status, out = check(tmp_path, capsys, fragment, spec)
+    assert status == 1 and "'gizmos' is not a word" in out
+
+
+def test_a_wrong_profile_sentence_is_one_problem(tmp_path, capsys):
+    status, out = check(tmp_path, capsys, 'Profile "P".\nBaseline "B":\n  Use it.\n')
+    assert status == 1 and out.count("eval.vse:") == 1
+
+
+def test_a_profile_is_told_where_to_import(tmp_path, capsys):
+    _, out = check(tmp_path, capsys, PROFILE, SPEC)
+    assert "Add to the specification of this profile: Import" in out
+    bad = SPEC + 'Import "performance" version "0.3".\n'
+    assert check(tmp_path, capsys, PROFILE, bad)[0] == 0  # reported in the specification
+
+
+def test_a_profile_uses_defined_terms_and_knows_rejected_names(tmp_path, capsys):
+    spec = SPEC + 'The wasted share equals 5.\nTenants "U":\n  Use it.\n'
+    profile = 'Profile "P" for "S".\nBaseline "B":\n  Keep wasted share.\n  Keep "U".\n'
+    assert check(tmp_path, capsys, profile, spec)[0] == 0
+
+
+def test_a_profile_is_not_a_specification(tmp_path, capsys):
+    (tmp_path / "x.eval.vse").write_text(PROFILE, encoding="utf-8")
+    path = tmp_path / "x.eval.eval.vse"
+    path.write_text('Profile "Q" for "P".\n', encoding="utf-8")
+    assert main(["check", str(path)]) == 1
+    assert "is a profile, not the specification" in capsys.readouterr().out
+
+
+def test_recombined_documents_never_raise(tmp_path):
+    random = Random(56)
+    (tmp_path / "x.vse").write_text(WORLD, encoding="utf-8")
+    lines = [
+        line
+        for name in ("inference-platform.vse", "inference-platform.eval.vse")
+        for line in (ROOT / "examples" / name).read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("  This") and not line.startswith("Note")
+    ]
+    heads = ["Flow", "On", "Repeat", "Import", "System", "Profile", "Behavior", "Note", "Pool", "R"]
+    tails = [
+        "",
+        ' "N"',
+        " for each request R",
+        " until R",
+        ' version "0.4"',
+        " for S",
+        " of Q",
+        " equals 5",
+        ' ""',
+        " the B of",
+        " é",
+    ]
+    parsed = 0
+    for _ in range(3000):
+        text = []
+        for _ in range(random.randint(1, 6)):
+            if random.random() < 0.3:
+                text.append(random.choice(lines).strip())
+            else:
+                head = random.choice(heads) + random.choice(tails) + random.choice(tails)
+                indent = " " * random.choice([0, 0, 2, 4])
+                text.append(f"{indent}{head}{random.choice('.:')}")
+        result = compile_text(
+            "\n".join(text), random.choice([None, SPEC_PATH, tmp_path / "x.eval.vse"])
+        )
+        parsed += result.document is not None
+    assert parsed > 200

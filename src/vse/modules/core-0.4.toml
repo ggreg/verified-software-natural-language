@@ -57,6 +57,19 @@ count = { plural = "counts", definition = "How many members a set has." }
 evaluation = { plural = "evaluations", definition = "One time a {policy} reads its observations and decides." }
 generation = { plural = "generations", definition = "One attempt of a {type:request}, told apart from later attempts." }
 change = { plural = "changes", definition = "A difference between two versions of one {entity}." }
+system = { plural = "systems", definition = "What one specification describes." }
+flow = { plural = "flows", definition = "The ordered steps of one {execution}." }
+concurrency = { definition = "The permitted and excluded overlaps that one Concurrency block states." }
+dependency = { plural = "dependencies", definition = "The demand of one part on another that one Dependency block defines." }
+invariant = { plural = "invariants", definition = "The obligations on every {state} that one Invariant block states." }
+liveness = { definition = "The progress obligations that one Liveness block states." }
+regression = { plural = "regressions", definition = "The obligations relative to a reference that one Regression block states." }
+termination = { plural = "terminations", definition = "The terminal states that one Termination block states." }
+reference = { plural = "references", definition = "An approved evidence record that a Regression block compares with." }
+profile = { plural = "profiles", definition = "The document that says how a specification is measured." }
+experiment = { plural = "experiments", definition = "What one Experiment block varies, holds and records." }
+binding = { plural = "bindings", definition = "How one Binding block observes an {entity} in a real system." }
+measurement = { plural = "measurements", definition = "The observation of samples under stated conditions." }
 
 [event]
 completion = { plural = "completions", of = ["operation", "request"], definition = "The {operation} or {type:request} ends with success." }
