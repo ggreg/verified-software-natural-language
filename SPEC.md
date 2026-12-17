@@ -260,7 +260,7 @@ Status: **Frozen**. The force of a sentence is what it commits the system or the
 | no modal | `Liveness` | Obligation that the event eventually occurs under the stated assumptions |
 | no modal | anything else | Declaration: a fact about the designated configuration |
 
-The rows are tried in order. The first row that applies decides.
+The rows are tried in order. The first row that applies decides. In `must not exceed` and `must not fall below` the `not` belongs to the comparison of section 6.1, so the row for `must` applies (section 14, row 30). No other phrase is an exception.
 
 ### 6.3 Sentence forms
 
@@ -391,7 +391,7 @@ Rules for these productions:
 - **`no X may`** is stored as `every X must not`.
 - **Force in the model.** A sentence with a modal is a Requirement with its force of section 6.2. So is a sentence without one in an `Invariant`, `Termination` or `Concurrency` block. The nearest block with a name decides, so a `Pool` block inside an `Invariant` still states facts. An attribute value in an `Invariant` is an obligation, and the checks of section 7 and the definitions use it like any other value. A sentence without a modal in a `Liveness` block is `Unsupported` until M4.
 - **Rejected words.** The first one in a sentence is reported, with its replacement, in every block.
-- **`and` with `or`.** The rule of section 6.1 holds for every sentence, also for one that M1 does not parse. A clause in front ends at a comma. Where it has several, the sentence is rejected only if every choice of that comma leaves a mixture. A list that ends in `or` uses the operator. The `and` that belongs to `between` is no operator.
+- **`and` with `or`.** The rule of section 6.1 holds for every sentence, also for one that M1 does not parse. A clause in front ends at a comma, and so does a phrase that begins with `as`, `under`, `following`, `after`, `before`, `until` or `within`. Where there are several commas, the sentence is rejected only if every choice of that comma leaves a mixture. A list that ends in `or` uses the operator. The `and` that belongs to `between` is no operator.
 - **Members inside a block.** Which workers `Each worker` means inside a `Pool` block is not decided yet (issue #64). The ID of the node names the block.
 
 What M1 reports for other sentences. A sentence that matches none of S1 to S6 and S16 is `Unsupported`, with the milestone that will decide it, when one of these holds:

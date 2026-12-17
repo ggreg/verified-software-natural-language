@@ -2,6 +2,7 @@
 
 import json
 import re
+import time
 from pathlib import Path
 
 import jsonschema
@@ -10,6 +11,7 @@ import pytest
 from vse import serialize
 from vse.compile import compile_text
 from vse.force import force as decide
+from vse.grammar import _mixed
 from vse.model import named_block
 from vse.serialize import content_hash, to_json
 
@@ -234,12 +236,44 @@ def test_a_rejected_word_may_be_part_of_a_term():
         "When a request fails, a worker, a host or a pool and a queue must use a worker.",
         "Every request must use a queue when a worker or a host, and a pool fails.",
         "Every request must use a queue and a worker, use a host or a pool.",
+        "When a request fails, it must use a queue and a worker or a pool.",
+        "When a request fails, a worker uses a queue and a host or a pool.",
+        "When a request fails unless a host fails, a worker uses a queue and a host or a pool.",
+        "When a request, a worker or a host fails, it must use a queue and a worker or a pool.",
+        "When a request fails, it must use a queue or a worker and a pool.",
+        "When a request fails, it must use a queue and a worker, or a pool.",
+        "When a request fails unless a host fails, it must use a queue and a worker or a pool.",
+        "Under Mix, every request must use a queue and a worker or a pool.",
+        "Every transfer between workers must use a queue and a host or a pool.",
+        "If a transfer between workers uses a queue and a host or a pool, it fails.",
         "Every request, a worker and a host and a queue or a pool must use a queue.",
     ],
 )
 def test_and_with_or(text):
     found = problem(text)
     assert found.cls == "NoParse" and "mixes" in found.message and found.suggestion
+
+
+def test_the_position_is_that_of_the_second_operator():
+    found = problem("When a request fails, it must use a queue and a worker or a pool.")
+    assert found.span.column == 56
+
+
+def test_a_long_sentence_takes_linear_time():
+    text = "When " + "a request, " * 20000 + "it must use a queue and a worker or a pool."
+    known = {
+        t.text: t
+        for t in compile_text(
+            WORLD + "When a request or a worker and a pool fails, it must use a queue."
+        )
+        .sentences[-1]
+        .terms
+    }
+    words = text[:-1].replace(",", " ,").split()
+    terms = [known[w] for w in words if w in known]
+    started = time.perf_counter()
+    assert _mixed(terms) is not None
+    assert time.perf_counter() - started < 5  # about 0.3 s; the quadratic version took minutes
 
 
 def test_a_name_is_no_operator():
@@ -252,10 +286,24 @@ def test_a_name_is_no_operator():
     [
         "When a request or a worker fails, a host and a pool must use a queue.",
         "When a request, a worker and a host fails, a pool must use a queue or a host.",
+        "When a request fails unless a host and a pool fails, it must use a queue or a host.",
+        "Every request, a worker, and a host must use a queue or a pool.",
         "When a request, a worker, and a host fails, a pool must use a queue or a host.",
         *(
             f"{word} a request and a host fails, a worker must use a queue or a pool."
-            for word in ("When", "If", "While", "Unless", "Assuming", "As", "Following")
+            for word in (
+                "When",
+                "If",
+                "While",
+                "Unless",
+                "Assuming",
+                "As",
+                "Following",
+                "After",
+                "Before",
+                "Until",
+                "Within",
+            )
         ),
         "Under a request and a host, a worker must use a queue or a pool.",
         *(
