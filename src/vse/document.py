@@ -18,11 +18,10 @@ from pathlib import Path
 from vse.diagnostics import Diagnostic, Span
 from vse.layout import Item, Token
 from vse.modules import (
-    SHIPPED,
     VARIABLE,
     ModuleError,
     Vocabulary,
-    parse_module,
+    shipped_modules,
 )
 
 SPECIFICATION, PROFILE = "specification", "profile"
@@ -58,6 +57,7 @@ class Node:
     target: str | None = None  # the system of a profile, the version of an import
     variable: tuple[str, str] | None = None  # (type noun, variable) that a flow binds
     body: list[Token] = field(default_factory=list)  # tokens after the name, or of a sentence
+    vocabulary_type: bool = False  # whether `kind` is a type noun and not a block kind
     rejected: bool = False
     children: list[Node] = field(default_factory=list)
 
@@ -76,6 +76,13 @@ class Document:
     nodes: list[Node]
     vocabulary: Vocabulary
     root: Node | None = None
+    failed: set[str] = field(default_factory=set)  # modules whose import was reported
+    missing: set[str] = field(default_factory=set)  # modules whose missing import was reported
+
+    @property
+    def failed_user_modules(self) -> set[str]:
+        """Imports that failed and could have defined any word."""
+        return self.failed - {m.name for m in shipped_modules()}
 
     def walk(self) -> Iterator[Node]:
         pending = list(reversed(self.nodes))
@@ -125,11 +132,11 @@ def _type_noun(
 def _shipped_types() -> dict[str, tuple[str, str]]:
     """Each written form of a type noun, with the name and version of its shipped module."""
     out: dict[str, tuple[str, str]] = {}
-    for path in sorted(SHIPPED.glob("*.toml")):  # a newer version replaces an older one
-        name, version = path.stem.rsplit("-", 1)
-        for entry in parse_module(path.read_text(encoding="utf-8"), name, version).entries:
+    for module in shipped_modules():
+        for entry in module.entries:
             if entry.kind == "type":
-                out.update({t: (name, version) for t, cls, _ in entry.forms() if cls == "TYPE"})
+                found = (module.name, module.version)
+                out.update({t: found for t, cls, _ in entry.forms() if cls == "TYPE"})
     return out
 
 
@@ -179,6 +186,7 @@ class _Builder:
         document = Document(self.layer, nodes, self.vocabulary)
         self._roots_and_imports(document, ordered)
         document.vocabulary = self.vocabulary
+        document.failed, document.missing = self.failed, self.missing
         for node in ordered:
             if node.item.kind == "note":
                 node.form, node.kind = "note", "Note"
@@ -489,6 +497,7 @@ class _Builder:
             self._unknown_type(node, words, node.item.tokens[: len(words)])
             return
         node.kind, role = found
+        node.vocabulary_type = True
         if role == "plural":
             singular = node.kind[0].upper() + node.kind[1:]
             self.report(
@@ -511,7 +520,7 @@ class _Builder:
             self.missing.add(name)
             message = f"'{text}' is a type noun of module '{name}', which is not imported"
             hint = f'Import "{name}" version "{version}".'
-        elif self.failed - {name for name, _ in _shipped_types().values()}:
+        elif self.failed - {m.name for m in shipped_modules()}:
             node.rejected = True  # an import that failed may define it
             return
         else:
@@ -568,7 +577,7 @@ class _Builder:
                 "a declaration needs a body: a relation on the same line, or an indented block",
             )
             return
-        node.form = "declaration"
+        node.form, node.vocabulary_type = "declaration", True
 
 
 def build(items: list[Item], path: Path | None = None) -> tuple[Document, list[Diagnostic]]:

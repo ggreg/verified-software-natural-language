@@ -74,6 +74,7 @@ contain = { finite = "contains", passive = "contained by", subject = ["entity"],
 use = { finite = "uses", passive = "used by", past = "used", gerund = "using", subject = ["entity"], object = ["entity"], definition = "The subject needs the object in order to operate." }
 own = { finite = "owns", passive = "owned by", past = "owned", subject = ["entity"], object = ["entity"], definition = "The subject alone decides when the object is released." }
 share = { finite = "shares", passive = "shared by", past = "shared", subject = ["entity"], object = ["resource"], definition = "Several subjects use one object at the same time." }
+accept = { finite = "accepts", subject = ["entity"], object = ["entity"], definition = "The subject receives the object and acts on it." }
 access = { finite = "accesses", subject = ["operation"], object = ["entity"], definition = "The {operation} reads or writes the object." }
 complete = { finite = "completes", past = "completed", subject = ["operation", "request"], object = ["entity"], definition = "The subject ends with {success}." }
 succeed = { finite = "succeeds", subject = ["operation", "request"], prepositions = { on = "entity" }, definition = "The subject ends with {success}." }

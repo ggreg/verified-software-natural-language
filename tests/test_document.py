@@ -6,10 +6,10 @@ from random import Random
 
 import pytest
 
-from vse import highlight
+from vse import highlight, layout
 from vse.cli import main
-from vse.compile import compile_text
-from vse.document import PROFILE, PROFILE_KINDS, SPECIFICATION, SPECIFICATION_KINDS
+from vse.compile import Result
+from vse.document import PROFILE, PROFILE_KINDS, SPECIFICATION, SPECIFICATION_KINDS, build
 
 ROOT = Path(__file__).parent.parent
 FORMS = json.loads((ROOT / "conformance" / "forms.json").read_text(encoding="utf-8"))
@@ -20,8 +20,18 @@ SPEC = Path("a.vse")
 EVAL = Path("a.eval.vse")
 
 
+def structure(text, path=None):
+    """The result of the first two stages. Later stages have their own tests."""
+    try:
+        items = layout.parse(text)
+    except layout.LayoutError:
+        return Result()
+    tree, diagnostics = build(items, path)
+    return Result(items, diagnostics, tree)
+
+
 def problems(text, path=None):
-    return [(d.cls, d.span.line, d.message) for d in compile_text(text, path).diagnostics]
+    return [(d.cls, d.span.line, d.message) for d in structure(text, path).diagnostics]
 
 
 def only(text, path=None):
@@ -31,7 +41,7 @@ def only(text, path=None):
 
 
 def nodes(text, path=None):
-    result = compile_text(text, path)
+    result = structure(text, path)
     assert result.ok, result.diagnostics
     return list(result.document.walk())
 
@@ -42,7 +52,7 @@ def nodes(text, path=None):
 
 @pytest.mark.parametrize("path", sorted(FORMS["files"]))
 def test_the_examples_have_the_forms_of_the_corpus(path):
-    result = compile_text((ROOT / path).read_text(encoding="utf-8"), ROOT / path)
+    result = structure((ROOT / path).read_text(encoding="utf-8"), ROOT / path)
     assert result.diagnostics == []
     structural = {"root", "import", "header", "declaration", "note"}
     expected = [e["form"] if e["form"] in structural else None for e in FORMS["files"][path]]
@@ -51,7 +61,7 @@ def test_the_examples_have_the_forms_of_the_corpus(path):
 
 def test_the_example_tree_has_kinds_names_and_bindings():
     path = ROOT / "examples/inference-platform.vse"
-    document = compile_text(path.read_text(encoding="utf-8"), path).document
+    document = structure(path.read_text(encoding="utf-8"), path).document
     assert (document.layer, document.root.name) == (SPECIFICATION, "InferencePlatform")
     flow = next(n for n in document.nodes if n.kind == "Flow")
     assert (flow.name, flow.variable) == ("Generate", ("request", "R"))
@@ -69,7 +79,7 @@ def test_the_example_tree_has_kinds_names_and_bindings():
 
 def test_the_profile_names_its_system():
     path = ROOT / "examples/inference-platform.eval.vse"
-    document = compile_text(path.read_text(encoding="utf-8"), path).document
+    document = structure(path.read_text(encoding="utf-8"), path).document
     assert document.layer == PROFILE
     assert (document.root.name, document.root.target) == (
         "InferenceEvaluation",
@@ -131,7 +141,7 @@ def test_a_block_kind_needs_a_name_and_nothing_after_it(kind):
 )
 def test_a_removed_header_names_its_replacement(old, new):
     for header in (f'{old} "N"', old):
-        [diagnostic] = compile_text(f"{header}:\n  Complete R.").diagnostics
+        [diagnostic] = structure(f"{header}:\n  Complete R.").diagnostics
         assert diagnostic.cls == "NoParse" and f"use {new}" in diagnostic.message
         if new == "Experiment":  # it belongs in the other layer
             assert ".eval.vse" in diagnostic.suggestion
@@ -157,10 +167,10 @@ def test_entity_headers():
 
 
 def test_a_missing_import_is_suggested():
-    [diagnostic] = compile_text('Pool "P":\n  Contains 2 workers.').diagnostics
+    [diagnostic] = structure('Pool "P":\n  Contains 2 workers.').diagnostics
     assert diagnostic.suggestion == 'Import "inference" version "0.4".'
     assert (diagnostic.span.column, diagnostic.span.end_column) == (1, 5)
-    [diagnostic] = compile_text('Tenant "T" uses request class "C".').diagnostics
+    [diagnostic] = structure('Tenant "T" uses request class "C".').diagnostics
     assert diagnostic.suggestion == 'Import "systems" version "0.4".'
 
 
@@ -216,12 +226,12 @@ def test_roots():
 def test_the_file_name_decides_the_layer():
     assert "begins with System" in only('Profile "A" for "S".', SPEC)[2]
     assert "begins with Profile" in only('System "S".', EVAL)[2]
-    assert compile_text('Profile "A" for "S".').document.layer == PROFILE
-    assert compile_text("Layer count is 80.").document.layer == SPECIFICATION
+    assert structure('Profile "A" for "S".').document.layer == PROFILE
+    assert structure("Layer count is 80.").document.layer == SPECIFICATION
 
 
 def test_a_text_without_a_root_is_a_fragment():
-    result = compile_text("Layer count is 80.")
+    result = structure("Layer count is 80.")
     assert result.ok and result.document.root is None
 
 
@@ -288,7 +298,7 @@ def test_every_problem_is_reported_in_source_order():
 def test_deep_nesting_does_not_overflow():
     depth = 3000
     text = "\n".join(" " * n + f'Contract "C{n}":' for n in range(depth))
-    result = compile_text(text + "\n" + " " * depth + "Layer count is 80.")
+    result = structure(text + "\n" + " " * depth + "Layer count is 80.")
     assert result.ok and sum(1 for _ in result.document.walk()) == depth + 1
 
 
@@ -325,7 +335,7 @@ def test_a_handler_sees_the_variables_of_every_enclosing_flow():
         "    On timeout of R:\n      Stop C."
     )
     assert problems(text) == []
-    [diagnostic] = compile_text(text.replace("timeout of R", "timeout of Q")).diagnostics
+    [diagnostic] = structure(text.replace("timeout of R", "timeout of Q")).diagnostics
     assert (diagnostic.span.line, diagnostic.span.column, diagnostic.span.end_column) == (3, 19, 20)
     assert "C or R" in diagnostic.suggestion
 
@@ -361,13 +371,13 @@ def test_items_may_share_a_line():
     ],
 )
 def test_following_the_suggestion_fixes_the_problem(text):
-    [diagnostic] = compile_text(text).diagnostics
+    [diagnostic] = structure(text).diagnostics
     rest = text.partition("\n")[2] or "  Stop R."
     assert problems(f"{diagnostic.suggestion}\n{rest}") == []
 
 
 def test_a_replacement_in_the_other_layer_is_said():
-    [diagnostic] = compile_text('Performance "P":\n  Stop it.', EVAL).diagnostics
+    [diagnostic] = structure('Performance "P":\n  Stop it.', EVAL).diagnostics
     assert "ends in .vse" in diagnostic.suggestion
 
 
@@ -462,6 +472,6 @@ def test_recombined_documents_never_raise():
                 head = random.choice(heads) + random.choice(tails) + random.choice(tails)
                 indent = " " * random.choice([0, 0, 2, 4])
                 text.append(f"{indent}{head}{random.choice('.:')}")
-        result = compile_text("\n".join(text), random.choice([None, SPEC, EVAL]))
+        result = structure("\n".join(text), random.choice([None, SPEC, EVAL]))
         parsed += result.document is not None
     assert parsed > 200

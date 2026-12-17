@@ -2,7 +2,7 @@
 
 [PLAN.md](../PLAN.md) says what each milestone delivers and what evidence ends it. This file says how the software is built: the architecture, the design decisions, the order of work and the task issues.
 
-Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules and the document structure stage exist. Every other row in section 2 is planned, not built.
+Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules the document structure stage and term recognition exist. Every other row in section 2 is planned, not built.
 
 ## 1. Constraints the design must meet
 
@@ -28,15 +28,15 @@ Each stage is a pure function. Each takes the previous stage's output and return
 |---|---|---|---|---|---|
 | 1 | Layout | text → items with tokens | 4 | `vse.layout` | Built |
 | 2 | Document structure | items → block tree with kinds and layer | 5.1, 5.2 | `vse.document` | Built, #32 |
-| 3 | Declarations | block tree → symbol table | 5.3 | `vse.names` | Planned, #33 |
-| 4 | Term recognition | tokens → terms, by longest match | 5.3, 9 | `vse.terms` | Planned, #33 |
+| 3 | Declarations | block tree → symbol table | 5.3 | `vse.names` | Built, #33 |
+| 4 | Term recognition | tokens → terms, by longest match | 5.3, 9 | `vse.terms` | Built, #33 |
 | 5 | Sentence parsing | terms → all parses per sentence | 6.3 | `vse.grammar` | Planned, #34 |
 | 6 | Force | parse and block kind → force | 6.2 | `vse.force` | Planned, #39 |
 | 7 | Model building | parses → typed nodes, references resolved | 8 | `vse.model` | Planned, #35 |
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Planned, with each form |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Planned, #35 |
 
-Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. When the term recognizer exists (#33), the word lists move to the `core` module and the highlighter reads them from there.
+Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. It keeps its own word lists, because `site/viz.js` and the editor grammar repeat them. A test checks that they agree with the `core` module.
 
 ### 2.2 Consumers of the model
 
@@ -144,7 +144,7 @@ Each is resolved by the task named, and the answer is written into SPEC.md.
 |---|---|---|
 | Do all example sentences fit a form? | If many do not, the forms change before any parser exists. A review sampled six sentences and three fit none as written: "Contains 2 workers." (S2 without a subject), "Shared by "Prefill" and "Decode"." (a participle), "Client retries are Disabled." (S1 says `is`). A fourth compares a measure to a named budget, not to a quantity. | Resolved in #28: the three became an elided subject, a listed passive verb form and `are` in S1. A bound may be a named quantity. Seven other sentences were rewritten. |
 | Where do verb phrases come from? S2 and S5 need verbs such as "belongs to" and "access". | If verbs are module terms, modules grow large. If any word may be a verb, parsing is ambiguous. Recommendation: verbs are module terms. | Resolved in #31: verbs are module terms. The four modules hold 77. |
-| Is an unknown bare word an undeclared reference (`Incomplete`) or not a sentence (`NoParse`)? | SPEC.md 5.3 allows bare single-word references, so a typo and a missing declaration look alike. Recommendation: `Incomplete`, with the nearest declared name suggested. | #33 |
+| Is an unknown bare word an undeclared reference (`Incomplete`) or not a sentence (`NoParse`)? | SPEC.md 5.3 allows bare single-word references, so a typo and a missing declaration look alike. Recommendation: `Incomplete`, with the nearest declared name suggested. | Resolved in #33 (SPEC.md 5.3): `Incomplete` for a word that looks like a name, `NoParse` for any other. |
 | What does a one-line declaration parse as? | `Tenant "BatchTenant" uses request class "LongContext".` is a header and a sentence at once. | Resolved in #28 (SPEC.md 5.2): a block with one body sentence, an S2 without its subject. Implemented in #32. |
 | How are plurals and verb agreement handled? "2 workers", "Each worker uses". | Recommendation: modules list the plural and the third-person form of each term. No general morphology. | Resolved in #31: each entry lists its forms. |
 | What is the node ID scheme? | The ledger (M3) and stale-marking (M2) depend on it. Decision I6 is the starting point. | #35 |
