@@ -1414,25 +1414,32 @@
     "line": 69,
     "form": null,
     "milestone": "M5",
-    "text": "Suppress scale-up and reset the age count on missing or stale data",
+    "text": "Suppress scale-up on missing or stale data",
     "shape": "instruction to an evaluation tool"
    },
    {
     "line": 70,
     "form": null,
     "milestone": "M5",
-    "text": "Time out pending provisioning after 180 seconds",
+    "text": "Reset the age count on missing or stale data",
     "shape": "instruction to an evaluation tool"
    },
    {
     "line": 71,
     "form": null,
     "milestone": "M5",
-    "text": "Fence a failed action and wait 60 seconds before a fresh decision",
+    "text": "Time out pending provisioning after 180 seconds",
     "shape": "instruction to an evaluation tool"
    },
    {
     "line": 72,
+    "form": null,
+    "milestone": "M5",
+    "text": "Fence a failed action and wait 60 seconds before a fresh decision",
+    "shape": "instruction to an evaluation tool"
+   },
+   {
+    "line": 73,
     "form": null,
     "milestone": "M5",
     "text": "Disable scale-down during this scenario",

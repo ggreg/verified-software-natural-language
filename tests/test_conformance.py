@@ -84,6 +84,7 @@ def test_reject_case(case):
     if case["checked_by"] in ("structure", "terms", "parser", "model"):
         assert [d.cls for d in found] == [case["class"]]
         assert case["message"] in found[0].message
+        assert case.get("suggestion", "") in (found[0].suggestion or "")
     else:
         # The parser does not have these forms yet. The case must pass the stages that exist,
         # so that its rejection is the work of the sentence forms and not an accident.

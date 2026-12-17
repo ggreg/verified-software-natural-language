@@ -87,9 +87,9 @@ def test_every_item_of_the_examples_is_in_the_model(path):
 
     assert at(built.attributes) == lines["S1"] and at(built.scopes) == lines["S16"]
     assert at(built.definitions) == lines["S6"]
-    assert at(built.relations) == lines["S2"] and at(built.requirements) == sorted(
-        lines["S3"] + lines["S4"] + lines["S5"]
-    )
+    states = {"examples/inference-platform.vse": [205]}.get(path, [])  # S2 in an Invariant
+    assert at(built.relations) == [n for n in lines["S2"] if n not in states]
+    assert at(built.requirements) == sorted(lines["S3"] + lines["S4"] + lines["S5"] + states)
     assert at(built.entities) == lines["named"] and at(built.unparsed) == sorted(lines["later"])
     ids = [
         n.id

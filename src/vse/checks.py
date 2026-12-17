@@ -24,7 +24,9 @@ def probabilities(model: Model, vocabulary: Vocabulary) -> list[Diagnostic]:
     """
     out = []
     stated = {
-        a.owner: a for a in model.attributes if (a.module, a.name) == ("performance", "probability")
+        a.owner: a
+        for _, a in model.values()
+        if (a.module, a.name) == ("performance", "probability")
     }
     workloads: dict[str, Entity | None] = {}  # the nearest one, the entity itself included
     groups: dict[str, list[Entity]] = {}

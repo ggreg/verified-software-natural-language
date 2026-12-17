@@ -20,6 +20,7 @@ from vse import grammar
 from vse.definitions import Definitions, Draft
 from vse.diagnostics import Diagnostic, Span
 from vse.document import HANDLERS, PROFILE, Document, Node, span_of
+from vse.force import DECLARATION, LATER, OBLIGATION, force
 from vse.modules import Module, Vocabulary
 from vse.names import Declaration, Names
 from vse.relations import Block, Population, Problem, Reader, Statement, population
@@ -132,17 +133,27 @@ class Relation:
 
 
 @dataclass(frozen=True)
+class Equality:
+    """S1 as an obligation: the attribute has this value in every reachable state."""
+
+    module: str
+    name: str
+    owner: str
+    value: Value
+
+
+@dataclass(frozen=True)
 class Requirement:
-    """S3, S4 and S5: what must, must not or may hold.
+    """S3, S4 and S5, and S1 and S2 in a block about every reachable state (SPEC.md 6.2).
 
     `no X may` is stored as `every X must not`.
     """
 
     id: str
-    modality: str
+    force: str  # obligation, prohibition or permission
     scope: str | None  # the Scope that holds in its block
     under: Under | None  # a scope that no Scope node states: `Under X,` or the workload around
-    predicate: Statement | Threshold | Attainment
+    predicate: Statement | Equality | Threshold | Attainment
     depends_on: tuple[str, ...]
     source: Source = field(compare=False)
 
@@ -172,6 +183,13 @@ class Model:
     requirements: tuple[Requirement, ...]
     scopes: tuple[Scope, ...]
     unparsed: tuple[Unparsed, ...]
+
+    def values(self) -> list[tuple[str, Attribute | Equality]]:
+        """Each value that an S1 sentence states, with its ID: facts first, then obligations."""
+        out: list[tuple[str, Attribute | Equality]] = [(a.id, a) for a in self.attributes]
+        return out + [
+            (r.id, r.predicate) for r in self.requirements if isinstance(r.predicate, Equality)
+        ]
 
 
 # ---------------------------------------------------------------------------
@@ -248,6 +266,8 @@ class _Builder:
         self.here = {id(n) for n in document.walk()}  # declarations of this file
         self.paths = _Paths(self.here)
         self.attributes: dict[tuple[str, str, str], Attribute] = {}  # by owner, module, name
+        # The ID and line of each S1 sentence, also of one that is an obligation.
+        self.values: dict[tuple[str, str, str], tuple[str, int]] = {}
         self.scopes: dict[str | None, Scope] = {}  # by block
         self.names = names
         self.above = specification
@@ -256,7 +276,7 @@ class _Builder:
         self.nodes: dict[str, Node] = {}  # sentences of the definitions, by ID
         self.definitions: list[Definition] = []
         self.relations: list[Relation] = []
-        self.constraints: list[tuple[Node, str, str, Statement | None, list[str]]] = []
+        self.constraints: list[tuple[Node, str, str, Statement | Equality | None, list[str]]] = []
         self.limits: dict[str, grammar.ThresholdSentence | grammar.AttainmentSentence] = {}
         self.requirements: list[Requirement] = []
         self.stopped: list[Node] = []  # sentences that use something with a diagnostic
@@ -289,7 +309,7 @@ class _Builder:
             elif isinstance(tree, grammar.ThresholdSentence | grammar.AttainmentSentence):
                 ident = self.sentence_id(node, tree.form)
                 self.limits[ident] = tree  # read when all scopes and definitions are known
-                self.constraints.append((node, ident, "must", None, []))
+                self.constraints.append((node, ident, self.force(node, tree), None, []))
             elif isinstance(tree, grammar.DefinitionSentence):
                 self.definition(node, tree)
             elif isinstance(tree, grammar.ScopeSentence):
@@ -345,11 +365,20 @@ class _Builder:
             self.report("TypeError", at, message)
             return
         owner_id = self.paths.of(owner) or ""
+        commits = self.force(node, tree)
+        if commits is None:
+            return
         key = (owner_id, tree.attribute.module, tree.attribute.id)
-        if key in self.attributes:
-            line = self.attributes[key].source.span.line
+        if key in self.values:
+            line = self.values[key][1]
             message = f"'{tree.attribute.id}' of {kind} \"{owner.name}\" is already stated"
             self.report("Conflict", term, f"{message} on line {line}")
+            return
+        self.values[key] = (ident, _source(node).span.line)
+        if commits == OBLIGATION:
+            entry = tree.attribute
+            equality = Equality(entry.module, entry.id, owner_id, self.value(tree))
+            self.constraints.append((node, ident, commits, equality, [owner_id]))
             return
         self.attributes[key] = Attribute(
             ident,
@@ -371,6 +400,16 @@ class _Builder:
         # A general count becomes the specific one: `2048 tokens` of an input length.
         unit = self.vocabulary.value_unit(tree.attribute)
         return Value(canonical(self.vocabulary.registry.narrow(tree.value.quantity, unit)))
+
+    def force(self, node: Node, tree: grammar.Tree) -> str | None:
+        """The force by SPEC.md 6.2. Reports a sentence whose force is decided later."""
+        around = node if node.form == "declaration" else named_block(node)
+        found = force(tree, around.kind if around is not None else None)
+        if found is None:
+            message = f"a sentence without 'must' or 'may' in a {around.kind} block"
+            message += f" is planned for {LATER[around.kind]}"
+            self.report("Unsupported", tuple(node.body), message)
+        return found
 
     # S2 and S5 ---------------------------------------------------------------------------
 
@@ -399,16 +438,19 @@ class _Builder:
             self.diagnostics.append(problem.diagnostic)
             return
         needs = list(reader.needs)
-        if tree.modality is None:
+        commits = self.force(node, tree)
+        if commits is None:
+            return
+        if commits == DECLARATION:
             self.relations.append(Relation(ident, statement, tuple(needs), _source(node)))
         else:
-            self.constraints.append((node, ident, tree.modality, statement, needs))
+            self.constraints.append((node, ident, commits, statement, needs))
 
     def require(self) -> None:
         """The requirements, in the order of the document."""
         known = (d for several in self.names.declarations.values() for d in several)
         self.declared = {self.paths.of(d.node) or "": d for d in known}
-        for node, ident, modality, statement, needs in self.constraints:
+        for node, ident, commits, statement, needs in self.constraints:
             block = named_block(node)
             place, waits = self.place(block)
             if statement is None:
@@ -453,7 +495,7 @@ class _Builder:
                 scope = self.holds.get(self.paths.of(block))
             needs = tuple(dict.fromkeys([*needs, scope] if scope is not None else needs))
             self.requirements.append(
-                Requirement(ident, modality, scope, under, predicate, needs, _source(node))
+                Requirement(ident, commits, scope, under, predicate, needs, _source(node))
             )
 
     def place(self, block: Node | None) -> tuple[Place | None, Node | None]:
@@ -597,11 +639,11 @@ class _Builder:
     def stated(self, owner: str, entry: grammar.Entry) -> str | None:
         """The ID of the S1 sentence that gives this attribute a value."""
         key = (owner, entry.module, entry.id)
-        if key in self.attributes:
-            return self.attributes[key].id
-        for known in self.above.attributes if self.above is not None else ():
+        if key in self.values:
+            return self.values[key][0]
+        for ident, known in self.above.values() if self.above is not None else ():
             if (ABOVE + known.owner, known.module, known.name) == key:
-                return ABOVE + known.id
+                return ABOVE + ident
         return None
 
     # S16 -------------------------------------------------------------------------------

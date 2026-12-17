@@ -140,7 +140,7 @@ def test_check_passes_the_examples(capsys):
     assert main(["check", *files]) == 0
     out = capsys.readouterr().out
     assert "inference-platform.vse: ok, 179 items" in out
-    assert "inference-platform.eval.vse: ok, 48 items" in out
+    assert "inference-platform.eval.vse: ok, 49 items" in out
 
 
 def test_check_reports_and_fails(tmp_path, capsys):

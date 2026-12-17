@@ -66,7 +66,8 @@ Evaluation "FixedCapacity":
 Evaluation "AdaptiveCapacity":
   Enable "PrefillAutoscaler" only for "PrefillBurst".
   Treat a sample older than 10 seconds as stale.
-  Suppress scale-up and reset the age count on missing or stale data.
+  Suppress scale-up on missing or stale data.
+  Reset the age count on missing or stale data.
   Time out pending provisioning after 180 seconds.
   Fence a failed action and wait 60 seconds before a fresh decision.
   Disable scale-down during this scenario.

@@ -12,7 +12,7 @@ tree and without a diagnostic, because this stage cannot judge it yet.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from typing import Any, ClassVar
 
@@ -909,6 +909,9 @@ def parse(
         elif trees:
             problem = _ambiguous(sentence, trees)
             out.append(Parsed(sentence))
+        elif (mixed := _mixed(sentence.terms)) is not None:
+            problem = mixed
+            out.append(Parsed(sentence))
         elif one_line or not _later(document, sentence):
             form = S2_ELIDED if one_line else _form(sentence.terms)
             if form is None:
@@ -924,6 +927,71 @@ def parse(
         if problem is not None:
             diagnostics.append(problem)
     return out, diagnostics
+
+
+CLAUSES = ("when", "if", "while", "unless", "assuming")
+OPENINGS = (*CLAUSES, "as", "under", "following", "after", "before", "until", "within", "between")
+
+
+@dataclass(frozen=True)
+class _Clause:
+    """One way to read a sentence up to some word, for the rule on `and` with `or`."""
+
+    main: bool  # whether the main clause has begun
+    inside: bool  # whether this is a clause that a comma may end
+    operator: str = ""  # the one seen in this clause
+    commas: int = 0  # since the last operator; two stand for more
+    between: bool = False  # whether the next `and` belongs to `between`
+
+
+def _mixed(terms: list[Recognized]) -> Diagnostic | None:
+    """A clause with both `and` and `or` (SPEC.md 6.1).
+
+    A comma may end a clause or stand in a list, and nothing says which. All readings are
+    followed, and the sentence is wrong when none is left. The `and` that ends a list
+    (`a, b and c` or `a, b, and c`) is no operator.
+    """
+    words = [t.text for t in terms]  # a name keeps its quotation marks
+    words[0] = words[0].lower()
+    opening = words[0] in OPENINGS
+    readings = {_Clause(main=not opening, inside=opening)}
+    split = False  # whether some comma can end the clause in front
+    last = 0  # where the last reading ended
+    for at, word in enumerate(words):
+        after = words[at + 1] if at + 1 < len(words) else ""
+        ends = word == "," and after not in ("and", "or", "")
+        following: set[_Clause] = set()
+        for now in readings:
+            if at and word in CLAUSES:
+                following.add(_Clause(now.main, True))
+            elif word == ",":
+                following.add(replace(now, commas=min(now.commas + 1, 2), between=False))
+                if ends and now.inside:
+                    split = True
+                    following.add(_Clause(True, False))
+            elif word == "between":
+                following.add(replace(now, between=True))
+            elif word == "and" and now.between:
+                following.add(replace(now, between=False))
+            elif word == "and" and now.commas > (words[at - 1] == ","):
+                following.add(replace(now, commas=0))
+            elif word in ("and", "or"):
+                if now.operator in ("", word):
+                    following.add(replace(now, operator=word, commas=0))
+                else:
+                    last = at
+            elif word in ("must", "must not", "may"):  # neither a list nor `between` goes on
+                following.add(replace(now, commas=0, between=False))
+            elif now.between and terms[at].classes == {"VERB"}:
+                following.add(replace(now, between=False))  # `between workers` has no `and`
+            else:
+                following.add(now)
+        readings = following
+    if any(r.main or not split for r in readings):
+        return None
+    message = "this clause mixes 'and' with 'or', which can be grouped in two ways"
+    hint = "Write two sentences, or a list."
+    return Diagnostic("NoParse", span_of(list(terms[last].tokens)), message, hint)
 
 
 def defined_term(sentence: Sentence, vocabulary: Vocabulary) -> Named | None:
@@ -946,8 +1014,6 @@ def _form(terms: list[Recognized]) -> Parser | None:
     start = terms[1:] if first == "the" else terms
     if start and "ATTRIBUTE" in start[0].classes and ("is" in texts or "are" in texts):
         return S1
-    if any(r.role == "rejected" for t in terms for r in t.readings if r.cls == "FUNCTION"):
-        return None  # `should`, `may not` and others: issue #39
     must = "must" in texts or "must not" in texts
     if first == "under":
         after = texts.index(",") + 1 if "," in texts else 0

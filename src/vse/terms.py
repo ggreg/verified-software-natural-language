@@ -21,6 +21,16 @@ from vse.units import NUMBER_WORDS, Unit
 
 SUGGESTIONS = 20  # for each document; comparing a name with every other one is slow
 LONGEST_NUMBER = 1000  # digits; Python refuses to convert much longer ones
+# The rejected words of SPEC.md 6.1, with what to write in their place.
+_MODAL = "Write 'must' for an obligation or 'may' for a permission."
+REPLACEMENTS = {
+    "may not": "Write 'must not'.",
+    "should": _MODAL,
+    "shall": _MODAL,
+    "will": _MODAL,
+    "can": _MODAL,
+}
+THRESHOLD = "State a limit with a number and a unit, such as: at most 500 milliseconds."
 QUANTIFIERS = ("every", "each", "any", "a", "an", "no")
 
 
@@ -76,6 +86,7 @@ class Recognizer:
         self.suggestions = 0
         self.longest = max(self.vocabulary.longest, names.longest)
         self.reported = set(document.missing) | document.failed
+        self.refused = False  # whether the current sentence defines a term that exists
         self.unbound = True  # whether to report unbound variables in the current sentence
         self.diagnostics: list[Diagnostic] = []
 
@@ -98,6 +109,7 @@ class Recognizer:
         starts = node.form is None  # the body of a declaration continues a sentence
         bound = {a.variable[1] for a in node.ancestors() if a.variable}
         # A rejected header may have lost its binding, and it is reported.
+        self.refused = id(node) in self.names.refused  # a wrong definition is reported once
         self.unbound = not any(a.rejected for a in node.ancestors())
         at = 0
         while at < len(tokens):
@@ -139,8 +151,15 @@ class Recognizer:
                 readings = [r for r in readings if r.cls != "UNIT"]
             if readings:
                 term = Recognized(run, tuple(readings))
-                return term, self._ambiguous(term, before)
+                return term, self._rejected(term) or self._ambiguous(term, before)
         return Recognized((token,), ()), self._unknown(tokens, at, start, before)
+
+    def _rejected(self, term: Recognized) -> _Problem | None:
+        """A word that VSE leaves out on purpose: `should`, `low` (SPEC.md 6.1)."""
+        if self.refused or any(r.role != "rejected" for r in term.readings):
+            return None
+        hint = REPLACEMENTS.get(term.text.lower(), THRESHOLD)
+        return _Problem("NoParse", term.tokens, f"'{term.text}' is not used in VSE", hint)
 
     def _readings(
         self, run: tuple[Token, ...], start: bool, before: list[Recognized], bound: set[str]

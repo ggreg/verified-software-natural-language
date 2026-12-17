@@ -87,30 +87,33 @@
       "text": "Latency must be low.",
       "class": "NoParse",
       "rule": "SPEC.md 6.1, rejected words",
-      "checked_by": "sentence-forms",
+      "checked_by": "terms",
       "source": "SPEC.html §10",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "'low' is not used",
+      "suggestion": "at most"
     },
     {
       "id": "should",
       "text": "Under Interactive, latency should be fast.",
       "class": "NoParse",
-      "rule": "SPEC.md 5.3, unknown word; 6.1 from #39",
+      "rule": "SPEC.md 6.1, rejected words",
       "checked_by": "terms",
       "source": "SPEC.html L1",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent.",
-      "message": "'fast' is not a word"
+      "message": "'should' is not used",
+      "suggestion": "'must'"
     },
     {
       "id": "may-not",
       "text": "A session may not accept new operations after its termination.",
       "class": "NoParse",
       "rule": "SPEC.md 6.1, rejected words",
-      "checked_by": "sentence-forms",
+      "checked_by": "terms",
       "source": "new",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "'may not' is not used",
+      "suggestion": "'must not'"
     },
     {
       "id": "mixed-and-or",
@@ -120,7 +123,8 @@
       "checked_by": "parser",
       "source": "new",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
-      "message": "found 'or'"
+      "message": "mixes 'and' with 'or'",
+      "suggestion": "two sentences"
     },
     {
       "id": "wrong-unit",

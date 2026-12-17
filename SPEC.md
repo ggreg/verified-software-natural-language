@@ -260,7 +260,7 @@ Status: **Frozen**. The force of a sentence is what it commits the system or the
 | no modal | `Liveness` | Obligation that the event eventually occurs under the stated assumptions |
 | no modal | anything else | Declaration: a fact about the designated configuration |
 
-The rows are tried in order. The first row that applies decides.
+The rows are tried in order. The first row that applies decides. In `must not exceed` and `must not fall below` the `not` belongs to the comparison of section 6.1, so the row for `must` applies (section 14, row 30). No other phrase is an exception.
 
 ### 6.3 Sentence forms
 
@@ -363,7 +363,7 @@ Rules for these productions:
 - **`is` and `are`.** S1 accepts either. The compiler does not check agreement.
 - **References.** Wherever a production has `REF`, a `reference` may stand: the name may follow its type noun. `the` is accepted before the type noun and before a bare name of several words.
 - **S1 values.** The value fits the vocabulary entry of the attribute: one of its `symbols`, or a quantity in the dimension of its `value`. Anything else is a `TypeError`. Percent, a ratio such as `milliseconds/second` and a plain number are different here.
-- **S1 owners.** Without `of`, the attribute belongs to the nearest enclosing block with a name. That block must have a type that the attribute's entry lists, or the sentence is a `TypeError`. Blocks further out are not tried. Outside any block the owner must be written, or the sentence is `Incomplete`. An attribute has one value for each owner: a second sentence is a `Conflict`, also when it states the same value. A profile cannot set an attribute of an entity of its specification.
+- **S1 owners.** Without `of`, the attribute belongs to the nearest enclosing block with a name. That block must have a type that the attribute's entry lists, or the sentence is a `TypeError`. Blocks further out are not tried. Outside any block the owner must be written, or the sentence is `Incomplete`. An attribute has one value for each owner: a second sentence is a `Conflict`, also when it states the same value, and also when one of the two stands in an `Invariant`. A profile cannot set an attribute of an entity of its specification.
 - **S16 scopes.** The target is a workload or a scenario. A request class needs its workload: `Applies to "Interactive" in "ProductionMix"`. The workload must declare the class. A block has at most one scope. A nested block inherits the scope of the block around it unless it has its own. A scope outside any block holds for no block.
 - **Long numbers.** A number with more than 1,000 digits is `Unsupported`.
 - **Articles.** `a` and `an` in subject position mean every. In object position they mean at least one.
@@ -375,7 +375,7 @@ Rules for these productions:
 - **Event boundaries.** The vocabulary entry of a measure states them in its definition, which every entry must have. The compiler does not read that text.
 - **Criteria of S4.** `and` and `with` mean the same: every criterion applies to the same member. The measure and the verb must fit the type noun of the population.
 - **Limits.** A limit has the dimension of its measure, or the sentence is a `TypeError`. A general count can limit a specific one, and not the other way round.
-- **`must not exceed` and `must be at most` are the same limit.** Both permit equality (section 6.1).
+- **`must not exceed` and `must be at most` are the same limit.** Both permit equality (section 6.1). Both are obligations: the `not` belongs to the comparison (section 14, row 30). The same holds for `must not fall below`.
 - **A bound may be a named quantity.** `must not exceed its sustained payload budget` compares the measure with an attribute of an entity named before it: in the `under` clause, after `of` or after `over`. A defined term also names the entity that it belongs to. The entity must have that attribute. Two make the sentence `Ambiguous`, none makes it `Incomplete`. If the sentence names nothing before it, `its` means the entity that the block declares.
 - **One operator kind per expression.** `expression` repeats a single operator and applies it from left to right. A second kind needs parentheses: `plus` and `minus` are two kinds. A sentence with more than 32 parentheses, sums and means is `Unsupported`.
 - **Units of expressions.** The compiler infers the unit of every S6 sentence. `plus` and `minus` need operands of one dimension. A general count takes the specific one, as in section 7: `input length plus 5 tokens` is in prompt tokens. Percent and a plain number do not add. A sum or a mean has the unit of its operand. An attribute whose values are symbols is not a quantity. An attribute without `of` in an expression stands for any entity that has it, also inside a block of such an entity.
@@ -389,6 +389,9 @@ Rules for these productions:
 - **Variables in S2 and S5.** A variable means what its own sentence binds, or else what the nearest flow binds.
 - **Not decided yet** (issue #66): which verbs need an object, and whether the order of names or a passive form may change the hash.
 - **`no X may`** is stored as `every X must not`.
+- **Force in the model.** A sentence with a modal is a Requirement with its force of section 6.2. So is a sentence without one in an `Invariant`, `Termination` or `Concurrency` block. The nearest block with a name decides, so a `Pool` block inside an `Invariant` still states facts. An attribute value in an `Invariant` is an obligation, and the checks of section 7 and the definitions use it like any other value. A sentence without a modal in a `Liveness` block is `Unsupported` until M4.
+- **Rejected words.** The first one in a sentence is reported, with its replacement, in every block.
+- **`and` with `or`.** The check of section 6.1 also covers a sentence that M1 does not parse. A clause in front ends at a comma, and so does a phrase that begins with `as`, `under`, `following`, `after`, `before`, `until`, `within` or `between`. Where there are several commas, the sentence is rejected only if every choice of that comma leaves a mixture. A list that ends in `or` uses the operator. The `and` that belongs to `between` is no operator. In a sentence that M1 does not parse, some mixtures with several commas are not found yet. Such a sentence is counted as not parsed (issue #71).
 - **Members inside a block.** Which workers `Each worker` means inside a `Pool` block is not decided yet (issue #64). The ID of the node names the block.
 
 What M1 reports for other sentences. A sentence that matches none of S1 to S6 and S16 is `Unsupported`, with the milestone that will decide it, when one of these holds:
@@ -607,7 +610,7 @@ An implementation conforms to VSE 0.4 when:
 
 ## 14. Corrections to SPEC.html
 
-Found while preparing this draft. `examples/inference-platform.vse` and `examples/inference-platform.eval.vse` are the L2 listing, split into specification and profile (D2), with corrections 1 to 7, 13 to 16 and 19 to 23 applied, a `Note` header added, and a `Profile` root sentence added to the profile. Nothing else changed.
+Found while preparing this draft. `examples/inference-platform.vse` and `examples/inference-platform.eval.vse` are the L2 listing, split into specification and profile (D2), with corrections 1 to 7, 13 to 16, 19 to 23 and 29 applied, a `Note` header added, and a `Profile` root sentence added to the profile. Nothing else changed.
 
 | # | Where | Problem | Resolution |
 |---|---|---|---|
@@ -639,6 +642,8 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 26 | L1, L2 | The examples use one word in two classes: "transfers" is a verb and a plural noun, "order" is a verb and a noun. The naming rules rejected any two terms of equal length. | Section 5.3: only two terms of one class collide. Section 4.1: at the start of a sentence both the written form and the lowercase form are read (issue #54). |
 | 27 | L1 | Nothing says how an unknown word is reported, or how a profile finds the names of its specification. | Section 5.3 gives the three cases. Section 5.1: `x.eval.vse` belongs to `x.vse` (issue #57). |
 | 28 | T05, L2 | Class probabilities sum to 100 percent, but nothing says what a class without a probability means. | Section 7: all classes of a workload state one, or none does (issue #61). |
+| 29 | L2 | `Suppress scale-up and reset the age count on missing or stale data.` mixes `and` with `or`, which section 6.1 rejects. It does not say whether the condition holds for both actions. | Two sentences, each with the condition (issue #39). |
+| 30 | §6.1, §6.2 | Section 6.1 reads `must not exceed` and `must not fall below` as the comparisons ≤ and ≥. Section 6.2 gives every `must not` the force Prohibition. | The phrase is the comparison, and its `not` is no modal. A limit is an obligation, so `must not exceed` and `must be at most` have one model (issue #70). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 
