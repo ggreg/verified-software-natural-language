@@ -18,7 +18,7 @@ from types import MappingProxyType
 from typing import Any
 
 from vse.layout import TOKEN
-from vse.units import Registry, UnitError
+from vse.units import NUMBER_WORDS, Base, Registry, UnitError
 
 SHIPPED = Path(__file__).parent
 CORE = ("core", "0.4")
@@ -93,6 +93,8 @@ WORD_LISTS = ("modal", "rejected", "function", "fixed", "preposition")
 
 NAME = re.compile(r"[a-z][a-z0-9_]*(-[a-z][a-z0-9_]*)*")
 VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")
+VARIABLE = re.compile(r"[B-HJ-Z][0-9]*")  # SPEC.md 5.3
+DEEPEST = 32  # longest chain of `is`
 REFERENCE = re.compile(r"\{([^{}]*)\}")
 
 
@@ -143,11 +145,21 @@ class Module:
 
 @dataclass(frozen=True)
 class Term:
-    """One reading of a word sequence. A function word has no entry."""
+    """One reading of a word sequence.
+
+    A function word has no entry. A symbol has one entry for each attribute that permits it.
+    """
 
     cls: str
     role: str
-    entry: Entry | None = None
+    entries: tuple[Entry, ...] = ()
+
+    @property
+    def entry(self) -> Entry | None:
+        """The entry of a term that can have only one."""
+        if len(self.entries) > 1:
+            raise ValueError("a shared symbol has several entries")
+        return self.entries[0] if self.entries else None
 
 
 def split_words(text: str) -> tuple[str, ...]:
@@ -170,7 +182,7 @@ def _entry(module: str, kind: str, ident: str, raw: object) -> Entry:
     if not isinstance(raw, dict):
         raise InvalidModule(f"{where} is not a table")
     allowed = {"definition": (str, True), **KINDS[kind]}
-    if kind != "verb":
+    if kind not in ("verb", "unit"):
         allowed["aliases"] = (list, False)
     for name in raw:
         if name not in allowed:
@@ -198,6 +210,8 @@ def _entry(module: str, kind: str, ident: str, raw: object) -> Entry:
         raise InvalidModule(f"{where} has 'objects' but no 'object'")
     fields = {k: tuple(v) if isinstance(v, list) else v for k, v in raw.items()}
     definition = fields.pop("definition")
+    if set("{}") & set(REFERENCE.sub("", definition)):
+        raise InvalidModule(f"{where}: the definition has an unmatched brace")
     entry = Entry(module, kind, ident, definition, MappingProxyType(fields))
     seen = set()
     for text, cls, _ in entry.forms():
@@ -212,7 +226,7 @@ def parse_module(text: str, name: str, version: str) -> Module:
     """Read the text of a module file and check it on its own, without its imports."""
     try:
         data = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
+    except (ValueError, RecursionError) as error:  # TOMLDecodeError is a ValueError
         raise InvalidModule(f"{name}: {error}") from None
     if (data.pop("name", None), data.pop("version", None)) != (name, version):
         raise InvalidModule(f"the file for {name} {version} declares another name or version")
@@ -251,7 +265,11 @@ def find_module(name: str, version: str, directory: Path | None = None) -> Modul
     shipped = sorted(p.stem.removeprefix(f"{name}-") for p in SHIPPED.glob(f"{name}-[0-9]*.toml"))
     folder = SHIPPED if shipped else directory
     path = folder / f"{name}-{version}.toml" if folder is not None else None
-    if path is None or not path.is_file():
+    try:
+        exists = path is not None and path.is_file()
+    except OSError:  # for example, a name longer than the file system permits
+        exists = False
+    if not exists:
         known = f"; version {', '.join(shipped)} is available" if shipped else ""
         raise UnknownModule(f"there is no module '{name}' version '{version}'{known}")
     try:
@@ -392,45 +410,67 @@ class Vocabulary:
                     raise InvalidModule(f"core: '{value}' is in two word lists")
                 reserved[words] = role
                 table[words] = {"FUNCTION": Term("FUNCTION", role)}
+        units = Registry()
         for name in self.imported:
             for entry in self.modules[name].entries:
                 for text, cls, role in entry.forms():
                     words = split_words(text)
-                    if words in reserved:
+                    lowered = (words[0][0].lower() + words[0][1:], *words[1:])
+                    if words in reserved or lowered in reserved:
                         raise Collision(f"{entry}: '{text}' is a function word")
+                    if units.is_core(words):
+                        raise Collision(f"{entry}: '{text}' is already defined as a core unit")
+                    if len(words) == 1 and (
+                        lowered[0] in NUMBER_WORDS or VARIABLE.fullmatch(words[0])
+                    ):
+                        raise Collision(f"{entry}: '{text}' is a number word or a variable")
                     readings = table.setdefault(words, {})
                     other = readings.get(cls)
                     if other is None:
-                        readings[cls] = Term(cls, role, entry)
-                    elif cls != "SYMBOL":  # several attributes may share a symbol
+                        readings[cls] = Term(cls, role, (entry,))
+                    elif cls == "SYMBOL":  # several attributes may share a symbol
+                        readings[cls] = Term(cls, role, (*other.entries, entry))
+                    else:
                         raise Collision(f"'{text}' is a form of {other.entry} and of {entry}")
         self.terms = {words: tuple(readings.values()) for words, readings in table.items()}
 
     def _registry(self, names: Iterable[str]) -> Registry:
         """Core units, the counts and the units that the named modules declare."""
         registry = Registry()
-        added: dict[tuple[str, str], str] = {}
-
-        def add(entry: Entry) -> str:
-            at = (entry.module, entry.id)
-            if at not in added:
-                general = None
-                if "is" in entry.fields:
-                    parent = self.resolve(entry.module, entry.fields["is"], "type")
-                    general = add(parent) if parent.fields.get("count") else None
-                plural = entry.fields.get("plural", entry.id)
-                try:
-                    registry.add_count(entry.id, plural, kind_of=general)
-                except UnitError as error:
-                    raise Collision(f"{entry}: {error}") from None
-                added[at] = plural
-            return added[at]
-
         for name in names:
             for entry in self.modules[name].entries:
-                if entry.kind == "unit" or entry.fields.get("count"):
-                    add(entry)
+                if entry.kind != "unit" and not entry.fields.get("count"):
+                    continue
+                # A general count may be in a module that is required and not imported. The
+                # specific count still narrows it, but its own name is not a unit here.
+                general = None
+                for parent in reversed(self.ancestors(entry)):
+                    if parent.fields.get("count"):
+                        general = Base(parent.id, parent.fields.get("plural", parent.id), general)
+                try:
+                    registry.add_count(
+                        entry.id, entry.fields.get("plural", entry.id), kind_of=general
+                    )
+                except UnitError as error:
+                    raise Collision(f"{entry}: {error}") from None
         return registry
+
+    def ancestors(self, entry: Entry) -> list[Entry]:
+        """The more general types of a type, nearest first."""
+        out: list[Entry] = []
+        while entry.kind == "type" and "is" in entry.fields:
+            entry = self.resolve(entry.module, entry.fields["is"], "type")
+            out.append(entry)
+            if len(out) > DEEPEST:
+                raise InvalidModule(f"{entry}: more than {DEEPEST} levels of 'is'")
+        return out
+
+    def accepts(self, owner: Entry, field_name: str, given: Entry) -> bool:
+        """Whether a type fits a signature field (`of`, `subject`, `object`) of an entry."""
+        wanted = [self.resolve(owner.module, i, "type") for i in owner.fields[field_name]]
+        return any(w.id == "entity" for w in wanted) or any(
+            kind in wanted for kind in (given, *self.ancestors(given))
+        )
 
     def _check_values(self) -> None:
         """Each `value` is `number` or a unit that the module itself can name."""

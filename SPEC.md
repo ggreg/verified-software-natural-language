@@ -55,7 +55,7 @@ Status: **Frozen**.
 
 ### 4.1 Characters and tokens
 
-Source text is UTF-8. Lines end with a line feed, optionally preceded by a carriage return. Tabs are rejected everywhere, including in strings and notes. Matching is case-sensitive, with one exception: the first word of a sentence or header is capitalized, and a function word in that position matches its lowercase form. A vocabulary term in that position matches with its first letter in lower case when it does not match as written.
+Source text is UTF-8. Lines end with a line feed, optionally preceded by a carriage return. Tabs are rejected everywhere, including in strings and notes. Matching is case-sensitive, with one exception: the first word of a sentence or header is capitalized, and a function word in that position matches its lowercase form. A vocabulary term in that position also matches with its first letter in lower case, beside any match as written: `Generate` is the name of a flow and the verb `generate`.
 
 ```ebnf
 STRING   = '"' , { character - '"' - NEWLINE } , '"' ;
@@ -306,6 +306,8 @@ Status: **Provisional**, frozen in M1. The productions are written over terms, n
 | `PREPOSITION` | A preposition that the verb's entry allows, with the type of its object. | `on`, `through` |
 | `QUALIFIER` | A state or class of an entity, from the vocabulary. | `admitted`, `successful`, `exclusive` |
 | `TERM` | A derived quantity that an S6 sentence defines. | `payload per request` |
+| `UNIT` | A unit of section 7. | `GiB`, `requests` |
+| `EVENT`, `ADVERB`, `GERUND` | Events, adverbs and the -ing form of a verb. No M1 production uses them. | `cancellation`, `atomically`, `using` |
 
 ```ebnf
 amount      = quantity | NUMBER ;                               (* quantity: section 7 *)
@@ -427,11 +429,11 @@ A module declares terms. `Import "inference" version "0.4".` imports one by pinn
 | `aggregate` | `plural` | p99 |
 | `verb` | `finite`, `passive`, `past`, `gerund`, `subject` and `object` (types), `objects` (`one` or `many`), `prepositions` (each with the type of its object) | serve, belong to |
 | `event` | `plural`, `of` | cancellation |
-| `qualifier` | `of` | successful, released |
+| `qualifier` | `of` | successful, exclusive |
 | `adverb` | | atomically |
 | `unit` | `plural` | USD |
 
-Every kind except `verb` may list `aliases`. In a signature, the type `entity` stands for every type. `core` also holds the function words of section 6.1 and the fixed words of the sentence forms. No other module may add such words.
+Required fields are `of`, `value` for a measure, and `finite` and `subject` for a verb. `objects` needs `object`. A preposition must be in the list of `core`. Every kind except `verb` and `unit` may list `aliases`. Attributes may share a symbol. In a signature, the type `entity` stands for every type. `core` also holds the function words of section 6.1 and the fixed words of the sentence forms. No other module may add such words.
 
 ```toml
 name = "games"
@@ -450,7 +452,7 @@ join = { finite = "joins", subject = ["player"], object = ["entity"], definition
 
 - A name and version for which there is no file.
 - An entry with an unknown field, a missing field, an unresolved reference or an unknown unit.
-- A collision: two imported terms of one class with the same words, or a term that is a function word or a core unit. VSE 0.4 has no syntax to qualify a term by its module.
+- A collision: two imported terms of one class with the same words, or a term that is a function word, a number word, a variable or a core unit. The modules that one module requires may not define the same base form in one kind either. VSE 0.4 has no syntax to qualify a term by its module.
 - A cycle: a definition that depends on itself, or modules that require each other.
 
 Modules for 0.4:
@@ -539,7 +541,7 @@ The reference protocol for the inference example is `SPEC.html` L3. It is one pr
 
 ## 13. Diagnostics and conformance
 
-Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, and `golden.json` holds the reference calculations. Until M1 only the layout stage is checked. Accept files with model snapshots are added in M1.
+Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, `terms.json` gives the term classes of words from the 0.4 modules, and `golden.json` holds the reference calculations. Until M1 only the layout stage is checked. Accept files with model snapshots are added in M1.
 
 | Class | Condition | Example |
 |---|---|---|
@@ -591,7 +593,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 23 | L2 | The listing imports no vocabulary, though L1 says modules are imported by version. | `Import "inference" version "0.4".` and two more (section 5.2). |
 | 24 | L1 | "A session must …" and "access a released block" use "a" without a stated reading. A sentence may start with a vocabulary term, which the case rule did not cover. | Sections 6.1 and 4.1 (issue #50). |
 | 25 | L2 | `Tenant "BatchTenant" uses request class "LongContext".` refers to a name after its type noun. The naming rules allowed only the quoted or bare name. | Section 5.3: a reference may follow its type noun. At the start of a sentence, a type noun and a quoted name are a declaration (section 5.2). |
-| 26 | L1, L2 | The examples use one word in two classes: "transfers" is a verb and a plural noun, "order" is a verb and a noun. The naming rules rejected any two terms of equal length. | Section 5.3: only two terms of one class collide (issue #54). |
+| 26 | L1, L2 | The examples use one word in two classes: "transfers" is a verb and a plural noun, "order" is a verb and a noun. The naming rules rejected any two terms of equal length. | Section 5.3: only two terms of one class collide. Section 4.1: at the start of a sentence both the written form and the lowercase form are read (issue #54). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 

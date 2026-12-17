@@ -65,16 +65,17 @@ def test_a_required_module_does_not_add_its_terms():
         only.registry.lookup("replicas")
 
 
-def test_forms_have_the_classes_of_the_productions():
-    assert classes(VOCABULARY, "uses") == {"VERB"}
-    assert classes(VOCABULARY, "shared by") == {"VERB"}
-    assert classes(VOCABULARY, "belong to") == {"VERB-BASE"}
-    assert classes(VOCABULARY, "workers") == {"TYPE", "UNIT"}
-    assert classes(VOCABULARY, "Disabled") == {"SYMBOL"}
-    assert classes(VOCABULARY, "interval-weighted p99") == {"AGGREGATE"}
-    assert classes(VOCABULARY, "offered") == {"QUALIFIER"}
-    assert classes(VOCABULARY, "transfers") == {"TYPE", "VERB"}
-    assert classes(VOCABULARY, "at least") == {"FUNCTION"}
+TERMS = json.loads((ROOT / "conformance" / "terms.json").read_text(encoding="utf-8"))["terms"]
+
+
+@pytest.mark.parametrize("text", sorted(TERMS))
+def test_forms_have_the_classes_of_the_corpus(text):
+    assert classes(VOCABULARY, text) == set(TERMS[text])
+
+
+def test_a_shared_symbol_names_every_attribute():
+    (term,) = VOCABULARY.terms[("BF16",)]
+    assert {e.id for e in term.entries} == {"weight precision", "KV-cache precision"}
 
 
 def test_the_registry_has_the_counts_of_spec_section_7():
@@ -149,20 +150,20 @@ def segment(item, vocabulary, extra):
         for n in range(len(tokens) - at, 0, -1):
             words = tuple(t.text for t in tokens[at : at + n])
             lowered = (words[0][0].lower() + words[0][1:], *words[1:])
-            for candidate in (words, lowered) if at == 0 else (words,):
-                readings = {t.cls for t in vocabulary.terms.get(candidate, ())}
+            readings = set()
+            for candidate in {words, lowered} if at == 0 else {words}:
+                readings |= {t.cls for t in vocabulary.terms.get(candidate, ())}
                 readings |= extra.get(candidate, set())
-                if unit and n <= unit[1]:
-                    readings.add("UNIT")
-                if n == 1 and words[0].lower() in units.NUMBER_WORDS:
-                    readings.add("NUMBER")
-                if n == 1 and highlight.VARIABLE.fullmatch(words[0]):
-                    readings.add("VAR")
-                if n == 1 and at == 0 and words[0] in FIXED_HEADER_WORDS:
-                    readings.add("KIND")
-                if readings and found is None:
-                    found = (words, readings)
-            if found:
+            if unit and n <= unit[1]:
+                readings.add("UNIT")
+            if n == 1 and words[0].lower() in units.NUMBER_WORDS:
+                readings.add("NUMBER")
+            if n == 1 and highlight.VARIABLE.fullmatch(words[0]):
+                readings.add("VAR")
+            if n == 1 and at == 0 and words[0] in FIXED_HEADER_WORDS:
+                readings.add("KIND")
+            if readings:
+                found = (words, readings)
                 break
         out.append(found or ((token.text,), set()))
         at += len(out[-1][0])
@@ -194,17 +195,14 @@ def test_every_word_of_the_examples_is_known(path):
     assert unknown == {}
 
 
-M1_LISTINGS = [name for name in FORMS["listings"] if name != "listings/00.txt"]
-
-
-@pytest.mark.parametrize("name", M1_LISTINGS)
+@pytest.mark.parametrize("name", sorted(FORMS["listings"]))
 def test_every_word_of_the_m1_listings_is_known(name):
-    # Listing 00 is left out: it states rules about the notation itself, in free prose.
     items = items_of((ROOT / "conformance" / name).read_text(encoding="utf-8"))
     context = items_of(FORMS["listings"][name].get("context", ""))
     extra = extra_terms(items, context)
-    unknown = [w for i in items for w, found in segment(i, VOCABULARY, extra) if not found]
-    assert unknown == []
+    unknown = {w[0] for i in items for w, found in segment(i, VOCABULARY, extra) if not found}
+    # "GB means ..." is the sentence for which forms.json expects NoParse.
+    assert unknown <= ({"means"} if name == "listings/00.txt" else set())
 
 
 def sentences(form):
@@ -237,29 +235,134 @@ def test_s1_sentences_begin_with_an_attribute_that_takes_their_value():
             assert value[0] in entry.fields["symbols"], text
 
 
-def test_the_other_m1_sentences_have_the_classes_their_form_needs():
-    needs = {
-        "S2": {"VERB"},
-        "declaration": {"VERB"},
-        "S3": {"MEASURE", "TERM"},
-        "S4": {"QUALIFIER"},
-        "S5": {"VERB-BASE"},
-        "S6": {"TERM"},
-    }
-    for form, wanted in needs.items():
-        for text, found in sentences(form):
-            assert any(wanted & readings for _, readings in found), (form, text)
+def type_entry(words):
+    lowered = (words[0][0].lower() + words[0][1:], *words[1:])
+    readings = (*VOCABULARY.terms.get(words, ()), *VOCABULARY.terms.get(lowered, ()))
+    return next((t.entry for t in readings if t.cls == "TYPE"), None)
 
 
-def test_imperatives_in_entity_blocks_begin_with_a_base_verb():
-    # SPEC.md 6.4: this is what makes them Unsupported and not NoParse.
+def verb_entry(words, cls):
+    lowered = (words[0][0].lower() + words[0][1:], *words[1:])
+    readings = (*VOCABULARY.terms.get(words, ()), *VOCABULARY.terms.get(lowered, ()))
+    return next(t for t in readings if t.cls == cls)
+
+
+def header_type(item):
+    words = []
+    for token in item.tokens:
+        if token.kind != "WORD":
+            break
+        words.append(token.text)
+    return type_entry(tuple(words))
+
+
+SPEC_ITEMS = EXAMPLES["examples/inference-platform.vse"]
+NAME_TYPES = {
+    split_words(next(t.text for t in i.tokens if t.kind == "STRING").strip('"')): header_type(i)
+    for i in SPEC_ITEMS
+    if any(t.kind == "STRING" for t in i.tokens) and header_type(i)
+}
+
+
+def test_attributes_stand_in_a_block_that_can_have_them():
     checked = 0
-    for item in EXAMPLES["examples/inference-platform.vse"]:
-        if item.kind == "block" and item.tokens[0].text in ("Queue", "Scheduler"):
-            for child in item.children:
-                assert "VERB-BASE" in segment(child, VOCABULARY, EXTRA)[0][1], child.words()
+    for path, entries in FORMS["files"].items():
+        lines = {e["line"] for e in entries if e["form"] == "S1"}
+        for block in EXAMPLES[path]:
+            for child in block.children:
+                if child.line not in lines:
+                    continue
+                words = segment(child, VOCABULARY, EXTRA)[0][0]
+                lowered = (words[0][0].lower() + words[0][1:], *words[1:])
+                readings = (*VOCABULARY.terms.get(words, ()), *VOCABULARY.terms.get(lowered, ()))
+                entry = next(t.entry for t in readings if t.cls == "ATTRIBUTE")
+                assert VOCABULARY.accepts(entry, "of", header_type(block)), child.words()
                 checked += 1
-    assert checked == 13
+    assert checked == 33
+
+
+def noun(segments):
+    """The type of the last word of the first noun phrase, or of the first reference."""
+    for at, (words, readings) in enumerate(segments):
+        if "REF" in readings and words in NAME_TYPES:
+            return NAME_TYPES[words]
+        if words[0].startswith('"'):
+            return NAME_TYPES[split_words(words[0].strip('"'))]
+        if "TYPE" in readings and not (at + 1 < len(segments) and "TYPE" in segments[at + 1][1]):
+            return type_entry(words)
+    return None
+
+
+@pytest.mark.parametrize("form", ["S2", "S5", "declaration"])
+def test_verbs_accept_the_types_of_their_sentences(form):
+    cls = "VERB-BASE" if form == "S5" else "VERB"
+    lines = {
+        e["line"] for e in FORMS["files"]["examples/inference-platform.vse"] if e["form"] == form
+    }
+    parents = {child.line: block for block in SPEC_ITEMS for child in block.children}
+    checked = 0
+    for item in SPEC_ITEMS:
+        if item.line not in lines:
+            continue
+        found = segment(item, VOCABULARY, EXTRA)
+        # A word that is also a noun is the verb only where no noun phrase is open.
+        at = next(i for i, (_, r) in enumerate(found) if cls in r and "TYPE" not in r)
+        term = verb_entry(found[at][0], cls)
+        left, right = noun(found[:at]), noun(found[at + 1 :])
+        subject = left or header_type(parents.get(item.line, item))
+        assert subject and right, item.words()
+        if term.role == "passive":
+            subject, right = right, subject
+        assert VOCABULARY.accepts(term.entry, "subject", subject), item.words()
+        assert VOCABULARY.accepts(term.entry, "object", right), item.words()
+        checked += 1
+    assert checked == len(lines) > 0
+
+
+def test_definitions_use_known_quantities():
+    operators = {("multiplied by",), ("multiplied", "by"), ("divided", "by"), ("plus",)}
+    for text, found in sentences("S6"):
+        at = next(i for i, (words, _) in enumerate(found) if words == ("equals",))
+        operands = [[]]
+        for words, readings in found[at + 1 :]:
+            if words in operators:
+                operands.append([])
+            else:
+                operands[-1].append(readings)
+        assert len(operands) == 2, text
+        for operand in operands:
+            assert any({"ATTRIBUTE", "MEASURE", "TERM"} & r for r in operand), text
+
+
+def test_thresholds_name_a_measure_before_must():
+    for text, found in sentences("S3"):
+        at = next(i for i, (words, _) in enumerate(found) if words in (("must",), ("must", "not")))
+        assert any({"MEASURE", "TERM"} & r for _, r in found[:at]), text
+    for text, found in sentences("S4"):
+        assert [w for w, r in found if "MEASURE" in r] == [("TTFT",), ("TPOT",)], text
+        must = next(i for i, (words, _) in enumerate(found) if words == ("must",))
+        assert "VERB-BASE" in found[must + 1][1], text
+
+
+def test_imperatives_begin_with_a_base_verb():
+    """SPEC.md 6.4 and 6.2: otherwise a step is NoParse and not Unsupported."""
+    fixed = {("Preserve",), ("Permit",), ("Do", "not")}
+    conditional = {("On",), ("If",)}
+    declarative = {"The", "A", "Cancellation", "Pending"}
+    checked = 0
+    for path, entries in FORMS["files"].items():
+        steps = {
+            e["line"]
+            for e in entries
+            if e["form"] == "S14" or (e.get("shape") or "").startswith(("instruction", "decl"))
+        }
+        for item in EXAMPLES[path]:
+            if item.line in steps and item.tokens[0].text not in declarative:
+                words, readings = segment(item, VOCABULARY, EXTRA)[0]
+                if words not in fixed | conditional:
+                    assert "VERB-BASE" in readings, item.words()
+                    checked += 1
+    assert checked > 70
 
 
 # ---------------------------------------------------------------------------
@@ -280,6 +383,11 @@ def test_a_version_is_pinned():
 def test_an_import_cannot_leave_the_module_directory(name, version, tmp_path):
     with pytest.raises(UnknownModule, match="is not a module name and version"):
         find_module(name, version, tmp_path)
+
+
+def test_a_very_long_name_is_unknown(tmp_path):
+    with pytest.raises(UnknownModule):
+        find_module("a" * 300, "1.0", tmp_path)
 
 
 def test_a_user_module_is_read_from_the_given_directory(tmp_path):
@@ -338,8 +446,16 @@ def test_a_term_cannot_be_a_function_word(tmp_path):
         load(tmp_path, "bad")
 
 
-def test_a_module_cannot_redefine_a_core_unit(tmp_path):
-    write(tmp_path, "bad", '[unit]\nGB = { definition = "x" }')
+@pytest.mark.parametrize(
+    "body",
+    [
+        '[unit]\nGB = { definition = "x" }',
+        '[type]\ninstant = { plural = "seconds", definition = "x" }',
+        '[measure]\npercent = { of = ["entity"], value = "number", definition = "x" }',
+    ],
+)
+def test_a_module_cannot_redefine_a_core_unit(tmp_path, body):
+    write(tmp_path, "bad", body)
     with pytest.raises(Collision, match="already defined"):
         load(tmp_path, "bad")
 
@@ -380,6 +496,30 @@ def test_a_shared_definition_is_not_a_cycle(tmp_path):
     load(tmp_path, "diamond")
 
 
+@pytest.mark.parametrize("word", ["Every", "two", "R", "R2"])
+def test_a_term_cannot_be_a_number_word_or_a_variable(tmp_path, word):
+    write(tmp_path, "bad", f'[type]\n{word} = {{ definition = "x" }}')
+    with pytest.raises(Collision, match=word):
+        load(tmp_path, "bad")
+
+
+def test_a_required_count_does_not_become_a_unit(tmp_path):
+    cart = '[type]\ncart = { plural = "carts", count = true, definition = "x" }'
+    write(tmp_path, "base", cart)
+    write(tmp_path, "other", cart)
+    write(
+        tmp_path,
+        "sub",
+        '[type]\nminicart = { plural = "minicarts", is = "cart", count = true, definition = "x" }',
+        head='requires = { base = "1.0" }',
+    )
+    with pytest.raises(units.UnitError):
+        load(tmp_path, "sub").registry.lookup("carts")
+    load(tmp_path, "sub", "other")
+    both = load(tmp_path, "sub", "base").registry
+    both.narrow(units.quantity(both, "2", ["carts"]), both.lookup("minicarts"))
+
+
 # ---------------------------------------------------------------------------
 # The file format
 
@@ -408,6 +548,18 @@ def test_a_shared_definition_is_not_a_cycle(tmp_path):
             "'near' is not a preposition",
         ),
         ('[words]\nmodal = ["ought"]', "only the core module"),
+        ('[unit]\nEUR = { aliases = ["euros"], definition = "x" }', "unknown field 'aliases'"),
+        ('[type]\nx1 = { definition = "a {client" }', "unmatched brace"),
+        ("[type]\nx1 = " + "9" * 5000, "bad:"),
+        ("[type]\nx1 = " + "[" * 5000, "bad:"),
+        (
+            "[type]\n"
+            + "\n".join(
+                f'x{n} = {{ is = "x{n + 1}", count = true, definition = "x" }}' for n in range(1500)
+            )
+            + '\nx1500 = { definition = "x" }',
+            "levels of 'is'",
+        ),
     ],
 )
 def test_a_malformed_module_is_rejected(tmp_path, body, message):

@@ -65,7 +65,7 @@ TTFT = { of = ["request"], value = "seconds", definition = "Time from submission
 ITL = { aliases = ["client-observed ITL"], of = ["request"], value = "seconds", definition = "Time between two consecutive output tokens at the {client}. One sample for each interval." }
 TPOT = { of = ["request"], value = "seconds", definition = "Time from the first to the last {output token} divided by the number of tokens minus one. Undefined for fewer than two tokens." }
 "cost per successful output token" = { of = ["entity"], value = "USD/output token", definition = "The {cost} of a {run} divided by the output tokens of its successful requests." }
-"cost per million successful output tokens" = { of = ["entity"], value = "USD", definition = "1,000,000 × {cost per successful output token}." }
+"cost per million successful output tokens" = { of = ["entity"], value = "USD", definition = "What 1,000,000 successful output tokens cost at the {cost per successful output token}." }
 
 [verb]
 serve = { finite = "serves", passive = "served by", past = "served", subject = ["worker", "pool"], object = ["model"], objects = "one", definition = "The subject has the object loaded and answers requests with it." }
