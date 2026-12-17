@@ -1,0 +1,77 @@
+# Model serving. The token measures follow the metric table in SPEC.html section 4, which is
+# the normative definition of each one.
+name = "inference"
+version = "0.4"
+requires = { performance = "0.4", systems = "0.4" }
+
+[type]
+model = { plural = "models", definition = "A trained network with fixed weights." }
+"model weights" = { definition = "The stored numbers of a {model}." }
+tokenizer = { plural = "tokenizers", definition = "The rule that splits text into tokens." }
+"inference engine" = { plural = "inference engines", aliases = ["engine"], definition = "The program that runs a {model}." }
+revision = { plural = "revisions", aliases = ["tokenizer revisions", "driver revisions"], definition = "One exact version of a part." }
+pool = { plural = "pools", definition = "Workers that serve one phase and replace each other." }
+worker = { plural = "workers", count = true, definition = "One group of GPUs that runs one copy of a {model}." }
+"request class" = { plural = "request classes", is = "class", definition = "Requests with one input length and one output length." }
+token = { plural = "tokens", count = true, definition = "One unit of text as a {tokenizer} produces it." }
+"prompt token" = { plural = "prompt tokens", aliases = ["input token", "input tokens"], count = true, is = "token", definition = "A {token} that the {client} sends." }
+"output token" = { plural = "output tokens", count = true, is = "token", definition = "A {token} that the {client} receives. Rejected drafts do not count." }
+prefill = { definition = "The phase that computes the {KV cache} of the prompt tokens." }
+decode = { definition = "The phase that produces output tokens one after another." }
+"KV cache" = { plural = "KV caches", aliases = ["KV-cache", "prompt KV-cache"], definition = "The keys and values that a {model} keeps for each {token} it has read." }
+"KV-cache block" = { plural = "KV-cache blocks", aliases = ["block", "blocks", "prompt KV-cache blocks", "destination blocks"], is = "resource", definition = "A fixed number of token positions of {KV cache} that are allocated together." }
+"KV-cache memory" = { is = "resource", definition = "Physical bytes that hold {KV cache}." }
+"KV-cache allocation" = { plural = "KV-cache allocations", is = "allocation", definition = "The {allocation} of blocks to one request." }
+"KV-cache capacity" = { aliases = ["destination capacity"], is = "capacity", definition = "The blocks that a {worker} can still allocate." }
+"KV-cache transfer" = { plural = "KV-cache transfers", is = "transfer", definition = "The {type:transfer} of the {KV cache} of one request between pools." }
+"KV-cache write" = { plural = "KV-cache writes", is = "operation", definition = "An {operation} that fills a position of a {KV-cache block}." }
+"model batch" = { plural = "model batches", aliases = ["batch", "batches"], is = "operation", definition = "Sequences that one model step processes together." }
+"batch boundary" = { plural = "batch boundaries", definition = "The instant between two model batches." }
+"model execution" = { is = "operation", definition = "The computation of one {model batch}." }
+sequence = { plural = "sequences", definition = "One request while a {worker} produces its tokens." }
+"stopping condition" = { plural = "stopping conditions", definition = "The test that says a request needs no further {output token}." }
+"workload mix" = { definition = "The probabilities of the request classes of a {workload}." }
+precision = { plural = "precisions", definition = "The number format of stored values." }
+
+[attribute]
+architecture = { of = ["model"], symbols = ["DecoderOnlyTransformer"], definition = "The structure of the {model}." }
+"parameter count" = { of = ["model"], value = "number", definition = "How many weights the {model} has." }
+"layer count" = { of = ["model"], value = "number", definition = "How many layers the {model} has." }
+"key-value head count" = { of = ["model"], value = "number", definition = "How many heads store their own keys and values in each layer." }
+"head dimension" = { of = ["model"], value = "number", definition = "How many numbers one key or one value of one head has." }
+"weight precision" = { of = ["model"], symbols = ["BF16", "FP16", "FP32", "FP8", "INT8"], definition = "The {precision} of the {model weights}." }
+"KV-cache precision" = { of = ["model"], symbols = ["BF16", "FP16", "FP32", "FP8", "INT8"], definition = "The {precision} of the {KV cache}." }
+"tensor parallelism" = { of = ["pool"], value = "number", definition = "Over how many GPUs each {worker} splits every layer." }
+"prefix caching" = { of = ["configuration"], symbols = ["Enabled", "Disabled"], definition = "Whether requests with the same first tokens share {KV cache}." }
+"continuous batching" = { of = ["configuration"], symbols = ["Enabled", "Disabled"], definition = "Whether a {sequence} may join a batch that is already running." }
+"prefill and decode placement" = { of = ["configuration"], symbols = ["Disaggregated", "Colocated"], definition = "Whether {prefill} and {decode} run on different workers." }
+"input length" = { plural = "input lengths", of = ["request class"], value = "prompt tokens", definition = "How many prompt tokens each request of the class has." }
+"output length" = { plural = "output lengths", of = ["request class"], value = "output tokens", definition = "How many output tokens each request of the class produces." }
+"token length" = { plural = "token lengths", of = ["request class"], value = "tokens", definition = "The {input length} or the {output length}." }
+"output length policy" = { of = ["workload"], symbols = ["FixedLength", "StopToken"], definition = "What ends the output of a request." }
+"prefix reuse" = { of = ["workload"], symbols = ["Enabled", "Disabled"], definition = "Whether requests of the workload repeat first tokens of earlier ones." }
+"weight shard per GPU" = { of = ["placement"], value = "bytes", definition = "The bytes of {model weights} that one GPU holds." }
+"KV-cache arena per GPU" = { of = ["placement"], value = "bytes", definition = "The bytes that one GPU sets aside for {KV-cache memory}." }
+"KV head sharding" = { of = ["placement"], symbols = ["EvenWithoutReplication", "Replicated"], definition = "How the key-value heads are divided over the GPUs of a {worker}." }
+"input token count" = { of = ["request"], value = "prompt tokens/request", definition = "The {input length} of one request, stated per request so that a request rate multiplied by it gives a token rate." }
+"logical KV-cache bytes per token" = { of = ["model"], value = "bytes/token", definition = "2 × {layer count} × {key-value head count} × {head dimension} × bytes of one value in {KV-cache precision}. Logical bytes, not memory use." }
+"cache capacity" = { of = ["worker"], value = "bytes", definition = "The {KV-cache memory} that a {worker} may allocate." }
+"worker count" = { plural = "worker counts", aliases = ["worker-count"], of = ["pool"], value = "workers", definition = "How many workers a {pool} has." }
+"prefill worker count" = { of = ["configuration"], value = "workers", definition = "The {worker count} of the {prefill} pool." }
+"decode worker count" = { of = ["configuration"], value = "workers", definition = "The {worker count} of the {decode} pool." }
+
+[measure]
+TTFT = { of = ["request"], value = "seconds", definition = "Time from submission by the {client} to its receipt of the first {output token}. A request without a token has no sample." }
+ITL = { aliases = ["client-observed ITL"], of = ["request"], value = "seconds", definition = "Time between two consecutive output tokens at the {client}. One sample for each interval." }
+TPOT = { of = ["request"], value = "seconds", definition = "Time from the first to the last {output token} divided by the number of tokens minus one. Undefined for fewer than two tokens." }
+"cost per successful output token" = { of = ["entity"], value = "USD/output token", definition = "The {cost} of a {run} divided by the output tokens of its successful requests." }
+"cost per million successful output tokens" = { of = ["entity"], value = "USD", definition = "What 1,000,000 successful output tokens cost at the {cost per successful output token}." }
+
+[verb]
+serve = { finite = "serves", passive = "served by", past = "served", subject = ["worker", "pool"], object = ["model"], objects = "one", definition = "The subject has the object loaded and answers requests with it." }
+generate = { finite = "generates", past = "generated", subject = ["entity"], object = ["token"], prepositions = { for = "request" }, definition = "The subject produces the object from the {KV cache}." }
+extend = { finite = "extends", past = "extended", subject = ["entity"], object = ["KV cache"], definition = "The subject adds the positions of new tokens to the object." }
+stream = { finite = "streams", past = "streamed", subject = ["entity"], object = ["token"], prepositions = { to = "client" }, definition = "The subject sends each object as soon as it exists." }
+
+[qualifier]
+logical = { of = ["entity"], definition = "Counted from the {model}, without allocation or padding." }

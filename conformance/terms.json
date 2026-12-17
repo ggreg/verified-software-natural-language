@@ -1,0 +1,61 @@
+{
+  "about": "Term classes of words that the 0.4 modules define, with performance, systems and inference imported (SPEC.md 5.3, 6.4 and 9). A word may have one reading in each class. The list for a word is complete.",
+  "terms": {
+    "uses": [
+      "VERB"
+    ],
+    "shared by": [
+      "VERB"
+    ],
+    "belong to": [
+      "VERB-BASE"
+    ],
+    "transfers": [
+      "TYPE",
+      "VERB"
+    ],
+    "order": [
+      "TYPE",
+      "VERB-BASE"
+    ],
+    "workers": [
+      "TYPE",
+      "UNIT"
+    ],
+    "requests": [
+      "TYPE",
+      "UNIT",
+      "VERB"
+    ],
+    "offered": [
+      "QUALIFIER"
+    ],
+    "released": [
+      "QUALIFIER"
+    ],
+    "Disabled": [
+      "SYMBOL"
+    ],
+    "interval-weighted p99": [
+      "AGGREGATE"
+    ],
+    "TTFT": [
+      "MEASURE"
+    ],
+    "layer count": [
+      "ATTRIBUTE"
+    ],
+    "cancellation": [
+      "EVENT"
+    ],
+    "atomically": [
+      "ADVERB"
+    ],
+    "USD": [
+      "UNIT"
+    ],
+    "at least": [
+      "FUNCTION"
+    ]
+  }
+}

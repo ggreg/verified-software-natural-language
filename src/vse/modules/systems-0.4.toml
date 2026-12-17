@@ -1,0 +1,96 @@
+# Type nouns, attributes and verbs of general system structure.
+name = "systems"
+version = "0.4"
+
+[type]
+service = { plural = "services", definition = "A system part that answers requests through one interface." }
+replica = { plural = "replicas", count = true, definition = "One of several interchangeable copies of a {service}." }
+instance = { plural = "instances", definition = "One running copy of a program." }
+database = { plural = "databases", definition = "A {service} that stores records and answers queries on them." }
+store = { plural = "stores", definition = "A {service} that keeps values under keys." }
+order = { plural = "orders", definition = "A rule that says which of two entities comes first." }
+queue = { plural = "queues", definition = "An ordered set of requests that wait." }
+slot = { plural = "slots", aliases = ["queue slot", "destination slot"], is = "resource", definition = "Room for one member in a {queue} or a batch." }
+scheduler = { plural = "schedulers", definition = "The part that decides which {operation} runs next and where." }
+hardware = { is = "resource", definition = "A kind of physical device." }
+GPU = { plural = "GPUs", count = true, is = "hardware", definition = "One accelerator with its own memory." }
+host = { plural = "hosts", definition = "One machine that runs processes." }
+"worker host" = { plural = "worker hosts", is = "host", definition = "A {host} that runs at least one worker process." }
+placement = { plural = "placements", definition = "Which part runs on which {host} and {hardware}." }
+"placement domain" = { plural = "placement domains", definition = "A set of hosts inside which a {placement} may put one group." }
+allocation = { plural = "allocations", definition = "The assignment of a {resource} to one owner for a time." }
+tenant = { plural = "tenants", definition = "A customer whose requests are told apart from those of others." }
+session = { plural = "sessions", definition = "State that a {service} keeps for one {client} between requests." }
+network = { plural = "networks", is = "resource", definition = "A {resource} that moves bytes between hosts." }
+transfer = { plural = "transfers", is = "operation", definition = "The {operation} that moves a {payload} from one place to another." }
+payload = { plural = "payloads", definition = "The bytes that an {operation} moves, without protocol overhead." }
+owner = { plural = "owners", definition = "The one {entity} that decides when a {resource} is released." }
+"shared reference" = { plural = "shared references", definition = "One of several counted holds that keep a {resource} from being released." }
+"source copy" = { plural = "source copies", definition = "The bytes that a {type:transfer} reads." }
+destination = { plural = "destinations", definition = "The place a {type:transfer} writes to." }
+handoff = { plural = "handoffs", definition = "The change of {owner} from one part to another." }
+capacity = { plural = "capacities", is = "resource", definition = "Room in a {resource} that can be set aside or given out." }
+"resource availability" = { definition = "A {resource} is able to take new work." }
+"scheduling ownership" = { definition = "The right of one {scheduler} to decide for a request." }
+scheduling = { definition = "The decisions of a {scheduler}." }
+autoscaler = { plural = "autoscalers", is = "policy", definition = "A {policy} that changes how many workers exist." }
+scale-up = { plural = "scale-ups", is = "action", definition = "An {action} that adds workers." }
+scale-down = { plural = "scale-downs", is = "action", definition = "An {action} that removes workers." }
+provisioning = { definition = "The time between the request for a {resource} and its readiness." }
+topology = { plural = "topologies", definition = "Which parts are connected to which, and how." }
+driver = { plural = "drivers", definition = "The software that lets a program use a piece of {hardware}." }
+firmware = { definition = "The software stored in a piece of {hardware}." }
+backpressure = { definition = "A signal that makes the sender slow down or stop." }
+admission = { definition = "The decision to accept a request into a {queue}." }
+"admission sequence" = { is = "order", definition = "The {type:order} in which requests were accepted." }
+"acknowledgment sequence" = { is = "order", definition = "The {type:order} in which transfers were acknowledged." }
+"round-robin order" = { is = "order", definition = "Each ready member gets one turn before any gets a second." }
+acknowledgment = { plural = "acknowledgments", definition = "A message that confirms an {operation} took effect." }
+delivery = { plural = "deliveries", definition = "The arrival of a response at the {client}." }
+group = { plural = "groups", definition = "Parts that are placed and started together." }
+
+[attribute]
+"type" = { of = ["resource"], symbols = ["Network", "Storage", "Memory"], definition = "What kind of {resource} it is." }
+"sustained payload budget" = { of = ["resource"], value = "bytes/second", definition = "The rate of {payload} bytes that the {resource} is allowed to carry over a long time." }
+"GPU memory capacity" = { of = ["hardware"], value = "bytes", definition = "The bytes of memory on one {GPU}." }
+"runtime reserve per GPU" = { of = ["placement"], value = "bytes", definition = "The bytes of one {GPU} that are kept for uses other than weights and cache." }
+"client retries" = { of = ["workload"], symbols = ["Enabled", "Disabled"], definition = "Whether a {client} submits a request again after a {failure}." }
+"request deadline" = { plural = "request deadlines", aliases = ["client deadline"], of = ["workload", "request"], value = "seconds", definition = "The longest time from submission to the last byte of the response." }
+"hardware type" = { of = ["configuration"], symbols = ["GPU", "CPU"], definition = "The {hardware} that a configuration uses." }
+
+[event]
+"delivery error" = { plural = "delivery errors", of = ["request"], definition = "The {client} cannot receive the response." }
+"worker loss" = { plural = "worker losses", of = ["host"], definition = "A worker process stops without releasing what it holds." }
+
+[verb]
+occupy = { finite = "occupies", passive = "occupied by", past = "occupied", subject = ["entity"], object = ["resource"], prepositions = { on = "host" }, definition = "The subject holds the object for as long as it exists." }
+assign = { finite = "assigns", passive = "assigned by", past = "assigned", subject = ["scheduler"], object = ["resource"], prepositions = { to = "entity" }, definition = "The {scheduler} gives the object to one user." }
+allocate = { finite = "allocates", past = "allocated", gerund = "allocating", subject = ["entity"], object = ["resource"], prepositions = { for = "entity" }, definition = "The subject creates an {allocation} of the object." }
+free = { finite = "frees", past = "freed", gerund = "freeing", subject = ["entity"], object = ["resource"], definition = "The {allocation} of the object ends." }
+transfer = { finite = "transfers", past = "transferred", gerund = "transferring", subject = ["entity"], object = ["entity"], prepositions = { through = "resource", to = "entity", from = "entity" }, definition = "The subject moves the object, which arrives complete or not at all." }
+admit = { finite = "admits", past = "admitted", gerund = "admitting", subject = ["entity"], object = ["request"], prepositions = { to = "queue", at = "entity" }, definition = "The subject accepts the object and becomes responsible for it." }
+enqueue = { finite = "enqueues", past = "enqueued", subject = ["entity"], object = ["request"], prepositions = { in = "queue" }, definition = "The object joins the {queue}." }
+schedule = { finite = "schedules", past = "scheduled", subject = ["scheduler"], object = ["request", "operation"], prepositions = { on = "resource" }, definition = "The {scheduler} chooses where and when the object runs." }
+hold = { finite = "holds", past = "held", gerund = "holding", subject = ["entity"], object = ["entity"], definition = "The subject has the object as a member now." }
+reject = { finite = "rejects", gerund = "rejecting", subject = ["entity"], object = ["request"], definition = "The subject refuses the object, which ends at once." }
+order = { finite = "orders", past = "ordered", subject = ["queue", "scheduler"], object = ["request", "operation"], prepositions = { by = "order" }, definition = "The subject serves the objects in the stated {type:order}." }
+select = { finite = "selects", past = "selected", subject = ["entity"], object = ["entity"], prepositions = { in = "order" }, definition = "The subject takes the object from a larger set." }
+apply = { finite = "applies", past = "applied", subject = ["entity"], object = ["entity"], prepositions = { to = "entity", at = "entity" }, definition = "The subject puts the object into effect." }
+acknowledge = { finite = "acknowledges", past = "acknowledged", subject = ["entity"], object = ["operation"], definition = "The subject sends an {acknowledgment} of the object." }
+process = { finite = "processes", past = "processed", subject = ["entity"], object = ["entity"], definition = "The subject computes a result from the object." }
+drain = { finite = "drains", past = "drained", subject = ["entity"], object = ["operation"], definition = "The subject takes no new work and lets the object end." }
+abort = { finite = "aborts", past = "aborted", subject = ["entity"], object = ["operation"], definition = "The subject ends the object before it completes." }
+write = { finite = "writes", past = "written", subject = ["operation"], object = ["entity"], definition = "The {operation} changes the stored bytes of the object." }
+fence = { finite = "fences", past = "fenced", subject = ["entity"], object = ["action"], definition = "A late effect of the object is refused." }
+suppress = { finite = "suppresses", past = "suppressed", subject = ["entity"], object = ["action"], prepositions = { on = "entity" }, definition = "The object is not started, although its guard holds." }
+reset = { finite = "resets", subject = ["entity"], object = ["count"], definition = "The object returns to zero." }
+"time out" = { finite = "times out", past = "timed out", subject = ["entity"], object = ["operation"], definition = "The object ends when the stated time has passed." }
+
+[qualifier]
+allowed = { of = ["entity"], definition = "In the set that a {placement} names." }
+authoritative = { of = ["entity"], definition = "The one whose decisions take effect." }
+configured = { of = ["entity"], definition = "Set by the configuration and not measured." }
+"network" = { of = ["entity"], definition = "Belonging to a {type:network}." }
+serving = { of = ["entity"], definition = "Belonging to the path that answers requests." }
+production = { of = ["entity"], definition = "Declared for the running system and not for a test." }
+fixed-pool = { of = ["entity"], definition = "With the {autoscaler} off." }

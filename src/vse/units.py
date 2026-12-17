@@ -145,10 +145,13 @@ class Registry:
             self._longest = max(self._longest, len(words))
         return unit
 
-    def add_count(self, singular: str, plural: str, kind_of: str | None = None) -> Unit:
-        """Declare a kind of count. `kind_of` names a more general count it narrows."""
-        general = None
-        if kind_of is not None:
+    def add_count(self, singular: str, plural: str, kind_of: str | Base | None = None) -> Unit:
+        """Declare a kind of count. `kind_of` is a more general count it narrows.
+
+        A `Base` need not be in this registry: its name then stays unusable as a unit.
+        """
+        general = kind_of if isinstance(kind_of, Base) else None
+        if isinstance(kind_of, str):
             named = self._units.get(tuple(kind_of.split(" ")))
             general = next((b for b, u in self._counts.items() if u == named), None)
             if general is None:
@@ -157,6 +160,10 @@ class Registry:
         unit = self._add(singular, plural, Fraction(1), ((base, 1),))
         self._counts[base] = unit
         return unit
+
+    def is_core(self, words: Sequence[str]) -> bool:
+        """Whether the words are a unit that SPEC.md 7 fixes."""
+        return tuple(words) in self._core
 
     def parse(self, words: Sequence[str]) -> tuple[Unit, int] | None:
         """Read the longest unit at the start of `words`: token texts, with "/" as a token.

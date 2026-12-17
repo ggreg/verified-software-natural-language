@@ -1,0 +1,487 @@
+"""Vocabulary modules of SPEC.md section 9: file format, loader and merged vocabulary.
+
+A module is a TOML file named `<name>-<version>.toml`. The 0.4 modules are in this directory.
+A user module is in a directory called `modules` next to the specification that imports it.
+
+The loader reports problems as exceptions. The compiler turns them into diagnostics at the
+`Import` sentence.
+"""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import MappingProxyType
+from typing import Any
+
+from vse.layout import TOKEN
+from vse.units import NUMBER_WORDS, Base, Registry, UnitError
+
+SHIPPED = Path(__file__).parent
+CORE = ("core", "0.4")
+
+
+class ModuleError(Exception):
+    """A module cannot be used."""
+
+
+class UnknownModule(ModuleError):
+    """No module has the name and version that were asked for."""
+
+
+class InvalidModule(ModuleError):
+    """The module file breaks the format of SPEC.md section 9."""
+
+
+class Collision(ModuleError):
+    """Two terms of one class are written with the same words."""
+
+
+class Cycle(ModuleError):
+    """A definition depends on itself."""
+
+
+# For each kind: its fields, and whether each is required. `definition` is always required.
+# Field types: str, list (of str), dict (str to str), bool.
+KINDS: dict[str, dict[str, tuple[type, bool]]] = {
+    "type": {"plural": (str, False), "is": (str, False), "count": (bool, False)},
+    "attribute": {
+        "of": (list, True),
+        "value": (str, False),
+        "symbols": (list, False),
+        "plural": (str, False),
+    },
+    "measure": {"of": (list, True), "value": (str, True), "plural": (str, False)},
+    "aggregate": {"plural": (str, False)},
+    "verb": {
+        "finite": (str, True),
+        "passive": (str, False),
+        "past": (str, False),
+        "gerund": (str, False),
+        "subject": (list, True),
+        "object": (list, False),
+        "objects": (str, False),
+        "prepositions": (dict, False),
+    },
+    "event": {"plural": (str, False), "of": (list, True)},
+    "qualifier": {"of": (list, True)},
+    "adverb": {},
+    "unit": {"plural": (str, False)},
+}
+
+# The class a written form has in the productions of SPEC.md 6.4.
+CLASS_OF = {
+    "type": "TYPE",
+    "attribute": "ATTRIBUTE",
+    "measure": "MEASURE",
+    "aggregate": "AGGREGATE",
+    "event": "EVENT",
+    "qualifier": "QUALIFIER",
+    "adverb": "ADVERB",
+    "unit": "UNIT",
+}
+VERB_FORMS = {
+    "finite": "VERB",
+    "passive": "VERB",
+    "past": "QUALIFIER",  # "offered requests", "a released block"
+    "gerund": "GERUND",
+}
+WORD_LISTS = ("modal", "rejected", "function", "fixed", "preposition")
+
+NAME = re.compile(r"[a-z][a-z0-9_]*(-[a-z][a-z0-9_]*)*")
+VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")
+VARIABLE = re.compile(r"[B-HJ-Z][0-9]*")  # SPEC.md 5.3
+DEEPEST = 32  # longest chain of `is`
+REFERENCE = re.compile(r"\{([^{}]*)\}")
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One term of a module. `id` is its base form and unique for its kind."""
+
+    module: str
+    kind: str
+    id: str
+    definition: str
+    fields: Mapping[str, Any] = field(default_factory=dict, hash=False)
+
+    def __str__(self) -> str:
+        return f"{self.kind} '{self.id}' of module '{self.module}'"
+
+    @property
+    def references(self) -> list[str]:
+        """The terms its definition names: `{id}` or `{kind:id}`."""
+        return REFERENCE.findall(self.definition)
+
+    def forms(self) -> list[tuple[str, str, str]]:
+        """(text, class, role) for each way the term may be written."""
+        aliases = self.fields.get("aliases", ())
+        if self.kind == "verb":
+            out = [(self.id, "VERB-BASE", "base")]
+            out += [(self.fields[r], c, r) for r, c in VERB_FORMS.items() if r in self.fields]
+            return out
+        cls = CLASS_OF[self.kind]
+        out = [(self.id, cls, "singular")]
+        if self.fields.get("plural", self.id) != self.id:
+            out.append((self.fields["plural"], cls, "plural"))
+        out += [(alias, cls, "alias") for alias in aliases]
+        if self.fields.get("count"):
+            out += [(text, "UNIT", role) for text, _, role in out if role != "alias"]
+        out += [(symbol, "SYMBOL", "symbol") for symbol in self.fields.get("symbols", ())]
+        return out
+
+
+@dataclass(frozen=True)
+class Module:
+    name: str
+    version: str
+    requires: tuple[tuple[str, str], ...]
+    entries: tuple[Entry, ...]
+    words: Mapping[str, tuple[str, ...]]  # word lists; only `core` has any
+
+
+@dataclass(frozen=True)
+class Term:
+    """One reading of a word sequence.
+
+    A function word has no entry. A symbol has one entry for each attribute that permits it.
+    """
+
+    cls: str
+    role: str
+    entries: tuple[Entry, ...] = ()
+
+    @property
+    def entry(self) -> Entry | None:
+        """The entry of a term that can have only one."""
+        if len(self.entries) > 1:
+            raise ValueError("a shared symbol has several entries")
+        return self.entries[0] if self.entries else None
+
+
+def split_words(text: str) -> tuple[str, ...]:
+    """The token texts of a term."""
+    return tuple(m.group() for m in TOKEN.finditer(text) if m.lastgroup != "WS")
+
+
+def _check_text(text: object, where: str) -> str:
+    """A term is WORD tokens with single spaces. `TOKEN` is the lexer of SPEC.md 4.1."""
+    if isinstance(text, str) and text and " ".join(split_words(text)) == text:
+        kinds = {m.lastgroup for m in TOKEN.finditer(text)} - {"WS"}
+        if kinds == {"WORD"}:
+            return text
+    raise InvalidModule(f"{where}: {text!r} is not a sequence of words")
+
+
+def _entry(module: str, kind: str, ident: str, raw: object) -> Entry:
+    where = f"{module}: {kind} '{ident}'"
+    _check_text(ident, where)
+    if not isinstance(raw, dict):
+        raise InvalidModule(f"{where} is not a table")
+    allowed = {"definition": (str, True), **KINDS[kind]}
+    if kind not in ("verb", "unit"):
+        allowed["aliases"] = (list, False)
+    for name in raw:
+        if name not in allowed:
+            raise InvalidModule(f"{where} has an unknown field '{name}'")
+    for name, (expected, required) in allowed.items():
+        if name not in raw:
+            if required:
+                raise InvalidModule(f"{where} has no field '{name}'")
+            continue
+        value = raw[name]
+        if type(value) is not expected:
+            raise InvalidModule(f"{where}: '{name}' must be a {expected.__name__}")
+        parts = {list: value, dict: [*value.values()] if expected is dict else []}.get(expected, [])
+        if expected in (list, dict) and (
+            not value or any(not isinstance(part, str) for part in parts)
+        ):
+            raise InvalidModule(f"{where}: '{name}' must hold at least one text")
+        if expected is str and not value.strip():
+            raise InvalidModule(f"{where}: '{name}' is empty")
+    if kind == "attribute" and ("value" in raw) == ("symbols" in raw):
+        raise InvalidModule(f"{where} needs either 'value' or 'symbols'")
+    if raw.get("objects", "many") not in ("one", "many"):
+        raise InvalidModule(f'{where}: \'objects\' must be "one" or "many"')
+    if "objects" in raw and "object" not in raw:
+        raise InvalidModule(f"{where} has 'objects' but no 'object'")
+    fields = {k: tuple(v) if isinstance(v, list) else v for k, v in raw.items()}
+    definition = fields.pop("definition")
+    if set("{}") & set(REFERENCE.sub("", definition)):
+        raise InvalidModule(f"{where}: the definition has an unmatched brace")
+    entry = Entry(module, kind, ident, definition, MappingProxyType(fields))
+    seen = set()
+    for text, cls, _ in entry.forms():
+        _check_text(text, where)
+        if (text, cls) in seen:
+            raise InvalidModule(f"{where} lists the form '{text}' twice")
+        seen.add((text, cls))
+    return entry
+
+
+def parse_module(text: str, name: str, version: str) -> Module:
+    """Read the text of a module file and check it on its own, without its imports."""
+    try:
+        data = tomllib.loads(text)
+    except (ValueError, RecursionError) as error:  # TOMLDecodeError is a ValueError
+        raise InvalidModule(f"{name}: {error}") from None
+    if (data.pop("name", None), data.pop("version", None)) != (name, version):
+        raise InvalidModule(f"the file for {name} {version} declares another name or version")
+    requires = data.pop("requires", {})
+    if not isinstance(requires, dict) or any(not isinstance(v, str) for v in requires.values()):
+        raise InvalidModule(f"{name}: 'requires' must map module names to versions")
+    words = data.pop("words", {})
+    if words and name != CORE[0]:
+        raise InvalidModule(f"{name}: only the core module defines function words")
+    if not isinstance(words, dict) or any(
+        key not in WORD_LISTS or not isinstance(value, list) for key, value in words.items()
+    ):
+        raise InvalidModule(f"{name}: 'words' may hold the lists {', '.join(WORD_LISTS)}")
+    for key, values in words.items():
+        for value in values:
+            _check_text(value, f"{name}: words.{key}")
+    entries = []
+    for kind, table in data.items():
+        if kind not in KINDS or not isinstance(table, dict):
+            raise InvalidModule(f"{name}: unknown kind '{kind}'")
+        entries += [_entry(name, kind, ident, raw) for ident, raw in table.items()]
+    return Module(
+        name,
+        version,
+        tuple(requires.items()),
+        tuple(entries),
+        MappingProxyType({key: tuple(value) for key, value in words.items()}),
+    )
+
+
+def find_module(name: str, version: str, directory: Path | None = None) -> Module:
+    """Read one module. `directory` holds user modules. A shipped name cannot be replaced."""
+    # Both parts become a file name, so nothing that could leave the directory is accepted.
+    if not NAME.fullmatch(name) or not VERSION.fullmatch(version):
+        raise UnknownModule(f"'{name}' version '{version}' is not a module name and version")
+    shipped = sorted(p.stem.removeprefix(f"{name}-") for p in SHIPPED.glob(f"{name}-[0-9]*.toml"))
+    folder = SHIPPED if shipped else directory
+    path = folder / f"{name}-{version}.toml" if folder is not None else None
+    try:
+        exists = path is not None and path.is_file()
+    except OSError:  # for example, a name longer than the file system permits
+        exists = False
+    if not exists:
+        known = f"; version {', '.join(shipped)} is available" if shipped else ""
+        raise UnknownModule(f"there is no module '{name}' version '{version}'{known}")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise InvalidModule(f"{name}: cannot read {path.name}: {error}") from None
+    return parse_module(text, name, version)
+
+
+class Vocabulary:
+    """The terms of `core` and the imported modules.
+
+    `terms` maps the words of a term to its readings. One reading for each class at most: two
+    terms of one class with the same words are a collision. A module that an import requires is
+    loaded to resolve definitions and signatures. Its terms are not added to `terms`.
+    """
+
+    def __init__(
+        self, imports: Iterable[tuple[str, str]] = (), directory: Path | None = None
+    ) -> None:
+        self.modules: dict[str, Module] = {}
+        self.imported: list[str] = []
+        self._directory = directory
+        for name, version in (CORE, *imports):
+            if name in self.imported and name != CORE[0]:
+                raise Collision(f"module '{name}' is imported twice")
+            self._load(name, version, ())
+            if name not in self.imported:
+                self.imported.append(name)
+        self._scopes = {name: self._scope(name) for name in self.modules}
+        self._check_references()
+        self._check_cycles()
+        self.terms: dict[tuple[str, ...], tuple[Term, ...]] = {}
+        self._add_terms()
+        self.registry = self._registry(self.imported)
+        self._check_values()
+        self.longest = max(len(words) for words in self.terms)
+
+    def _load(self, name: str, version: str, path: tuple[str, ...]) -> None:
+        if name in path:
+            raise Cycle(f"modules require each other: {' -> '.join((*path, name))}")
+        loaded = self.modules.get(name)
+        if loaded is not None:
+            if loaded.version != version:
+                raise Collision(
+                    f"module '{name}' is needed in version {loaded.version} and {version}"
+                )
+            return
+        module = find_module(name, version, self._directory)
+        for required, pinned in module.requires:
+            self._load(required, pinned, (*path, name))
+        self.modules[name] = module
+
+    def _scope(self, name: str) -> dict[str, dict[str, Entry]]:
+        """The entries that definitions of a module may name: id -> kind -> entry."""
+        scope: dict[str, dict[str, Entry]] = {}
+        visible = [CORE[0], *(r for r, _ in self.modules[name].requires if r != CORE[0])]
+        for module in [*visible, *([name] if name not in visible else [])]:
+            for entry in self.modules[module].entries:
+                kinds = scope.setdefault(entry.id, {})
+                if entry.kind in kinds:
+                    raise Collision(f"{entry} has the name of {kinds[entry.kind]}")
+                kinds[entry.kind] = entry
+        return scope
+
+    def resolve(self, module: str, reference: str, kind: str | None = None) -> Entry:
+        """The entry that `id` or `kind:id` names inside a module."""
+        if kind is None and ":" in reference:
+            kind, reference = reference.split(":", 1)
+        found = self._scopes[module].get(reference, {})
+        if kind is not None:
+            found = {k: e for k, e in found.items() if k == kind}
+        if not found:
+            what = f"{kind} '{reference}'" if kind else f"'{reference}'"
+            raise InvalidModule(f"{module}: {what} is not defined in it or a module it requires")
+        if len(found) > 1:
+            choices = ", ".join(f"{k}:{reference}" for k in sorted(found))
+            raise InvalidModule(f"{module}: '{reference}' has several kinds; write {choices}")
+        return next(iter(found.values()))
+
+    def _entries(self) -> Iterable[Entry]:
+        for module in self.modules.values():
+            yield from module.entries
+
+    def _check_references(self) -> None:
+        prepositions = set(self.modules[CORE[0]].words.get("preposition", ()))
+        for entry in self._entries():
+            for reference in entry.references:
+                self.resolve(entry.module, reference)
+            for name in ("of", "subject", "object"):
+                for ident in entry.fields.get(name, ()):
+                    self.resolve(entry.module, ident, "type")
+            if entry.kind == "type" and "is" in entry.fields:
+                self.resolve(entry.module, entry.fields["is"], "type")
+            for word, ident in entry.fields.get("prepositions", {}).items():
+                if word not in prepositions:
+                    raise InvalidModule(f"{entry}: '{word}' is not a preposition of core")
+                self.resolve(entry.module, ident, "type")
+
+    def _check_cycles(self) -> None:
+        """Follow definitions and `is`. Signatures may be mutual: they define nothing."""
+        done: set[tuple[str, str, str]] = set()
+
+        def key(entry: Entry) -> tuple[str, str, str]:
+            return entry.module, entry.kind, entry.id
+
+        def depends(entry: Entry) -> list[Entry]:
+            out = [self.resolve(entry.module, r) for r in entry.references]
+            if entry.kind == "type" and "is" in entry.fields:
+                out.append(self.resolve(entry.module, entry.fields["is"], "type"))
+            return out
+
+        for root in self._entries():
+            if key(root) in done:
+                continue
+            path = [root]
+            pending = [iter(depends(root))]
+            while path:
+                following = next(pending[-1], None)
+                if following is None:
+                    done.add(key(path.pop()))
+                    pending.pop()
+                elif key(following) in [key(e) for e in path]:
+                    start = [key(e) for e in path].index(key(following))
+                    names = " -> ".join(e.id for e in [*path[start:], following])
+                    raise Cycle(f"{following.module}: the definition is circular: {names}")
+                elif key(following) not in done:
+                    path.append(following)
+                    pending.append(iter(depends(following)))
+
+    def _add_terms(self) -> None:
+        table: dict[tuple[str, ...], dict[str, Term]] = {}
+        reserved: dict[tuple[str, ...], str] = {}
+        for role, values in self.modules[CORE[0]].words.items():
+            for value in values:
+                words = split_words(value)
+                if words in reserved:
+                    raise InvalidModule(f"core: '{value}' is in two word lists")
+                reserved[words] = role
+                table[words] = {"FUNCTION": Term("FUNCTION", role)}
+        units = Registry()
+        for name in self.imported:
+            for entry in self.modules[name].entries:
+                for text, cls, role in entry.forms():
+                    words = split_words(text)
+                    lowered = (words[0][0].lower() + words[0][1:], *words[1:])
+                    if words in reserved or lowered in reserved:
+                        raise Collision(f"{entry}: '{text}' is a function word")
+                    if units.is_core(words):
+                        raise Collision(f"{entry}: '{text}' is already defined as a core unit")
+                    if len(words) == 1 and (
+                        lowered[0] in NUMBER_WORDS or VARIABLE.fullmatch(words[0])
+                    ):
+                        raise Collision(f"{entry}: '{text}' is a number word or a variable")
+                    readings = table.setdefault(words, {})
+                    other = readings.get(cls)
+                    if other is None:
+                        readings[cls] = Term(cls, role, (entry,))
+                    elif cls == "SYMBOL":  # several attributes may share a symbol
+                        readings[cls] = Term(cls, role, (*other.entries, entry))
+                    else:
+                        raise Collision(f"'{text}' is a form of {other.entry} and of {entry}")
+        self.terms = {words: tuple(readings.values()) for words, readings in table.items()}
+
+    def _registry(self, names: Iterable[str]) -> Registry:
+        """Core units, the counts and the units that the named modules declare."""
+        registry = Registry()
+        for name in names:
+            for entry in self.modules[name].entries:
+                if entry.kind != "unit" and not entry.fields.get("count"):
+                    continue
+                # A general count may be in a module that is required and not imported. The
+                # specific count still narrows it, but its own name is not a unit here.
+                general = None
+                for parent in reversed(self.ancestors(entry)):
+                    if parent.fields.get("count"):
+                        general = Base(parent.id, parent.fields.get("plural", parent.id), general)
+                try:
+                    registry.add_count(
+                        entry.id, entry.fields.get("plural", entry.id), kind_of=general
+                    )
+                except UnitError as error:
+                    raise Collision(f"{entry}: {error}") from None
+        return registry
+
+    def ancestors(self, entry: Entry) -> list[Entry]:
+        """The more general types of a type, nearest first."""
+        out: list[Entry] = []
+        while entry.kind == "type" and "is" in entry.fields:
+            entry = self.resolve(entry.module, entry.fields["is"], "type")
+            out.append(entry)
+            if len(out) > DEEPEST:
+                raise InvalidModule(f"{entry}: more than {DEEPEST} levels of 'is'")
+        return out
+
+    def accepts(self, owner: Entry, field_name: str, given: Entry) -> bool:
+        """Whether a type fits a signature field (`of`, `subject`, `object`) of an entry."""
+        wanted = [self.resolve(owner.module, i, "type") for i in owner.fields[field_name]]
+        return any(w.id == "entity" for w in wanted) or any(
+            kind in wanted for kind in (given, *self.ancestors(given))
+        )
+
+    def _check_values(self) -> None:
+        """Each `value` is `number` or a unit that the module itself can name."""
+        for module in self.modules.values():
+            visible = {CORE[0], module.name, *(name for name, _ in module.requires)}
+            registry = self._registry(n for n in self.modules if n in visible)
+            for entry in module.entries:
+                value = entry.fields.get("value")
+                if value in (None, "number"):
+                    continue
+                try:
+                    registry.lookup(value)
+                except UnitError as error:
+                    raise InvalidModule(f"{entry}: {error}") from None
