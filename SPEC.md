@@ -118,6 +118,8 @@ A project has four layers. Each has one owner and one kind of file.
 | Specification | The system's entities and requirements. | `*.vse` | Reviewer approval. |
 | Evaluation profile | Measurement protocol, experiments, baselines, bindings to real observations. | `*.eval.vse` | Reviewer approval of the method. Never changes what a requirement means. |
 
+The specification of a profile `x.eval.vse` is `x.vse` in the same directory. The `Profile` sentence must name its system. When the file is missing or declares another system, the profile is `Incomplete`. A profile that uses a term of an unimported module needs the import in its specification.
+
 ### 5.2 Block kinds
 
 Status: **Frozen** for the list and the layer. Force follows section 6.2. Body grammar follows section 6.3.
@@ -194,10 +196,12 @@ Status: **Frozen**.
 - A declaration introduces a name in quotes. Names are unique per type within a specification and its imports.
 - A reference is the quoted name, or the bare name when it is a single word that matches no vocabulary term (`ProductionMix`). A multi-word name may be referenced bare with an optional leading "the" (`the Session Store`). A reference may follow the type noun of what it names: `request class "Interactive"`.
 - Term recognition is longest-match over declared names and vocabulary terms. A declaration whose words equal an existing term or function-word sequence is rejected. If two terms of one class (section 6.4) and equal length match at one position, the reference is ambiguous and the sentence is rejected. Terms of different classes may share their words. The sentence form decides which class a position takes.
+- A word that belongs to no term and no name is one of three things. A term of a 0.4 module that is not imported is `Incomplete`. A word that looks like a name, with a capital letter or a digit, is an undeclared reference and `Incomplete`. The capital that starts a sentence does not count. Any other word is not VSE: `NoParse`.
+- A name that is declared twice for one type, or whose words equal a term, a unit or a number word, is a `Conflict`. So is an `equals` sentence whose left side is already a name, an attribute, a measure or an aggregate. An empty name is `NoParse`. A name that several types share needs its type noun before it. Every block kind is a type noun of `core`: `flow "Generate"`. Without one the reference is `Ambiguous`.
 - A variable is one capital letter with optional digits (`R`, `R2`). `A` and `I` are English words and cannot be variables. A variable is bound by a header or a quantifier and visible only inside that block or sentence.
 - A nested item inherits the subject, workload and conditions of its enclosing block unless it narrows them explicitly.
 - A pronoun (`it`, `its`, `that`, `they`) refers to an entity named earlier in the same sentence, or to the subject of the enclosing block when the sentence names none before it. If more than one earlier entity has a compatible type, the sentence is rejected.
-- Every reference resolves to exactly one declaration. An unresolved reference is `Incomplete`, not a parse failure (section 13).
+- Every reference resolves to exactly one declaration. An unresolved reference or an unbound variable is `Incomplete`, not a parse failure (section 13).
 
 ## 6. Sentences
 
@@ -598,6 +602,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 24 | L1 | "A session must …" and "access a released block" use "a" without a stated reading. A sentence may start with a vocabulary term, which the case rule did not cover. | Sections 6.1 and 4.1 (issue #50). |
 | 25 | L2 | `Tenant "BatchTenant" uses request class "LongContext".` refers to a name after its type noun. The naming rules allowed only the quoted or bare name. | Section 5.3: a reference may follow its type noun. At the start of a sentence, a type noun and a quoted name are a declaration (section 5.2). |
 | 26 | L1, L2 | The examples use one word in two classes: "transfers" is a verb and a plural noun, "order" is a verb and a noun. The naming rules rejected any two terms of equal length. | Section 5.3: only two terms of one class collide. Section 4.1: at the start of a sentence both the written form and the lowercase form are read (issue #54). |
+| 27 | L1 | Nothing says how an unknown word is reported, or how a profile finds the names of its specification. | Section 5.3 gives the three cases. Section 5.1: `x.eval.vse` belongs to `x.vse` (issue #57). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 

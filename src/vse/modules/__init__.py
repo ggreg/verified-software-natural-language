@@ -13,6 +13,7 @@ import re
 import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -277,6 +278,27 @@ def find_module(name: str, version: str, directory: Path | None = None) -> Modul
     except (OSError, UnicodeDecodeError) as error:
         raise InvalidModule(f"{name}: cannot read {path.name}: {error}") from None
     return parse_module(text, name, version)
+
+
+@cache
+def shipped_modules() -> tuple[Module, ...]:
+    """Every module in this directory. A newer version comes after an older one."""
+    out = []
+    for path in sorted(SHIPPED.glob("*.toml")):
+        name, version = path.stem.rsplit("-", 1)
+        out.append(parse_module(path.read_text(encoding="utf-8"), name, version))
+    return tuple(out)
+
+
+@cache
+def shipped_terms() -> dict[tuple[str, ...], tuple[str, str]]:
+    """The words of every shipped term, with the name and version of its module."""
+    return {
+        tuple(text.split(" ")): (module.name, module.version)
+        for module in shipped_modules()
+        for entry in module.entries
+        for text, _, _ in entry.forms()
+    }
 
 
 class Vocabulary:

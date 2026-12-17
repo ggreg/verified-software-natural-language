@@ -1456,7 +1456,7 @@
    "expect": "reject",
    "class": "NoParse",
    "because": "\"mean payload per request\" is not an operand of an S6 expression (correction 22).",
-   "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+   "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nResource \"KVFabric\":\n  Sustained payload budget is 40 GiB/second."
   },
   "listings/16.txt": {
    "expect": "accept",

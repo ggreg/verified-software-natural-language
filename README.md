@@ -14,7 +14,7 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync                              # install
 uv run pytest                        # tests
 uv run ruff check . && uv run ruff format --check .
-uv run vse check examples/*.vse      # run every compiler stage that exists; today: layout and document structure
+uv run vse check examples/*.vse      # run every compiler stage that exists; today: layout, structure, names and words
 uv run vse check --json FILE         # diagnostics as JSON
 uv run vse highlight FILE            # print with syntax highlighting; --html for a <pre> element
 uv run --group docs python scripts/build_site.py   # build the website, PDF and EPUB into _site/
@@ -34,7 +34,7 @@ The site build needs Chrome or Chromium for the PDF files. Pass `--no-pdf` to sk
 | [editors/](editors/) | Syntax highlighting for editors: a TextMate grammar, packaged for Visual Studio Code. |
 | [docs/implementation-plan.md](docs/implementation-plan.md) | How the software is built: architecture, design decisions, task order. |
 | [docs/reading-test/](docs/reading-test/) | A kit for testing whether reviewers read requirements the same way. Not yet run. |
-| [src/vse/](src/vse/) | The compiler. Built: layout and document structure, diagnostics, units, vocabulary modules, highlighter. |
+| [src/vse/](src/vse/) | The compiler. Built: layout, document structure, names and term recognition, diagnostics, units, vocabulary modules, highlighter. |
 | [site/](site/), [scripts/build_site.py](scripts/build_site.py) | Styles, interactive figures and the build that publishes `SPEC.md` as a website, PDF and EPUB. |
 | [CLAUDE.md](CLAUDE.md) | How AI agents develop this project. |
 

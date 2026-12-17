@@ -62,7 +62,7 @@ def test_listing(entry):
 def test_reject_case_ids_are_unique_and_classes_known():
     assert len({c["id"] for c in REJECT}) == len(REJECT)
     assert {c["class"] for c in REJECT} <= CLASSES
-    assert {c["checked_by"] for c in REJECT} == {"layout", "structure", "sentence-forms"}
+    assert {c["checked_by"] for c in REJECT} == {"layout", "structure", "terms", "sentence-forms"}
     assert all(c["decided_in"] in MILESTONES for c in REJECT if c["checked_by"] == "sentence-forms")
 
 
@@ -74,7 +74,7 @@ def test_reject_case(case):
         assert case["message"] in caught.value.message
         return
     found = compile_text(case.get("context", "") + "\n" + case["text"]).diagnostics
-    if case["checked_by"] == "structure":
+    if case["checked_by"] in ("structure", "terms"):
         assert [d.cls for d in found] == [case["class"]]
         assert case["message"] in found[0].message
     else:

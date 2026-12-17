@@ -1,5 +1,5 @@
 {
-  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error), \"structure\" (checked today, with the same use of \"message\") or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
+  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error), \"structure\" or \"terms\" (checked today, with the same use of \"message\") or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
   "cases": [
     {
       "id": "hyphenated-quantity",
@@ -96,11 +96,11 @@
       "id": "should",
       "text": "Under Interactive, latency should be fast.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.1, rejected words",
-      "checked_by": "sentence-forms",
+      "rule": "SPEC.md 5.3, unknown word; 6.1 from #39",
+      "checked_by": "terms",
       "source": "SPEC.html L1",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent.",
+      "message": "'fast' is not a word"
     },
     {
       "id": "may-not",
@@ -144,32 +144,33 @@
     },
     {
       "id": "no-deadline",
-      "text": "When a player joins an experience, the service must create a session.",
+      "text": "When a client submits a request, the service must start a session.",
       "class": "Incomplete",
       "rule": "SPEC.md 6.3, deadlines",
       "checked_by": "sentence-forms",
       "source": "SPEC.html T04",
-      "decided_in": "M4"
+      "decided_in": "M4",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "no-threshold",
       "text": "Performance must not regress.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.3, no sentence form has a measure without a comparator and quantity",
-      "checked_by": "sentence-forms",
+      "rule": "SPEC.md 5.3, unknown word",
+      "checked_by": "terms",
       "source": "SPEC.html §10",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "'Performance' is not a word"
     },
     {
       "id": "unbound-workload",
       "text": "Under Saturday, TTFT p99 must be at most 500 milliseconds.",
       "class": "Incomplete",
       "rule": "SPEC.md 5.3, unresolved reference",
-      "checked_by": "sentence-forms",
+      "checked_by": "terms",
       "source": "SPEC.html L1",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "Saturday is not declared"
     },
     {
       "id": "probabilities",
@@ -198,7 +199,8 @@
       "rule": "SPEC.md 6.1, eventually",
       "checked_by": "sentence-forms",
       "source": "SPEC.html §10",
-      "decided_in": "M4"
+      "decided_in": "M4",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "imperative-increase",
@@ -207,7 +209,8 @@
       "rule": "SPEC.md 6.3, matches no sentence form",
       "checked_by": "sentence-forms",
       "source": "SPEC.html §10",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "use-more",
@@ -216,34 +219,38 @@
       "rule": "SPEC.md 6.3, matches no sentence form",
       "checked_by": "sentence-forms",
       "source": "SPEC.html §10",
-      "decided_in": "M1"
+      "decided_in": "M1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "improve",
       "text": "Improve caching.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.3, matches no sentence form",
-      "checked_by": "sentence-forms",
+      "rule": "SPEC.md 5.3, unknown word",
+      "checked_by": "terms",
       "source": "SPEC.html §10",
-      "decided_in": "M1"
+      "message": "'Improve' is not a word",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "scale-when-overloaded",
       "text": "Scale when overloaded.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.3, matches no sentence form",
-      "checked_by": "sentence-forms",
+      "rule": "SPEC.md 5.3, unknown word",
+      "checked_by": "terms",
       "source": "SPEC.html §10",
-      "decided_in": "M1"
+      "message": "'Scale' is not a word",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "in-parallel",
       "text": "Requests execute in parallel.",
       "class": "NoParse",
-      "rule": "SPEC.md 6.3, matches no sentence form",
-      "checked_by": "sentence-forms",
+      "rule": "SPEC.md 5.3, unknown word",
+      "checked_by": "terms",
       "source": "SPEC.html §10",
-      "decided_in": "M1"
+      "message": "'parallel' is not a word",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "wrong-token-kind",
@@ -262,7 +269,8 @@
       "rule": "SPEC.md 5.2",
       "checked_by": "structure",
       "source": "new",
-      "message": "use Flow"
+      "message": "use Flow",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "unnamed-concurrency",
@@ -275,7 +283,7 @@
     },
     {
       "id": "profile-kind-in-specification",
-      "text": "System \"S\".\n\nMeasurement \"Window\":\n  Warmup duration is 5 minutes.",
+      "text": "System \"S\".\nImport \"performance\" version \"0.4\".\n\nMeasurement \"Window\":\n  Warmup duration is 5 minutes.",
       "class": "NoParse",
       "rule": "SPEC.md 5.1",
       "checked_by": "structure",
@@ -307,7 +315,8 @@
       "rule": "SPEC.md 5.2",
       "checked_by": "structure",
       "source": "new",
-      "message": "inside a Flow block"
+      "message": "inside a Flow block",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "variable-the-flow-does-not-bind",
@@ -316,7 +325,8 @@
       "rule": "SPEC.md 5.3",
       "checked_by": "structure",
       "source": "new",
-      "message": "does not bind the variable Q"
+      "message": "does not bind the variable Q",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     },
     {
       "id": "type-noun-not-imported",
@@ -335,6 +345,105 @@
       "checked_by": "structure",
       "source": "new",
       "message": "no module 'inference' version '0.3'"
+    },
+    {
+      "id": "undeclared-quoted-name",
+      "text": "Contract \"C\":\n  Applies to \"Weekend\".",
+      "class": "Incomplete",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "\"Weekend\" is not declared",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "name-of-another-type",
+      "text": "Workload \"W\":\n  Arrival rate is 5 requests/second.\n\nTenant \"T\" uses request class \"W\".",
+      "class": "Incomplete",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "is declared as workload, not as request class",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "two-declarations-of-one-name",
+      "text": "Pool \"Main\":\n  Contains 2 workers.\n\nQueue \"Main\":\n  Hold at most 5 waiting requests.\n\nContract \"C\":\n  Applies to \"Main\".",
+      "class": "Ambiguous",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "names several declarations",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "name-declared-twice",
+      "text": "Pool \"Main\":\n  Contains 2 workers.\n\nPool \"Main\":\n  Contains 4 workers.",
+      "class": "Conflict",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "already declared on line",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "name-that-is-a-term",
+      "text": "Pool \"prefill\":\n  Contains 2 workers.",
+      "class": "Conflict",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "is also type",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "unbound-variable-in-a-sentence",
+      "text": "Policy \"P\":\n  Release all resources owned by R.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "the variable R is not bound",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "term-of-a-module-not-imported",
+      "text": "Goodput must be at least 5 requests/second.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "term of module 'performance'"
+    },
+    {
+      "id": "empty-name",
+      "text": "Pool \"\":\n  Contains 2 workers.",
+      "class": "NoParse",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "a name cannot be empty",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "term-that-is-an-attribute",
+      "text": "The layer count equals 5.",
+      "class": "Conflict",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "already defined as attribute",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+    },
+    {
+      "id": "undeclared-owner-of-a-definition",
+      "text": "The wasted share of Mox equals 5.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 5.3",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "Mox is not declared",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
     }
   ]
 }
