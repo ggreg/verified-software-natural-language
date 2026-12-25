@@ -211,20 +211,22 @@
       "text": "Increase throughput.",
       "class": "NoParse",
       "rule": "SPEC.md 6.3, matches no sentence form",
-      "checked_by": "sentence-forms",
+      "checked_by": "parser",
       "source": "SPEC.html §10",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "matches no sentence form",
+      "suggestion": "must do this"
     },
     {
       "id": "use-more",
       "text": "Use more GPUs.",
       "class": "NoParse",
       "rule": "SPEC.md 6.3, matches no sentence form",
-      "checked_by": "sentence-forms",
+      "checked_by": "parser",
       "source": "SPEC.html §10",
-      "decided_in": "M1",
-      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\"."
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".",
+      "message": "matches no sentence form",
+      "suggestion": "must do this"
     },
     {
       "id": "improve",

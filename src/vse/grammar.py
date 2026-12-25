@@ -862,12 +862,13 @@ SENTENCE = alt(S1, S2, S3, S4, S5, S6, S16)
 # ---------------------------------------------------------------------------
 # The stage
 
-# Sentences of these blocks belong to later milestones (SPEC.md 6.4). One that matches no form
-# is `Unsupported` there and not `NoParse`. That report is the work of issue #40.
+# A sentence of these blocks that matches no M1 form is `Unsupported` and not `NoParse`.
 # `On` and `Repeat` always stand in a Flow.
+# The blocks whose own forms come later, with the milestone that adds them (SPEC.md 6.4).
 LATER_KINDS = {
-    "Flow", "Policy", "Termination", "Concurrency", "Invariant", "Liveness",
-    "Scenario", "Dependency", "Regression",
+    "Flow": "M4", "On": "M4", "Repeat": "M4", "Policy": "M4", "Termination": "M4",
+    "Concurrency": "M4", "Invariant": "M4", "Liveness": "M4",
+    "Scenario": "M2", "Dependency": "M2", "Regression": "M5",
 }  # fmt: skip
 
 
@@ -878,6 +879,7 @@ class Parsed:
     sentence: Sentence
     tree: Tree | None = None
     pending: bool = False  # nothing judged this sentence
+    later: Diagnostic | None = None  # why not, when its form belongs to a later milestone
 
 
 def parse(
@@ -912,18 +914,19 @@ def parse(
         elif (mixed := _mixed(sentence.terms)) is not None:
             problem = mixed
             out.append(Parsed(sentence))
-        elif one_line or not _later(document, sentence):
-            form = S2_ELIDED if one_line else _form(sentence.terms)
-            if form is None:
-                out.append(Parsed(sentence, pending=True))
-                continue
-            source = Input(sentence.terms, document.vocabulary)
-            parses(form, source)  # again, so that the message names only what this form expects
-            problem = _no_parse(source, names)
-            out.append(Parsed(sentence))
-        else:
+        elif not one_line and (later := _later(document, sentence)) is not None:
             problem = None
-            out.append(Parsed(sentence, pending=True))
+            out.append(Parsed(sentence, pending=True, later=later))
+        else:
+            form = S2_ELIDED if one_line else _form(sentence.terms)
+            if form is not None:
+                source = Input(sentence.terms, document.vocabulary)
+                parses(form, source)  # again: the message names only what this form expects
+            if form is not None or source.furthest > 0 and not _instruction(sentence):
+                problem = _no_parse(source, names)
+            else:
+                problem = _no_form(sentence)
+            out.append(Parsed(sentence))
         if problem is not None:
             diagnostics.append(problem)
     return out, diagnostics
@@ -1040,16 +1043,37 @@ def _form(terms: list[Recognized]) -> Parser | None:
     return S2 if verb and (quantified or named or "VERB" in terms[0].classes) else None
 
 
-def _later(document: Document, sentence: Sentence) -> bool:
-    """Whether a sentence that matches no M1 form belongs to a later milestone."""
+def _later(document: Document, sentence: Sentence) -> Diagnostic | None:
+    """The milestone of a sentence that matches no M1 form but belongs to a later one."""
     node, first = sentence.node, sentence.terms[0]
     blocks = list(node.ancestors())
-    if document.layer == PROFILE or any(b.kind in LATER_KINDS for b in blocks):
-        return True
-    if first.text.lower() in LATER_WORDS:
-        return True
-    step = "VERB-BASE" in first.classes and not first.classes & {"TERM", "ATTRIBUTE", "MEASURE"}
-    return step and bool(blocks) and blocks[0].vocabulary_type
+    kind = next((b.kind for b in blocks if b.kind in LATER_KINDS), None)
+    word = first.text.lower()
+    if document.layer == PROFILE:
+        milestone, what = "M5", "the sentences of a profile"
+    elif kind is not None:
+        milestone, what = LATER_KINDS[kind], f"the other sentences of a block of kind {kind}"
+    elif word in LATER_WORDS:
+        milestone, what = LATER_WORDS[word], f"sentences that begin with '{word}'"
+    elif _instruction(sentence) and blocks and blocks[0].vocabulary_type:
+        milestone, what = "M4", "steps, which begin with a verb,"
+    else:
+        return None
+    message = f"this sentence matches no form of M1; {what} are planned for {milestone}"
+    return Diagnostic("Unsupported", span_of(node.body), message)
+
+
+def _instruction(sentence: Sentence) -> bool:
+    classes = sentence.terms[0].classes
+    return "VERB-BASE" in classes and not classes & {"TERM", "ATTRIBUTE", "MEASURE"}
+
+
+def _no_form(sentence: Sentence) -> Diagnostic:
+    hint = None
+    if _instruction(sentence):
+        hint = "Say what must do this, or state a limit with a number and a unit."
+    message = "this sentence matches no sentence form"
+    return Diagnostic("NoParse", span_of(sentence.node.body), message, hint)
 
 
 def _ambiguous(sentence: Sentence, trees: list[Tree]) -> Diagnostic:

@@ -560,9 +560,9 @@ def test_recombined_documents_have_valid_models():
         if line.strip().endswith((".", ":")) and not line.startswith(("Note", "  This", "System"))
     ]
     built = 0
-    for _ in range(500):
+    for _ in range(1000):
         text, depth = [], 0
-        for line in random.choices(lines, k=random.randint(1, 5)):
+        for line in random.choices(lines, k=random.randint(1, 3)):
             text.append("  " * depth + line)
             depth = depth + 1 if line.endswith(":") else random.randint(0, depth)
         result = compile_text(IMPORTS + WORLD + "\n".join(text))

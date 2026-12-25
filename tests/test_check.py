@@ -137,10 +137,11 @@ def test_render_keeps_the_marker_aligned_after_a_tab():
 
 def test_check_passes_the_examples(capsys):
     files = sorted(str(p) for p in (ROOT / "examples").glob("*.vse"))
-    assert main(["check", *files]) == 0
+    assert main(["check", "--allow-unsupported", *files]) == 0
     out = capsys.readouterr().out
-    assert "inference-platform.vse: ok, 179 items" in out
-    assert "inference-platform.eval.vse: ok, 49 items" in out
+    assert "inference-platform.vse: ok, 179 items, 80 sentences not supported yet\n" in out
+    assert "inference-platform.eval.vse: ok, 49 items, 40 sentences not supported yet\n" in out
+    assert "Unsupported" not in out and "not checked" not in out
 
 
 def test_check_reports_and_fails(tmp_path, capsys):

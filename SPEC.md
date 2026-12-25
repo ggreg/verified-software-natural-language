@@ -400,6 +400,8 @@ What M1 reports for other sentences. A sentence that matches none of S1 to S6 an
 - It begins with the fixed words of a later form: `as`, `increasing`, `preserve` (M2), `when`, `if two`, `following` (M4), `allow`, `require` (M5).
 - It begins with the base form of a vocabulary verb and stands in a block that declares an entity (S14, M4).
 
+The block decides before the first words, and the nearest block of these kinds decides before one further out. A document with `Unsupported` sentences has a model, which lists them as not parsed. `vse check` fails on them unless it has the option `--allow-unsupported`, which allows nothing else.
+
 Any other sentence that matches no form is `NoParse`. `conformance/forms.json` records the expected form or milestone of every sentence in `examples/`.
 
 ## 7. Quantities and units

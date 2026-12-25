@@ -34,8 +34,11 @@ def _layout(files: list[Path]) -> int:
     return 1 if failures else 0
 
 
-def _check(files: list[Path], as_json: bool) -> int:
-    """Exit 0 when no file has a diagnostic, 1 when one has, 2 when a file cannot be read."""
+def _check(files: list[Path], as_json: bool, allow_unsupported: bool = False) -> int:
+    """Exit 0 when no file has a diagnostic, 1 when one has, 2 when a file cannot be read.
+
+    With `allow_unsupported`, sentences of later milestones are counted and do not fail.
+    """
     status = 0
     report = []
     for path in files:
@@ -47,23 +50,27 @@ def _check(files: list[Path], as_json: bool) -> int:
             report.append({"file": str(path), "error": f"cannot read: {error}"})
             continue
         result = compile_text(text, path)
-        if result.diagnostics:
+        unsupported = result.unsupported
+        unchecked = result.pending - len(unsupported)
+        if result.diagnostics or unsupported and not allow_unsupported:
             status = max(status, 1)
         if as_json:
             entry = {"file": str(path), "items": layout.count(result.items)}
-            entry["not_parsed"] = result.pending
+            entry["not_checked"] = unchecked
+            entry["unsupported"] = [d.to_json() for d in unsupported]
             entry["diagnostics"] = [d.to_json() for d in result.diagnostics]
             report.append(entry)
             continue
-        for diagnostic in result.diagnostics:
+        shown = result.diagnostics + ([] if allow_unsupported else unsupported)
+        for diagnostic in sorted(shown, key=lambda d: (d.span.line, d.span.column)):
             print(render(diagnostic, text, str(path)))
         count = len(result.diagnostics)
         summary = f"ok, {layout.count(result.items)} items"
         if count:
             summary = f"{count} {'problem' if count == 1 else 'problems'}"
-        if result.pending:
-            many = "sentence" if result.pending == 1 else "sentences"
-            summary += f", {result.pending} {many} not parsed yet"
+        for number, what in ((len(unsupported), "not supported yet"), (unchecked, "not checked")):
+            if number:
+                summary += f", {number} {'sentence' if number == 1 else 'sentences'} {what}"
         print(f"{path}: {summary}")
     if as_json:
         print(json.dumps(report, indent=2))
@@ -97,6 +104,11 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check", help="run every compiler stage and print diagnostics")
     check.add_argument("files", nargs="+", type=Path)
     check.add_argument("--json", action="store_true", help="print diagnostics as JSON")
+    check.add_argument(
+        "--allow-unsupported",
+        action="store_true",
+        help="count the sentences of later milestones instead of failing on them",
+    )
     model = commands.add_parser("model", help="print the semantic model as JSON")
     model.add_argument("file", type=Path)
     model.add_argument("--hash", action="store_true", help="print only the content hash")
@@ -111,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
     if args.command == "check":
-        return _check(args.files, args.json)
+        return _check(args.files, args.json, args.allow_unsupported)
     if args.command == "model":
         return _model(args.file, args.hash)
     if args.command == "highlight":
