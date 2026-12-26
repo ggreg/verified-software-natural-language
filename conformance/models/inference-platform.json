@@ -1,5 +1,5 @@
 {
- "hash": "81f3e1c8893953171ca45478622dc47aec217aac655288a79e62f2c81a426b1a",
+ "hash": "841dcab6a93404b1fca0b9a81d0e848748e871e5c2e3675ce540220b6bb5cead",
  "schema": "0.1",
  "layer": "specification",
  "name": "InferencePlatform",
@@ -14,7 +14,7 @@
   {
    "name": "inference",
    "version": "0.4",
-   "digest": "6c5acfc43382ab757c873081b7017c28e1328018dbedd04ae71206688ff1ed28"
+   "digest": "4a00758df7b912918a8152637c7eaaea66cf81078ffcfc1c4151d8afa2ce8dfc"
   },
   {
    "name": "performance",

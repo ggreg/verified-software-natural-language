@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from vse.formula import Formula, Reference, combine
 from vse.model import ABOVE, Definition, Expression, Model, Operation, Total
-from vse.units import PERCENT, Quantity, Registry, UndefinedError, UnitError, base_unit
+from vse.modules import Entry, Vocabulary
+from vse.units import Quantity
 from vse.values import Operand, Value
 
 # In bits. A short chain of definitions can square a number without end, and Python refuses to
@@ -59,16 +61,19 @@ class Gap:
 Result = Quantity | Gap
 
 
-def derive(model: Model) -> dict[str, Result]:
+def derive(model: Model, vocabulary: Vocabulary) -> dict[str, Result]:
     """The value of each definition of a model, or why it has none, by the ID of the definition.
 
     The IDs of a specification begin with `specification/` in the results of its profile.
     """
-    return _Evaluator(model).run()
+    return Evaluator(model, vocabulary).run()
 
 
-class _Evaluator:
-    def __init__(self, model: Model) -> None:
+class Evaluator:
+    def __init__(self, model: Model, vocabulary: Vocabulary) -> None:
+        self.vocabulary = vocabulary
+        self.types: dict[str, str] = {}  # of each entity
+        self.computed: dict[tuple[str, str, str], Result] = {}  # by formula
         self.definitions: dict[str, Definition] = {}
         self.stated: dict[tuple[str, str, str], Value] = {}  # owner, module, attribute
         self.conditional: set[tuple[str, str, str]] = set()
@@ -80,6 +85,7 @@ class _Evaluator:
                 self.definitions[prefix + definition.id] = definition
             under: dict[str | None, bool] = {None: any(s.block is None for s in part.scopes)}
             for entity in part.entities:  # a block comes before the blocks inside it
+                self.types[prefix + entity.id] = entity.type
                 under[entity.id] = (
                     under[entity.parent] or entity.scope is not None or entity.type in CONDITIONAL
                 )
@@ -143,23 +149,70 @@ class _Evaluator:
         owner = self.reference(prefix, part.owner) if part.owner is not None else None
         if part.kind == "measure":
             return Gap((Missing("measure", part.name, owner),))
+        assert part.module is not None
+        entry = self.vocabulary.resolve(part.module, part.name, "attribute")
+        if owner is None:
+            owner = self.only_owner(entry)
         if owner is None:
             return Gap((Missing("owner", part.name),))
-        key = (owner, part.module or "", part.name)
-        value = self.stated.get(key)
-        if value is None or value.quantity is None:
-            return Gap((Missing("attribute", part.name, owner),))
+        return self.attribute(entry, owner)
+
+    def only_owner(self, entry: Entry) -> str | None:
+        """The one entity that can have the attribute. With several there is no answer."""
+        fitting = [
+            ident
+            for ident, kind in self.types.items()
+            if any(self.vocabulary.accepts(entry, "of", n) for n in self.vocabulary.nouns(kind))
+        ]
+        return fitting[0] if len(fitting) == 1 else None
+
+    def attribute(self, entry: Entry, owner: str) -> Result:
+        """The value that the document states, or else what the formula of the attribute gives."""
+        key = (owner, entry.module, entry.id)
         if key in self.conditional:
-            return Gap((Missing("condition", part.name, owner),))
-        return value.quantity
+            return Gap((Missing("condition", entry.id, owner),))
+        value = self.stated.get(key)
+        if value is not None and value.quantity is not None:
+            return value.quantity
+        if value is not None and value.symbol is not None:
+            stands_for = self.vocabulary.symbol_quantity(entry, value.symbol)
+            if stands_for is not None:
+                return stands_for
+        return self.by_formula(entry, owner) or Gap((Missing("attribute", entry.id, owner),))
+
+    def holds_under_condition(self, owner: str, entry: Entry) -> bool:
+        return (owner, entry.module, entry.id) in self.conditional
+
+    def by_formula(self, entry: Entry, owner: str) -> Result | None:
+        """What the formula of an attribute gives for an owner, whatever the document states."""
+        formula = self.vocabulary.formula(entry)
+        if formula is None:
+            return None
+        key = (owner, entry.module, entry.id)
+        if key not in self.computed:
+            self.computed[key] = self.formula(formula, entry, owner)
+        return self.computed[key]
+
+    def formula(self, part: Formula, entry: Entry, owner: str) -> Result:
+        if isinstance(part, Quantity):
+            return part
+        if isinstance(part, Reference):
+            used = self.vocabulary.resolve(entry.module, part.name, "attribute")
+            return self.attribute(used, owner)
+        sides = [self.formula(p, entry, owner) for p in (part.left, part.right)]
+        return self.apply(part.operator, sides)
 
     def operation(self, part: Operation, prefix: str) -> Result:
-        operands = [self.expression(p, prefix) for p in part.operands]
+        return self.apply(part.operator, [self.expression(p, prefix) for p in part.operands])
+
+    @staticmethod
+    def apply(operator: str, operands: list[Result]) -> Result:
+        """An operator between values, from left to right. The units have been checked."""
         gap = Gap()
         for operand in operands:
             if isinstance(operand, Gap):
                 gap |= operand
-        if part.operator == "divided by" and any(
+        if operator == "divided by" and any(
             isinstance(o, Quantity) and o.value == 0 for o in operands[1:]
         ):
             gap |= Gap(undefined=("a division by zero",))
@@ -169,32 +222,9 @@ class _Evaluator:
         assert isinstance(total, Quantity)
         for operand in operands[1:]:
             assert isinstance(operand, Quantity)
-            total = apply(part.operator, total, operand)
+            total = combine(operator, total, operand)
             if max(total.value.numerator.bit_length(), total.value.denominator.bit_length()) > (
                 LARGEST
             ):
                 return Gap(undefined=("a number that is too long to compute",))
         return total
-
-
-def apply(operator: str, one: Quantity, other: Quantity) -> Quantity:
-    """One step of an expression. The compiler has checked the units."""
-    if operator == "multiplied by":
-        return one * other
-    if operator == "divided by":
-        if other.value == 0:
-            raise UndefinedError("division by zero")
-        return one / other
-    one, other = _alike(one, other)
-    return one + other if operator == "plus" else one - other
-
-
-def _alike(one: Quantity, other: Quantity) -> tuple[Quantity, Quantity]:
-    """Two operands of a sum in one unit. A general count takes the specific one (SPEC.md 7)."""
-    if one.unit is PERCENT and other.unit is PERCENT:
-        return one, other
-    registry = Registry()  # `narrow` needs no unit of the document
-    try:
-        return one, registry.narrow(other, base_unit(one.unit.dimension))
-    except UnitError:
-        return registry.narrow(one, base_unit(other.unit.dimension)), other

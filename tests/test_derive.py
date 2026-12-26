@@ -51,9 +51,13 @@ def compiled(text, path=None):
     return result
 
 
+def evaluated(result):
+    return derive(result.model, result.document.vocabulary)
+
+
 def value(expression, before=""):
-    model = compiled(f"{WORLD}{before}The x share equals {expression}.").model
-    return list(derive(model).values())[-1]
+    result = compiled(f"{WORLD}{before}The x share equals {expression}.")
+    return list(evaluated(result).values())[-1]
 
 
 # Golden rows that need only units and stated values ------------------------------------------
@@ -140,7 +144,7 @@ ROWS = {
 def test_golden_rows(ident):
     before, expression, unit = ROWS[ident]
     result = compiled(f"{WORLD}{before}The x share equals {expression}.")
-    found = list(derive(result.model).values())[-1]
+    found = list(evaluated(result).values())[-1]
     assert isinstance(found, Quantity), found
     words = tuple(unit.replace("/", " / ").split())
     target, used = result.document.vocabulary.registry.parse(words)
@@ -186,8 +190,9 @@ UNITS += ["5 percent", "z share plus 5 percent", "3 tokens plus 2 prompt tokens"
 @pytest.mark.parametrize("expression", UNITS)
 def test_a_value_has_the_unit_that_the_compiler_inferred(expression):
     text = f"The z share equals 20 percent.\n{PAYLOADS}The x share equals {expression}."
-    model = compiled(f"{WORLD}{text}").model
-    for found, definition in zip(derive(model).values(), model.definitions, strict=True):
+    result = compiled(f"{WORLD}{text}")
+    values = evaluated(result).values()
+    for found, definition in zip(values, result.model.definitions, strict=True):
         if definition.unit is PERCENT:
             assert found.unit is PERCENT
         else:
@@ -198,8 +203,8 @@ def test_definitions_use_each_other_in_any_order():
     text = (
         "The first share equals second share plus 1.\nThe second share equals third share plus 1.\n"
     )
-    model = compiled(f"{IMPORTS}{text}The third share equals 5.").model
-    assert [str(v) for v in derive(model).values()] == ["7", "6", "5"]
+    result = compiled(f"{IMPORTS}{text}The third share equals 5.")
+    assert [str(v) for v in evaluated(result).values()] == ["7", "6", "5"]
 
 
 # What has no value -------------------------------------------------------------------------
@@ -217,8 +222,12 @@ def test_an_attribute_that_nothing_states():
     assert str(found.missing[0]) == "nothing states 'layer count' of model \"N\""
 
 
-def test_an_attribute_without_an_owner_is_not_guessed():
-    assert value("layer count") == Gap((Missing("owner", "layer count"),))
+def test_an_attribute_without_an_owner_is_that_of_the_only_entity_that_can_have_it():
+    assert value("layer count") == Quantity(80)
+    second = 'Model "N":\n  Head dimension is 128.\n'
+    assert value("layer count", second) == Gap((Missing("owner", "layer count"),))
+    assert value("input length") == Gap((Missing("owner", "input length"),))
+    assert value("runtime reserve per GPU") == Gap((Missing("owner", "runtime reserve per GPU"),))
 
 
 def test_a_total_needs_its_population():
@@ -229,7 +238,7 @@ def test_a_total_needs_its_population():
 
 def test_a_gap_passes_to_what_depends_on_it():
     text = "The first share equals TTFT.\nThe second share equals first share plus ITL.\n"
-    found = list(derive(compiled(f"{WORLD}{text}").model).values())
+    found = list(evaluated(compiled(f"{WORLD}{text}")).values())
     assert [m.name for m in found[1].missing] == ["TTFT", "ITL"]
 
 
@@ -244,7 +253,7 @@ def test_a_number_cannot_grow_without_end():
     text = "The s0 share equals 3.\n" + "".join(
         f"The s{n + 1} share equals s{n} share multiplied by s{n} share.\n" for n in range(60)
     )
-    found = list(derive(compiled(IMPORTS + text).model).values())
+    found = list(evaluated(compiled(IMPORTS + text)).values())
     assert found[3] == Quantity(3**8)
     assert found[-1].undefined == ("a number that is too long to compute",)
     assert all(len(str(v)) > 0 for v in found if isinstance(v, Quantity))  # each can be shown
@@ -279,7 +288,7 @@ def test_one_term_of_two_owners():
 
 def test_a_long_chain_of_definitions():
     text = "".join(f"The s{n} share equals s{n + 1} share plus 1.\n" for n in range(1500))
-    found = derive(compiled(f"{IMPORTS}{text}The s1500 share equals 0.").model)
+    found = evaluated(compiled(f"{IMPORTS}{text}The s1500 share equals 0."))
     assert next(iter(found.values())) == Quantity(1500)
 
 
@@ -291,7 +300,7 @@ def test_a_profile_uses_the_values_of_its_specification(tmp_path):
     (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
     text = 'Profile "P" for "S".\nThe second share equals first share plus '
     text += 'input length of "LongContext".'
-    found = derive(compiled(text, tmp_path / "x.eval.vse").model)
+    found = evaluated(compiled(text, tmp_path / "x.eval.vse"))
     assert {k: str(v) for k, v in found.items()} == {
         "specification/S6.1": "2,048 prompt tokens",
         "S6.1": "12,288 prompt tokens",
@@ -303,16 +312,73 @@ def test_a_missing_input_has_one_name_in_a_profile(tmp_path):
     spec = f'System "S".\n{WORLD}The first share equals {total}.\n'
     (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
     text = f'Profile "P" for "S".\nThe second share equals first share plus {total}.'
-    found = list(derive(compiled(text, tmp_path / "x.eval.vse").model).values())
+    found = list(evaluated(compiled(text, tmp_path / "x.eval.vse")).values())
     assert found[0] == found[1]
     assert found[1].missing[0].owner == 'specification/resource "Fabric"'
 
 
 def test_the_example_says_what_is_missing():
     path = ROOT / "examples" / "inference-platform.vse"
-    payload, demand = derive(compiled(path.read_text(encoding="utf-8"), path).model).values()
+    payload, demand = evaluated(compiled(path.read_text(encoding="utf-8"), path)).values()
     assert [(m.kind, m.name) for m in payload.missing] == [
         ("owner", "input token count"),
-        ("owner", "logical KV-cache bytes per token"),
     ]
-    assert [m.kind for m in demand.missing] == ["measure", "population", "owner", "owner"]
+    assert [m.kind for m in demand.missing] == ["measure", "population", "owner"]
+
+
+# Formulas of vocabulary attributes: issue #80 ------------------------------------------------
+
+KV_BYTES = "logical KV-cache bytes per token"
+
+
+def test_the_kv_bytes_of_the_example():
+    path = ROOT / "examples" / "inference-platform.vse"
+    text = path.read_text(encoding="utf-8") + f"\nThe x share equals {KV_BYTES}.\n"
+    result = compiled(text, path)
+    found = list(evaluated(result).values())[-1]
+    assert found.unit.symbol == "bytes/token"
+    assert found.value == GOLDEN["kv-bytes-per-token"]["expected"]
+    unit, _ = result.document.vocabulary.registry.parse(("KiB", "/", "token"))
+    assert found.to(unit).value == GOLDEN["kv-kib-per-token"]["expected"] == 320
+
+
+MODEL = 'Model "N":\n  Layer count is 2.\n  Key-value head count is 3.\n'
+
+
+def test_a_formula_names_what_it_misses():
+    found = value(f'{KV_BYTES} of "N"', MODEL)
+    assert [(m.kind, m.name, m.owner) for m in found.missing] == [
+        ("attribute", "head dimension", 'model "N"'),
+        ("attribute", "KV-cache precision", 'model "N"'),
+    ]
+
+
+@pytest.mark.parametrize(("precision", "size"), [("BF16", 2), ("FP32", 4), ("INT8", 1)])
+def test_a_symbol_stands_for_its_quantity(precision, size):
+    text = f"{MODEL}  Head dimension is 5.\n  KV-cache precision is {precision}.\n"
+    assert value(f'{KV_BYTES} of "N"', text).value == 2 * 2 * 3 * 5 * size
+
+
+@pytest.mark.parametrize(
+    ("stated", "agrees"), [("120 bytes/token", True), ("121 bytes/token", False)]
+)
+def test_a_stated_value_agrees_with_its_formula(stated, agrees):
+    text = f"{MODEL}  Head dimension is 5.\n  KV-cache precision is BF16.\n"
+    result = compile_text(f"{IMPORTS}{text}  Logical KV-cache bytes per token is {stated}.\n")
+    if agrees:
+        assert result.ok
+        return
+    [found] = result.diagnostics
+    assert found.cls == "Conflict" and found.span.line == 9
+    assert "121 bytes/token here, but its formula gives 120 bytes/token" in found.message
+
+
+def test_a_stated_value_is_used_when_the_formula_has_no_value():
+    text = f"{MODEL}  Logical KV-cache bytes per token is 7 bytes/token.\n"
+    assert value(f'{KV_BYTES} of "N"', text).value == 7
+
+
+def test_a_value_under_a_condition_is_not_compared_with_the_formula():
+    text = f"{MODEL}  Head dimension is 5.\n  KV-cache precision is BF16.\n"
+    text += 'Scenario "S":\n  Logical KV-cache bytes per token of "N" is 7 bytes/token.\n'
+    assert compile_text(IMPORTS + text).ok
