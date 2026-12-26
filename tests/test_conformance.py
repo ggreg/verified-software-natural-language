@@ -80,7 +80,8 @@ def test_reject_case(case):
             layout.parse(case["text"])
         assert case["message"] in caught.value.message
         return
-    found = compile_text(case.get("context", "") + "\n" + case["text"]).diagnostics
+    result = compile_text(case.get("context", "") + "\n" + case["text"])
+    found = result.diagnostics
     if case["checked_by"] in ("structure", "terms", "parser", "model"):
         assert [d.cls for d in found] == [case["class"]]
         assert case["message"] in found[0].message
@@ -89,6 +90,8 @@ def test_reject_case(case):
         # The parser does not have these forms yet. The case must pass the stages that exist,
         # so that its rejection is the work of the sentence forms and not an accident.
         assert found == []
+        [later] = result.unsupported
+        assert later.message.endswith(f"planned for {case['decided_in']}")
 
 
 def test_golden_values():

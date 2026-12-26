@@ -37,6 +37,14 @@ class Result:
         return sum(p.pending for p in self.parsed)
 
     @property
+    def unsupported(self) -> list[Diagnostic]:
+        """One for each sentence that belongs to a later milestone.
+
+        They are no problems of the document: it has a model, which lists these sentences.
+        """
+        return [p.later for p in self.parsed if p.later is not None]
+
+    @property
     def ok(self) -> bool:
         return not self.diagnostics
 

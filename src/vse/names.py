@@ -17,9 +17,11 @@ from vse.units import NUMBER_WORDS
 
 Words = tuple[str, ...]
 
-# First words that only a form of a later milestone has (SPEC.md 6.4).
+# The fixed first words of later forms, with the milestone that adds them (SPEC.md 6.4).
 LATER_WORDS = {
-    "as", "increasing", "preserve", "when", "if two", "following", "allow", "require",
+    "as": "M2", "increasing": "M2", "preserve": "M2",
+    "when": "M4", "if two": "M4", "following": "M4",
+    "allow": "M5", "require": "M5",
 }  # fmt: skip
 
 

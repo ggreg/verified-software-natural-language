@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-The compiler builds a model (section 8). The sentence parser reads forms S1, S6 and S16 so far (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The S1, S6 and S16 sentences of `examples/` have been parsed. Sentences of the other forms have not.
+The compiler builds a model (section 8). The sentence parser reads the seven forms of M1: S1 to S6 and S16 (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The sentences of these forms in `examples/` have been parsed. Every other sentence there is reported as `Unsupported` (section 6.4).
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -399,6 +399,8 @@ What M1 reports for other sentences. A sentence that matches none of S1 to S6 an
 - It stands in a `Flow`, `On`, `Repeat`, `Policy`, `Termination`, `Concurrency`, `Invariant` or `Liveness` block (M4), a `Scenario` or `Dependency` block (M2), a `Regression` block or a profile block (M5).
 - It begins with the fixed words of a later form: `as`, `increasing`, `preserve` (M2), `when`, `if two`, `following` (M4), `allow`, `require` (M5).
 - It begins with the base form of a vocabulary verb and stands in a block that declares an entity (S14, M4).
+
+The block decides before the first words, and the nearest block of these kinds decides before one further out. A document with `Unsupported` sentences has a model, which lists them as not parsed. `vse check` fails on them unless it has the option `--allow-unsupported`, which allows nothing else. Two cases differ. A declaration on one line that does not parse is `NoParse` in every block. A sentence without a modal that parses as an M1 form in a `Liveness` block (section 6.2) is a diagnostic of the model stage: the document has no model and the option does not allow it (issue #73).
 
 Any other sentence that matches no form is `NoParse`. `conformance/forms.json` records the expected form or milestone of every sentence in `examples/`.
 

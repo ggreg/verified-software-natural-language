@@ -89,7 +89,7 @@ def test_the_longest_term_wins():
 
 
 def test_a_sentence_start_reads_both_forms():
-    terms = last("Generate one output token.")
+    terms = last('Flow "F":\n  Generate one output token.')
     assert terms[0].classes == {"REF", "VERB-BASE"}
     assert last("Layer count is 80.")[0].reading("ATTRIBUTE").entries[0].id == "layer count"
     # Only the first word of the sentence is read in lower case.
@@ -241,7 +241,7 @@ def check(tmp_path, capsys, profile, spec=None):
         (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
     path = tmp_path / "x.eval.vse"
     path.write_text(profile, encoding="utf-8")
-    status = main(["check", str(path)])
+    status = main(["check", "--allow-unsupported", str(path)])
     return status, capsys.readouterr().out
 
 
@@ -269,7 +269,7 @@ def test_a_profile_without_its_specification_has_one_problem(tmp_path, capsys, s
 def test_a_specification_does_not_see_the_names_of_a_profile(tmp_path, capsys):
     (tmp_path / "x.eval.vse").write_text(PROFILE, encoding="utf-8")
     (tmp_path / "x.vse").write_text(SPEC + 'Applies to "B".\n', encoding="utf-8")
-    assert main(["check", str(tmp_path / "x.vse")]) == 1
+    assert main(["check", "--allow-unsupported", str(tmp_path / "x.vse")]) == 1
     assert '"B" is not declared' in capsys.readouterr().out
 
 
@@ -376,7 +376,7 @@ def test_an_empty_name():
 
 
 def test_units_after_numbers():
-    named = last("Offer 15 ProductionMix requests/second.")
+    named = last('Scenario "S":\n  Offer 15 ProductionMix requests/second.')
     assert named[-1].text == "requests / second"
     word = compile_text(WORLD + "Every worker uses two requests/second.").sentences[-1].terms
     assert word[-1].text != "requests / second"
@@ -443,7 +443,7 @@ def test_a_profile_is_not_a_specification(tmp_path, capsys):
     (tmp_path / "x.eval.vse").write_text(PROFILE, encoding="utf-8")
     path = tmp_path / "x.eval.eval.vse"
     path.write_text('Profile "Q" for "P".\n', encoding="utf-8")
-    assert main(["check", str(path)]) == 1
+    assert main(["check", "--allow-unsupported", str(path)]) == 1
     assert "is a profile, not the specification" in capsys.readouterr().out
 
 

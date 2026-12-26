@@ -4,7 +4,7 @@ VSE is a controlled subset of English for stating what a software system must do
 
 **Read the specification: <https://greg.0x80.net/verified-software-natural-language/>** (website with interactive figures, PDF and EPUB downloads).
 
-Status: language definition in working draft. The compiler checks layout, structure, names and words, and parses three of the seven sentence forms of milestone M1. `vse check` says how many sentences it did not parse.
+Status: language definition in working draft. The compiler reads the seven sentence forms of milestone M1 and builds a semantic model from them. `vse check` reports every sentence that belongs to a later milestone as `Unsupported`.
 
 ## Develop
 
@@ -14,7 +14,8 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync                              # install
 uv run pytest                        # tests
 uv run ruff check . && uv run ruff format --check .
-uv run vse check examples/*.vse      # run every compiler stage that exists; today: layout, structure, names, words, and sentences of three of the seven M1 forms
+uv run vse check FILE                # every diagnostic, and every sentence that belongs to a later milestone
+uv run vse check --allow-unsupported examples/*.vse   # count those sentences instead of failing on them
 uv run vse check --json FILE         # diagnostics as JSON
 uv run vse model FILE               # the semantic model as JSON, with its content hash; --hash prints only the hash
 uv run vse highlight FILE            # print with syntax highlighting; --html for a <pre> element

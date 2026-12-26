@@ -1,6 +1,7 @@
 """The parser engine and forms S1 and S16: SPEC.md 6.3 and 6.4, issue #34."""
 
 import json
+import re
 from fractions import Fraction
 from pathlib import Path
 
@@ -98,9 +99,11 @@ def test_the_examples_parse_as_the_corpus_says(path):
     result = compile_text((ROOT / path).read_text(encoding="utf-8"), ROOT / path)
     assert result.ok
     expected = {e["line"]: e["form"] for e in FORMS["files"][path]}
+    milestones = {e["line"]: e["milestone"] for e in FORMS["files"][path]}
     built = 0
     for parsed in result.parsed:
-        form = expected[parsed.sentence.node.item.line]
+        line = parsed.sentence.node.item.line
+        form = expected[line]
         one_line = form == "declaration"  # an S2 without its subject
         if form in BUILT:
             built += 1
@@ -111,8 +114,9 @@ def test_the_examples_parse_as_the_corpus_says(path):
             assert len(parses(form_parser, source)) == 1
         else:
             assert parsed.tree is None and parsed.pending
+            assert parsed.later.message.endswith(f"planned for {milestones[line]}")
     assert built == sum(f in BUILT for f in expected.values())
-    assert result.pending == len(result.parsed) - built
+    assert result.pending == len(result.unsupported) == len(result.parsed) - built
 
 
 # ---------------------------------------------------------------------------
@@ -293,10 +297,80 @@ def test_check_says_how_much_it_did_not_parse(tmp_path, capsys):
         IMPORTS + 'Model "M":\n  Layer count is 80.\n' + "Allow TTFT p99 at most 5 seconds.\n",
         encoding="utf-8",
     )
-    assert main(["check", str(path)]) == 0
-    assert capsys.readouterr().out.endswith("ok, 6 items, 1 sentence not parsed yet\n")
-    main(["check", "--json", str(path)])
-    assert json.loads(capsys.readouterr().out)[0]["not_parsed"] == 1
+    assert main(["check", "--allow-unsupported", str(path)]) == 0
+    end = "ok, 6 items, 1 sentence not supported yet\n"
+    assert capsys.readouterr().out == f"{path}: {end}"
+    assert main(["check", str(path)]) == 1
+    out = capsys.readouterr().out
+    assert f"{path}:6:1: Unsupported: " in out and "planned for M5" in out
+    assert out.endswith(f"{path}: 6 items, 1 sentence not supported yet\n")
+    for flags, status in ((["--json"], 1), (["--json", "--allow-unsupported"], 0)):
+        assert main(["check", *flags, str(path)]) == status
+        [entry] = json.loads(capsys.readouterr().out)
+        assert (entry["diagnostics"], entry["not_checked"]) == ([], 0)
+        assert [(d["class"], d["line"]) for d in entry["unsupported"]] == [("Unsupported", 6)]
+
+
+def test_allowing_unsupported_sentences_allows_nothing_else(tmp_path, capsys):
+    path = tmp_path / "a.vse"
+    for bad in ("Increase throughput.", "The load equals " + "(" * 40 + "5" + ")" * 40 + "."):
+        path.write_text(f"{IMPORTS}Allow TTFT p99 at most 5 seconds.\n{bad}\n", encoding="utf-8")
+        assert main(["check", "--allow-unsupported", str(path)]) == 1
+        assert capsys.readouterr().out.endswith("1 problem, 1 sentence not supported yet\n")
+
+
+def test_diagnostics_and_unsupported_sentences_are_shown_in_order(tmp_path, capsys):
+    path = tmp_path / "a.vse"
+    text = "Increase throughput.\nAllow TTFT p99 at most 5 seconds.\nUse more GPUs.\n"
+    path.write_text(IMPORTS + text, encoding="utf-8")
+    main(["check", str(path)])
+    found = re.findall(r"^\S+:(\d+):\d+: (\w+)", capsys.readouterr().out, re.MULTILINE)
+    assert found == [("4", "NoParse"), ("5", "Unsupported"), ("6", "NoParse")]
+
+
+@pytest.mark.parametrize(
+    ("text", "milestone"),
+    [
+        ('Pool "P":\n  Hold at most 5 requests.', "M4"),
+        ('Flow "F":\n  On cancellation:\n    Hold a request.', "M4"),
+        ('Contract "C":\n  Preserve a request.', "M2"),
+        ('Contract "C":\n  Require a request.', "M5"),
+        ('Contract "C":\n  Following a request, it fails.', "M4"),
+        ('Regression "R":\n  When a request, it fails.', "M5"),
+        ('Invariant "I":\n  Pool "P":\n    Every request of the pool.', "M4"),
+    ],
+)
+def test_the_milestone_of_a_later_sentence(text, milestone):
+    result = compile_text(WORLD + text)
+    assert result.ok, result.diagnostics
+    [found] = result.unsupported
+    assert found.cls == "Unsupported" and found.message.endswith(f"planned for {milestone}")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Increase throughput.",
+        "Use more GPUs.",
+        'Contract "C":\n  Hold at most 5 requests.',
+        'Tenant "T":\n  Pool "P" layer count is 80.',
+        'Every pools use "Z".',
+        "Must use a queue.",
+        "If load equals 5, release it.",
+    ],
+)
+def test_a_sentence_of_no_form_is_wrong(text):
+    result = compile_text(WORLD + text)
+    assert not result.unsupported and not result.pending
+    assert result.diagnostics and {d.cls for d in result.diagnostics} <= {"NoParse", "Incomplete"}
+
+
+def test_an_instruction_gets_a_hint():
+    for text in ("Increase throughput.", "Use more GPUs."):
+        found = problem(text)
+        assert found.message == "this sentence matches no sentence form"
+        assert "Say what must do this" in found.suggestion
+    assert problem("Must use a queue.").suggestion is None
 
 
 def test_vocabulary_is_a():
@@ -349,7 +423,7 @@ def test_a_profile_is_not_ok_when_its_specification_is_not(tmp_path, capsys):
     assert main(["check", str(path)]) == 1
     out = capsys.readouterr().out
     assert "x.vse has problems" in out and "suggestion: Run: vse check x.vse" in out
-    assert out.endswith("x.eval.vse: 1 problem, 1 sentence not parsed yet\n")
+    assert out.endswith("x.eval.vse: 1 problem, 1 sentence not checked\n")
 
 
 @pytest.mark.parametrize(
