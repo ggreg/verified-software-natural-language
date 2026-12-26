@@ -398,9 +398,6 @@ def test_one_class_without_a_value():
     text += '  Request class "A":\n    Probability is 50 percent.\n    Input length is 5 tokens.\n'
     text += '  Request class "B":\n    Probability is 50 percent.\n'
     found = mean(over="Other requests", before=text)
-    assert [(m.kind, m.name) for m in found.missing] == [("owner", "input length")]
-    text += "  The z share equals input length.\n"
-    found = mean("z share", "Other requests", text)
     assert [(m.kind, m.owner) for m in found.missing] == [
         ("attribute", 'workload "Other"/request class "B"')
     ]
@@ -441,7 +438,11 @@ def test_values_of_two_workloads_are_not_combined():
     text = SECOND + "  The aa share equals input length.\n"
     text += 'Contract "C":\n  Applies to "Mix".\n  The bb share equals input length.\n'
     assert value("aa share plus bb share", text).undefined
-    assert [m.kind for m in mean("aa share", "Mix requests", text).missing] == ["population"]
+    found = mean("aa share", "Mix requests", text)
+    assert [(m.kind, m.owner.split('"')[-2]) for m in found.missing] == [
+        ("class", "Interactive"),
+        ("class", "LongContext"),
+    ]
 
 
 def test_a_measure_has_a_value_only_by_an_assumption():
@@ -531,3 +532,81 @@ def test_a_profile_does_not_change_the_values_of_its_specification(tmp_path):
     above, own = evaluated(result).values()
     assert above == Gap((Missing("owner", "warmup duration"),))
     assert str(own) in ("60 seconds", "1 minute")
+
+
+LONGER = (
+    SECOND.replace("100 percent", "60 percent")
+    + """  Request class "Long":
+    Probability is 40 percent.
+    Input length is 10 tokens.
+"""
+)
+
+
+@pytest.mark.parametrize(
+    ("over", "expected"),
+    [("Mix requests", 4096), ("admitted Other requests", 7), ("Interactive requests", 2048)],
+)
+@pytest.mark.parametrize("scope", ["", '"Mix"', '"Other"', '"Interactive" in "Mix"'])
+def test_a_named_population_decides_the_workload_of_its_mean(scope, over, expected):
+    text = f"{WORLD}{LONGER}"
+    text += f'Contract "C":\n  Applies to {scope}.\n  ' if scope else ""
+    result = compiled(f"{text}The aa share equals the mean of input length over {over}.")
+    [found] = evaluated(result).values()
+    assert found.value == expected
+
+
+def test_a_measure_of_a_named_workload():
+    assert str(value('admitted request rate of "Other"', LONGER)) == "3 requests/second"
+    assert str(value('admitted request rate of "Mix"', LONGER)) == "20 requests/second"
+
+
+@pytest.mark.parametrize(
+    ("inside", "scope", "length", "rate"),
+    [
+        ("Mix", '"Interactive" in "Mix"', 2048, 20),
+        ("Other", '"Mix"', 4096, 20),
+        ("Other", '"Interactive" in "Mix"', 2048, 20),
+        ("Mix", None, 4096, 20),
+        ("Other", None, 7, 3),
+    ],
+)
+def test_the_nearest_scope_decides(inside, scope, length, rate):
+    block = '  Contract "In":\n' + (f"    Applies to {scope}.\n" if scope else "")
+    block += "    The aa share equals the mean of input length over requests.\n"
+    block += "    The bb share equals arrival rate.\n"
+    text = WORLD + LONGER + block
+    if inside == "Mix":
+        text = WORLD + block + LONGER
+    assert [v.value for v in evaluated(compiled(text)).values()] == [length, rate]
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        'Contract "C":\n  Applies to "Interactive" in "Mix".\n',
+        'Pool "Q":\n',
+        'Resource "R":\n',
+        'Pool "Q":\n  Contract "C":\n  ',
+    ],
+)
+def test_the_rate_of_a_workload_is_not_that_of_a_class_or_a_part(block):
+    result = compiled(f"{WORLD}{block}  The aa share equals admitted request rate.")
+    [found] = evaluated(result).values()
+    assert [m.kind for m in found.missing] == ["measure"]
+
+
+def test_a_class_without_a_workload_has_its_own_values():
+    text = f'{WORLD}Request class "Solo":\n  Input length is 7 tokens.\n'
+    text += "  The aa share equals input length.\n"
+    text += "  The bb share equals the mean of input length over requests.\n"
+    length, average = evaluated(compiled(text)).values()
+    assert [(i, q.value) for i, q in length.values] == [('request class "Solo"', 7)]
+    assert average.value == 7
+
+
+def test_an_attribute_that_the_workload_states_for_its_requests():
+    world = f"{WORLD}  Request deadline is 120 seconds.\n"
+    result = compiled(f"{world}The aa share equals request deadline.")
+    [found] = evaluated(result).values()
+    assert found.base == 120

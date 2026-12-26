@@ -10,11 +10,12 @@ So has an expression with it, until a mean over the requests makes one value of 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from vse.formula import Formula, Reference, combine, evaluate
 from vse.model import ABOVE, Definition, Expression, Model, Scope, Total
-from vse.modules import CLASS, REQUEST, WORKLOAD, Entry, Vocabulary
+from vse.modules import CLASS, CORE, REQUEST, WORKLOAD, Entry, Vocabulary
+from vse.relations import Population
 from vse.units import Quantity, Registry
 from vse.values import Operand, Value, canonical
 
@@ -25,6 +26,7 @@ LARGEST = 14_000
 # Blocks whose values hold only under the condition that the block describes.
 CONDITIONAL = ("scenario", "regression")
 
+RESOURCE = ("core", "resource")
 PROBABILITY = ("performance", "probability")
 # Populations of requests with known classes, by their qualifiers, and what that assumes. The
 # probability of a class is its share of the offered requests.
@@ -39,7 +41,7 @@ POPULATIONS: dict[tuple[tuple[str, str, str], ...], str | None] = {
 class Missing:
     """An input that an expression needs and the document does not give."""
 
-    kind: str  # "attribute", "condition", "owner", "measure" or "population"
+    kind: str  # "attribute", "class", "condition", "owner", "measure" or "population"
     name: str
     owner: str | None = None
 
@@ -48,6 +50,8 @@ class Missing:
             return f"the expression does not say whose '{self.name}' it means"
         if self.kind == "attribute":
             return f"nothing states '{self.name}' of {self.owner}"
+        if self.kind == "class":
+            return f"an operand of the mean has no value for {self.owner}"
         if self.kind == "condition":
             return f"'{self.name}' of {self.owner} is stated only under a condition"
         if self.kind == "measure":
@@ -97,6 +101,7 @@ class Place:
     prefix: str
     workload: str | None
     request_class: str | None = None
+    part: bool = False  # whether it is inside a part of the system, such as a pool
 
 
 def derive(model: Model, vocabulary: Vocabulary) -> dict[str, Derived]:
@@ -115,6 +120,7 @@ class Evaluator:
         self.blocks: dict[str, tuple[str | None, Scope | None]] = {}  # parent, scope
         self.scopes: dict[str, Scope | None] = {ABOVE: None, "": None}  # of the unnamed block
         self.classes: dict[str, list[str]] = {}  # of each workload
+        self.per_class: dict[tuple[str | None, ...], Result | None] = {}  # see `by_class`
         self.used: dict[str, None] = {}  # the assumptions of the definition at hand
         self.assumptions: dict[str, tuple[str, ...]] = {}
         self.computed: dict[tuple[str, str, str, str], Result] = {}  # by formula
@@ -157,20 +163,42 @@ class Evaluator:
         return block
 
     def place(self, ident: str) -> Place:
-        """The workload around a definition, or in its scope, or else the only one there is."""
+        """The workload and the class of a definition: SPEC.md 8.
+
+        The nearest block decides that states a scope, or that is a workload or a class.
+        """
         prefix = self.prefix(ident)
-        block = ident.rpartition("/")[0]
-        inside = block if block in self.types else None
-        workload = self.enclosing(inside, WORKLOAD)
-        if workload is not None:
-            return Place(prefix, workload, self.enclosing(inside, CLASS))
-        scope = self.blocks[inside][1] if inside is not None else self.scopes[prefix]
-        if scope is not None:
-            own = scope.request_class
-            own = self.reference(prefix, own) if own is not None else None
-            return Place(prefix, self.reference(prefix, scope.workload), own)
+        block: str | None = ident.rpartition("/")[0]
+        if block not in self.types:
+            scope = self.scopes[prefix]
+            return self.under(scope, prefix) if scope is not None else self.alone(prefix)
+        part = False
+        while block is not None:
+            above, scope = self.blocks[block]
+            if scope is not None and scope.block is not None and prefix + scope.block == block:
+                return replace(self.under(scope, prefix), part=part)
+            if self.vocabulary.is_kind(self.types[block], *WORKLOAD):
+                return Place(prefix, block, part=part)
+            if self.vocabulary.is_kind(self.types[block], *CLASS):
+                return Place(prefix, self.enclosing(above, WORKLOAD), block, part)
+            part = part or self.is_part(block)
+            block = above
+        return replace(self.alone(prefix), part=part)
+
+    def under(self, scope: Scope, prefix: str) -> Place:
+        own = scope.request_class
+        own = self.reference(prefix, own) if own is not None else None
+        return Place(prefix, self.reference(prefix, scope.workload), own)
+
+    def alone(self, prefix: str) -> Place:
+        """The only workload there is."""
         visible = [i for i in self.classes if i.startswith(prefix)]
         return Place(prefix, visible[0] if len(visible) == 1 else None)
+
+    def is_part(self, block: str) -> bool:
+        """Whether a block is a part of the system, such as a pool, and not a set of statements."""
+        nouns = self.vocabulary.nouns(self.types[block])
+        return any(n.module != CORE[0] or (n.module, n.id) == RESOURCE for n in nouns)
 
     def run(self) -> dict[str, Derived]:
         for wanted in self.definitions:
@@ -219,20 +247,26 @@ class Evaluator:
         return self.apply(part.operator, [self.expression(p, at) for p in part.operands])
 
     def total(self, part: Total, at: Place) -> Result:
-        words = [*(q[2] for q in part.over.qualifiers), part.over.type[1]]
         of = self.reference(at.prefix, part.over.name) if part.over.name is not None else None
-        gap = Gap((Missing("population", " ".join(words), of),))
+        gap = Gap((Missing("population", self.population(part.over), of),))
+        if of in self.classes:
+            at = Place(at.prefix, of)
+        elif of is not None and self.vocabulary.is_kind(self.types[of], *CLASS):
+            at = Place(at.prefix, self.enclosing(of, WORKLOAD), of)
+        elif of is not None:
+            return self.apply("plus", [gap, self.expression(part.operand, at)])
         inner = self.expression(part.operand, at)
-        members = self.members(of, at)
+        members = self.members(at)
         known = part.over.type == REQUEST and part.over.qualifiers in POPULATIONS
         # A sum needs the number of requests, which no document states.
         if part.function != "mean" or members is None or not known:
-            return gap | inner if isinstance(inner, Gap) else gap
+            return self.apply("plus", [gap, inner])
         if not isinstance(inner, ByClass):
             return inner  # the same for every request, so its mean is the value itself
         values = dict(inner.values)
-        if not members or any(ident not in values for ident in members):
-            return gap
+        without = [ident for ident in members if ident not in values]
+        if without or not members:
+            return Gap(tuple(Missing("class", "value", i) for i in without)) if without else gap
         if len(members) == 1:
             return values[members[0]]
         entry = self.vocabulary.resolve(*PROBABILITY, "attribute")
@@ -240,24 +274,32 @@ class Evaluator:
         gaps = [share for share in shares if isinstance(share, Gap)]
         if gaps:
             return self.apply("plus", [*gaps])
+        total: Quantity | Gap | None = None
+        for ident, share in zip(members, shares, strict=True):
+            assert isinstance(share, Quantity)
+            one = canonical(values[ident])
+            more = share.base * one.value + (total.value if total is not None else 0)
+            total = bounded(Quantity(more, one.unit, one.nature))
+            if isinstance(total, Gap):
+                return total
         assumed = POPULATIONS[part.over.qualifiers]
         if assumed is not None:
             self.used[assumed] = None
-        units = [canonical(values[ident]) for ident in members]
-        total = sum(s.base * v.value for s, v in zip(shares, units, strict=True))
-        return bounded(Quantity(total, units[0].unit, units[0].nature))
+        assert total is not None
+        return total
 
-    def members(self, name: str | None, at: Place) -> list[str] | None:
-        """The classes of the requests in a population. None when they are not known."""
-        if name is None:
-            if at.request_class is not None:
-                return [at.request_class]
-            name = at.workload
-        if name in self.classes:
-            return self.classes[name]
-        if name is not None and self.vocabulary.is_kind(self.types[name], *CLASS):
-            return [name]
-        return None
+    def population(self, over: Population) -> str:
+        """Its words, as a sentence writes them: admitted requests."""
+        entries = [self.vocabulary.resolve(m, ident, kind) for m, kind, ident in over.qualifiers]
+        noun = self.vocabulary.resolve(*over.type, "type")
+        words = [entry.fields.get("past", entry.id) for entry in entries]
+        return " ".join([*words, noun.fields.get("plural", noun.id)])
+
+    def members(self, at: Place) -> list[str] | None:
+        """The classes of the requests at a place. None when they are not known."""
+        if at.request_class is not None:
+            return [at.request_class]
+        return self.classes.get(at.workload) if at.workload is not None else None
 
     def operand(self, part: Operand, at: Place) -> Result:
         if part.kind == "definition":
@@ -278,7 +320,9 @@ class Evaluator:
             return self.attribute(entry, owner)
         types = {(t.module, t.id) for t in self.vocabulary.owner_types(entry)}
         if REQUEST in types or self.vocabulary.describes_class(entry):
-            return self.by_class(entry, at)
+            found = self.by_class(entry, at)
+            if found is not None:
+                return found
         fitting = self.fits(entry, at.prefix)
         if at.workload in fitting and all(ident in self.classes for ident in fitting):
             fitting = [at.workload]
@@ -287,25 +331,49 @@ class Evaluator:
         return self.attribute(entry, fitting[0])
 
     def measure(self, entry: Entry, owner: str | None, at: Place) -> Result:
-        """A measure has a value only by a formula, which says what it assumes."""
-        found = None
-        if at.workload is not None and owner in (None, at.workload):
-            found = self.by_formula(entry, at.workload)
+        """A measure has a value only by a formula, which says what it assumes.
+
+        The formula is about all requests of a workload. One class or one part of the system has
+        an unknown share of them.
+        """
+        whole = at.workload if at.request_class is None and not at.part else None
+        workload = owner if owner is not None else whole
+        found = self.by_formula(entry, workload) if workload in self.classes else None
         if found is None:
             return Gap((Missing("measure", entry.id, owner),))
         self.used[entry.fields["assumes"]] = None
         return found
 
-    def by_class(self, entry: Entry, at: Place) -> Result:
-        members = self.members(None, at)
+    def by_class(self, entry: Entry, at: Place) -> Result | None:
+        """The value for each class. None when the attribute is that of another entity here.
+
+        An attribute that a workload can have too holds for each class that states no other value.
+        """
+        key = (at.prefix, at.workload, at.request_class, entry.module, entry.id)
+        if key not in self.per_class:
+            self.per_class[key] = self.each_class(entry, at)
+        return self.per_class[key]
+
+    def each_class(self, entry: Entry, at: Place) -> Result | None:
+        members = self.members(at) or []
+        others = self.fits(entry, at.prefix)
+        own = {i for i in members if (i, entry.module, entry.id) in self.stated}
+        if self.vocabulary.formula(entry) is not None:
+            own = set(members)
+        if not own and others:
+            return None
         if not members:
             return Gap((Missing("owner", entry.id),))
-        found = [(ident, self.attribute(entry, ident)) for ident in members]
+        above = at.workload if at.workload in others else None
+        found = []
+        for ident in members:
+            owner = above if ident not in own and above is not None else ident
+            found.append((ident, self.attribute(entry, owner)))
         gaps = [value for _, value in found if isinstance(value, Gap)]
         return self.apply("plus", [*gaps]) if gaps else ByClass(tuple(found))
 
     def fits(self, entry: Entry, prefix: str) -> list[str]:
-        """The entities that can have an attribute.
+        """The entities that can have an attribute, without the classes that it describes.
 
         An expression of a specification does not see the entities of its profile.
         """
@@ -314,6 +382,8 @@ class Evaluator:
             nouns, accepts = self.vocabulary.nouns, self.vocabulary.accepts
             kinds = set(self.types.values())
             kinds = {k for k in kinds if any(accepts(entry, "of", n) for n in nouns(k))}
+            if self.vocabulary.describes_class(entry):
+                kinds = {k for k in kinds if not self.vocabulary.is_kind(k, *CLASS)}
             self.fitting[key] = [
                 i for i, k in self.types.items() if k in kinds and i.startswith(prefix)
             ]
@@ -371,10 +441,11 @@ class Evaluator:
                 found.append((ident, Evaluator.apply(operator, sides)))
             gaps = [value for _, value in found if isinstance(value, Gap)]
             return Evaluator.apply("plus", gaps) if gaps else ByClass(tuple(found))
-        gap = Gap()
-        for operand in operands:
-            if isinstance(operand, Gap):
-                gap |= operand
+        gaps = [operand for operand in operands if isinstance(operand, Gap)]
+        gap = Gap(
+            tuple(dict.fromkeys(m for g in gaps for m in g.missing)),
+            tuple(dict.fromkeys(u for g in gaps for u in g.undefined)),
+        )
         if operator == "divided by" and any(
             isinstance(o, Quantity) and o.value == 0 for o in operands[1:]
         ):
