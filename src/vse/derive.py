@@ -12,14 +12,19 @@ from vse.model import ABOVE, Definition, Expression, Model, Operation, Total
 from vse.units import PERCENT, Quantity, Registry, UndefinedError, UnitError, base_unit
 from vse.values import Operand, Value
 
-LARGEST = 20_000  # bits; a short chain of definitions can square a number without end
+# In bits. A short chain of definitions can square a number without end, and Python refuses to
+# print a number of more than 4300 digits, which is about 14,280 bits.
+LARGEST = 14_000
+
+# Blocks whose values hold only under the condition that the block describes.
+CONDITIONAL = ("scenario", "regression")
 
 
 @dataclass(frozen=True)
 class Missing:
     """An input that an expression needs and the document does not give."""
 
-    kind: str  # "attribute", "owner", "measure" or "population"
+    kind: str  # "attribute", "condition", "owner", "measure" or "population"
     name: str
     owner: str | None = None
 
@@ -28,9 +33,13 @@ class Missing:
             return f"the expression does not say whose '{self.name}' it means"
         if self.kind == "attribute":
             return f"nothing states '{self.name}' of {self.owner}"
+        if self.kind == "condition":
+            return f"'{self.name}' of {self.owner} is stated only under a condition"
         if self.kind == "measure":
-            return f"'{self.name}' is a measure, and no value is assumed for it"
-        return f"the members of the population '{self.name}' are not known"
+            of = f" of {self.owner}" if self.owner is not None else ""
+            return f"'{self.name}'{of} is a measure, and no value is assumed for it"
+        of = f" of {self.owner}" if self.owner is not None else ""
+        return f"the members of the population '{self.name}'{of} are not known"
 
 
 @dataclass(frozen=True)
@@ -62,14 +71,23 @@ class _Evaluator:
     def __init__(self, model: Model) -> None:
         self.definitions: dict[str, Definition] = {}
         self.stated: dict[tuple[str, str, str], Value] = {}  # owner, module, attribute
+        self.conditional: set[tuple[str, str, str]] = set()
         self.results: dict[str, Result] = {}
         for part, prefix in ((model.specification, ABOVE), (model, "")):
             if part is None:
                 continue
             for definition in part.definitions:
                 self.definitions[prefix + definition.id] = definition
-            for _, known in part.values():
-                self.stated[(prefix + known.owner, known.module, known.name)] = known.value
+            under: dict[str | None, bool] = {None: any(s.block is None for s in part.scopes)}
+            for entity in part.entities:  # a block comes before the blocks inside it
+                under[entity.id] = (
+                    under[entity.parent] or entity.scope is not None or entity.type in CONDITIONAL
+                )
+            for ident, known in part.values():
+                key = (prefix + known.owner, known.module, known.name)
+                self.stated[key] = known.value
+                if under.get(ident.rpartition("/")[0] or None, False):
+                    self.conditional.add(key)
 
     def run(self) -> dict[str, Result]:
         for wanted in self.definitions:
@@ -111,8 +129,9 @@ class _Evaluator:
         if isinstance(part, Operand):
             return self.operand(part, prefix)
         if isinstance(part, Total):
-            words = [q[2] for q in part.over.qualifiers] + [part.over.name or "", part.over.type[1]]
-            gap = Gap((Missing("population", " ".join(w for w in words if w)),))
+            words = [*(q[2] for q in part.over.qualifiers), part.over.type[1]]
+            of = self.reference(prefix, part.over.name) if part.over.name is not None else None
+            gap = Gap((Missing("population", " ".join(words), of),))
             inner = self.expression(part.operand, prefix)
             return gap | inner if isinstance(inner, Gap) else gap
         return self.operation(part, prefix)
@@ -121,14 +140,17 @@ class _Evaluator:
         if part.kind == "definition":
             assert part.target is not None
             return self.results[self.reference(prefix, part.target)]
+        owner = self.reference(prefix, part.owner) if part.owner is not None else None
         if part.kind == "measure":
-            return Gap((Missing("measure", part.name, part.owner),))
-        if part.owner is None:
+            return Gap((Missing("measure", part.name, owner),))
+        if owner is None:
             return Gap((Missing("owner", part.name),))
-        key = (self.reference(prefix, part.owner), part.module or "", part.name)
+        key = (owner, part.module or "", part.name)
         value = self.stated.get(key)
         if value is None or value.quantity is None:
-            return Gap((Missing("attribute", part.name, key[0]),))
+            return Gap((Missing("attribute", part.name, owner),))
+        if key in self.conditional:
+            return Gap((Missing("condition", part.name, owner),))
         return value.quantity
 
     def operation(self, part: Operation, prefix: str) -> Result:

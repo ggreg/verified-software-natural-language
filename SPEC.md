@@ -474,7 +474,8 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 
 - The computation is exact. A value is rounded only when it is shown.
 - An attribute has the value that the document states for the owner in the expression. Without an owner in the expression the compiler does not guess one.
-- An expression has no value when an input is missing. The result names every missing input: a measure, an attribute that nothing states, an attribute without an owner, or the members of a population.
+- A value stated in a `Scenario` or `Regression` block, or in a block with a scope, holds only there. No definition uses it until scenarios are evaluated (issue #86).
+- An expression has no value when an input is missing. The result names every missing input: a measure, an attribute that nothing states, an attribute stated only under a condition, an attribute without an owner, or the members of a population.
 - A division by zero is undefined. So is a number that is too long to compute.
 
 Changing a definition marks every dependent requirement and result as stale.

@@ -72,6 +72,16 @@ def mix(attribute):
 
 
 CLASSES = ("Interactive", "LongContext")
+DOUBLE_LONG = "(15 requests/second multiplied by (short payload divided by 1 request)) plus "
+DOUBLE_LONG += "(10 requests/second multiplied by (long payload divided by 1 request))"
+# Rows whose unit in the table is less exact than the one that the compiler gives.
+OTHER_UNIT = {
+    "kv-kib-per-token-per-gpu": "tensor parallelism is a plain number, so GPU is not in the unit",
+    "mean-input": "the table does not say which tokens",
+    "mean-input-isolation": "the table does not say which tokens",
+    "mean-output": "the table does not say which tokens",
+    "offered-output-rate": "the table does not say which tokens",
+}
 ROWS = {
     "kv-bytes-per-token": (KV, "kv size", "bytes per token"),
     "kv-kib-per-token": (KV, "kv size", "KiB per token"),
@@ -89,12 +99,35 @@ ROWS = {
         'arrival rate of "Mix" multiplied by (mean payload divided by 1 request)',
         "GiB/second",
     ),
-    "demand-double-long": (
+    "demand-double-long": (PAYLOADS, DOUBLE_LONG, "GiB/second"),
+    "offered-output-rate": (
+        "",
+        f'arrival rate of "Mix" multiplied by (({mix("output length")}) divided by 1 request)',
+        "output tokens/second",
+    ),
+    "weight-shard-gib": (
+        "",
+        '(parameter count of "M" multiplied by 2 bytes) divided by tensor parallelism of "P"',
+        "GiB",
+    ),
+    "demand-scale-up": (
         PAYLOADS,
-        "(15 requests/second multiplied by (short payload divided by 1 request)) plus "
-        "(10 requests/second multiplied by (long payload divided by 1 request))",
+        "40 requests/second multiplied by (mean payload divided by 1 request)",
         "GiB/second",
     ),
+    "mean-input-isolation": (
+        "",
+        '(60 percent multiplied by input length of "Interactive") plus '
+        '(40 percent multiplied by input length of "LongContext")',
+        "prompt tokens",
+    ),
+    "demand-isolation-99": (PAYLOADS, f"99 percent multiplied by ({DOUBLE_LONG})", "GiB/second"),
+    "tpot-trace": (
+        "",
+        "(390 milliseconds minus 300 milliseconds) divided by (4 minus 1)",
+        "milliseconds",
+    ),
+    "gateway-limit": ("", "4 multiplied by 35 requests/second", "requests/second"),
     "ceiling": (
         PAYLOADS,
         'sustained payload budget of "Fabric" divided by (mean payload divided by 1 request)',
@@ -113,6 +146,7 @@ def test_golden_rows(ident):
     target, used = result.document.vocabulary.registry.parse(words)
     assert used == len(words)
     row = GOLDEN[ident]
+    assert (unit.replace(" per ", "/") == row["unit"]) != (ident in OTHER_UNIT)
     got = found.to(target).value
     if "round" in row:
         assert round(float(got), row["round"]) == row["expected"]
@@ -145,15 +179,19 @@ def test_values_are_exact(expression, expected):
     assert str(value(expression)) == expected
 
 
-@pytest.mark.parametrize("expression", [r[1] for r in ROWS.values() if not r[0]] + ["5 percent"])
+UNITS = [expression for before, expression, _ in ROWS.values() if before != KV]
+UNITS += ["5 percent", "z share plus 5 percent", "3 tokens plus 2 prompt tokens"]
+
+
+@pytest.mark.parametrize("expression", UNITS)
 def test_a_value_has_the_unit_that_the_compiler_inferred(expression):
-    model = compiled(f"{WORLD}The x share equals {expression}.").model
-    [found] = derive(model).values()
-    [definition] = model.definitions
-    if definition.unit is PERCENT:
-        assert found.unit is PERCENT
-    else:
-        assert base_unit(found.unit.dimension) == definition.unit
+    text = f"The z share equals 20 percent.\n{PAYLOADS}The x share equals {expression}."
+    model = compiled(f"{WORLD}{text}").model
+    for found, definition in zip(derive(model).values(), model.definitions, strict=True):
+        if definition.unit is PERCENT:
+            assert found.unit is PERCENT
+        else:
+            assert base_unit(found.unit.dimension) == definition.unit
 
 
 def test_definitions_use_each_other_in_any_order():
@@ -186,7 +224,7 @@ def test_an_attribute_without_an_owner_is_not_guessed():
 def test_a_total_needs_its_population():
     found = value("the mean of TTFT over successful Interactive requests")
     assert [m.kind for m in found.missing] == ["population", "measure"]
-    assert "Interactive" in found.missing[0].name and "request" in found.missing[0].name
+    assert found.missing[0].owner == 'workload "Mix"/request class "Interactive"'
 
 
 def test_a_gap_passes_to_what_depends_on_it():
@@ -209,6 +247,34 @@ def test_a_number_cannot_grow_without_end():
     found = list(derive(compiled(IMPORTS + text).model).values())
     assert found[3] == Quantity(3**8)
     assert found[-1].undefined == ("a number that is too long to compute",)
+    assert all(len(str(v)) > 0 for v in found if isinstance(v, Quantity))  # each can be shown
+
+
+def test_missing_inputs_of_two_owners_have_two_texts():
+    text = 'Resource "Other":\n  Type is Network.\n'
+    found = value('goodput of "Fabric" plus goodput of "Other"', text)
+    assert len({str(m) for m in found.missing}) == 2
+
+
+@pytest.mark.parametrize(
+    ("block", "holds"),
+    [
+        ('Invariant "I":\n  ', True),
+        ('Invariant "I":\n  Applies to "Mix".\n  ', False),
+        ('Scenario "S":\n  ', False),
+        ('Regression "R":\n  ', False),
+    ],
+)
+def test_a_value_under_a_condition_is_not_used_outside_it(block, holds):
+    text = 'Model "N":\n  Head dimension is 128.\n' + block + 'Layer count of "N" is 7.\n'
+    found = value('layer count of "N"', text)
+    expected = Gap((Missing("condition", "layer count", 'model "N"'),))
+    assert found == (Quantity(7) if holds else expected)
+
+
+def test_one_term_of_two_owners():
+    text = 'The kv share of "M" equals 5.\nThe kv share of "Fabric" equals 6.\n'
+    assert value('kv share of "M" minus kv share of "Fabric"', text) == Quantity(-1)
 
 
 def test_a_long_chain_of_definitions():
@@ -230,6 +296,16 @@ def test_a_profile_uses_the_values_of_its_specification(tmp_path):
         "specification/S6.1": "2,048 prompt tokens",
         "S6.1": "12,288 prompt tokens",
     }
+
+
+def test_a_missing_input_has_one_name_in_a_profile(tmp_path):
+    total = 'goodput of "Fabric" plus the mean of goodput over Interactive requests'
+    spec = f'System "S".\n{WORLD}The first share equals {total}.\n'
+    (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
+    text = f'Profile "P" for "S".\nThe second share equals first share plus {total}.'
+    found = list(derive(compiled(text, tmp_path / "x.eval.vse").model).values())
+    assert found[0] == found[1]
+    assert found[1].missing[0].owner == 'specification/resource "Fabric"'
 
 
 def test_the_example_says_what_is_missing():
