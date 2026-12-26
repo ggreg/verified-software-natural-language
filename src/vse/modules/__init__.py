@@ -22,7 +22,7 @@ from typing import Any
 
 from vse import formula
 from vse.layout import TOKEN
-from vse.units import NUMBER_WORDS, ONE, Base, Quantity, Registry, Unit, UnitError
+from vse.units import NUMBER_WORDS, ONE, PERCENT, Base, Quantity, Registry, Unit, UnitError
 
 SHIPPED = Path(__file__).parent
 CORE = ("core", "0.4")
@@ -610,7 +610,8 @@ class Vocabulary:
                             symbol: formula.literal(text, registry)
                             for symbol, text in entry.fields["quantities"].items()
                         }
-                        if len({q.unit.dimension for q in self._quantities[key].values()}) > 1:
+                        units = [q.unit for q in self._quantities[key].values()]
+                        if len({(u.dimension, u is PERCENT) for u in units}) > 1:
                             raise formula.FormulaError("'quantities' have several dimensions")
                     if "formula" in entry.fields:
                         self._formulas[key] = formula.parse(entry.fields["formula"], registry)

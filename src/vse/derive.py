@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from vse.formula import Formula, Reference, combine
+from vse.formula import Formula, Reference, combine, evaluate
 from vse.model import ABOVE, Definition, Expression, Model, Operation, Total
 from vse.modules import Entry, Vocabulary
-from vse.units import Quantity
-from vse.values import Operand, Value
+from vse.units import Quantity, Registry
+from vse.values import Operand, Value, canonical
 
 # In bits. A short chain of definitions can square a number without end, and Python refuses to
 # print a number of more than 4300 digits, which is about 14,280 bits.
@@ -73,6 +73,7 @@ class Evaluator:
     def __init__(self, model: Model, vocabulary: Vocabulary) -> None:
         self.vocabulary = vocabulary
         self.types: dict[str, str] = {}  # of each entity
+        self.owners: dict[tuple[str, str, str], str | None] = {}  # see `only_owner`
         self.computed: dict[tuple[str, str, str], Result] = {}  # by formula
         self.definitions: dict[str, Definition] = {}
         self.stated: dict[tuple[str, str, str], Value] = {}  # owner, module, attribute
@@ -152,19 +153,24 @@ class Evaluator:
         assert part.module is not None
         entry = self.vocabulary.resolve(part.module, part.name, "attribute")
         if owner is None:
-            owner = self.only_owner(entry)
+            owner = self.only_owner(entry, prefix)
         if owner is None:
             return Gap((Missing("owner", part.name),))
         return self.attribute(entry, owner)
 
-    def only_owner(self, entry: Entry) -> str | None:
-        """The one entity that can have the attribute. With several there is no answer."""
-        fitting = [
-            ident
-            for ident, kind in self.types.items()
-            if any(self.vocabulary.accepts(entry, "of", n) for n in self.vocabulary.nouns(kind))
-        ]
-        return fitting[0] if len(fitting) == 1 else None
+    def only_owner(self, entry: Entry, prefix: str) -> str | None:
+        """The one entity that can have the attribute. With several there is no answer.
+
+        An expression of a specification does not see the entities of its profile.
+        """
+        key = (prefix, entry.module, entry.id)
+        if key not in self.owners:
+            nouns, accepts = self.vocabulary.nouns, self.vocabulary.accepts
+            kinds = set(self.types.values())
+            kinds = {k for k in kinds if any(accepts(entry, "of", n) for n in nouns(k))}
+            fitting = [i for i, k in self.types.items() if k in kinds and i.startswith(prefix)]
+            self.owners[key] = fitting[0] if len(fitting) == 1 else None
+        return self.owners[key]
 
     def attribute(self, entry: Entry, owner: str) -> Result:
         """The value that the document states, or else what the formula of the attribute gives."""
@@ -190,17 +196,20 @@ class Evaluator:
             return None
         key = (owner, entry.module, entry.id)
         if key not in self.computed:
-            self.computed[key] = self.formula(formula, entry, owner)
+            found = self.formula(formula, entry, owner)
+            if isinstance(found, Quantity):  # in the unit that the attribute has
+                found = canonical(Registry().narrow(found, self.vocabulary.value_unit(entry)))
+            self.computed[key] = found
         return self.computed[key]
 
-    def formula(self, part: Formula, entry: Entry, owner: str) -> Result:
-        if isinstance(part, Quantity):
-            return part
-        if isinstance(part, Reference):
+    def formula(self, formula: Formula, entry: Entry, owner: str) -> Result:
+        def operand(part: Quantity | Reference) -> Result:
+            if isinstance(part, Quantity):
+                return part
             used = self.vocabulary.resolve(entry.module, part.name, "attribute")
             return self.attribute(used, owner)
-        sides = [self.formula(p, entry, owner) for p in (part.left, part.right)]
-        return self.apply(part.operator, sides)
+
+        return evaluate(formula, operand, lambda operator, *sides: self.apply(operator, [*sides]))
 
     def operation(self, part: Operation, prefix: str) -> Result:
         return self.apply(part.operator, [self.expression(p, prefix) for p in part.operands])

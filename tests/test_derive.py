@@ -382,3 +382,15 @@ def test_a_value_under_a_condition_is_not_compared_with_the_formula():
     text = f"{MODEL}  Head dimension is 5.\n  KV-cache precision is BF16.\n"
     text += 'Scenario "S":\n  Logical KV-cache bytes per token of "N" is 7 bytes/token.\n'
     assert compile_text(IMPORTS + text).ok
+
+
+def test_a_profile_does_not_change_the_values_of_its_specification(tmp_path):
+    spec = f'System "S".\n{IMPORTS}The x share equals warmup duration.\n'
+    (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
+    text = 'Profile "P" for "S".\nMeasurement "Q":\n  Warmup duration is 60 seconds.\n'
+    text += "The y share equals warmup duration.\n"
+    result = compile_text(text, tmp_path / "x.eval.vse")
+    assert result.ok, result.diagnostics
+    above, own = evaluated(result).values()
+    assert above == Gap((Missing("owner", "warmup duration"),))
+    assert str(own) in ("60 seconds", "1 minute")

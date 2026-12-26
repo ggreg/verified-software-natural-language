@@ -440,7 +440,7 @@ unit     = unit-term , { ( "/" | "per" ) , unit-term } ;
 - A relative comparison with a zero reference is `Undefined` and needs an absolute comparison.
 - Logical and physical quantities are distinct types. Logical KV-cache bytes are not memory use until an allocation rule converts them.
 
-Derived values are computed, never restated. If a specification states a value the compiler can derive, the compiler checks the two agree. Today it checks a stated attribute against the formula of that attribute. A difference is a `Conflict`.
+Derived values are computed, never restated. If a specification states a value the compiler can derive, the compiler checks the two agree.
 
 ## 8. Semantic model
 
@@ -474,7 +474,8 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 
 - The computation is exact. A value is rounded only when it is shown.
 - An attribute has the value that the document states for its owner. When the document states none, the formula of the attribute gives the value (section 9).
-- An attribute without an owner in the expression is that of the only entity that can have it. When there are several, or none, the value is missing.
+- A stated attribute that has a formula is checked against it. A difference is a `Conflict`. Nothing is compared when the formula has no value, or when the stated value holds only under a condition. Other stated values are not checked yet.
+- An attribute without an owner in the expression is that of the only entity that can have it. When there are several, or none, the value is missing. An expression in a specification does not see the entities of a profile.
 - A value stated in a `Scenario` or `Regression` block, or in a block with a scope, holds only there. No definition uses it until scenarios are evaluated (issue #86).
 - An expression has no value when an input is missing. The result names every missing input: a measure, an attribute that nothing states and no formula gives, an attribute stated only under a condition, an attribute without an owner, or the members of a population.
 - A division by zero is undefined. So is a number that is too long to compute.
@@ -520,7 +521,7 @@ join = { finite = "joins", subject = ["player"], object = ["entity"], definition
 
 **Definitions.** `{player}` in a definition refers to another term by its base form. `{type:request}` adds the kind, which is needed when two kinds share the word. A reference must resolve in the module itself, in `core` or in a module it requires. The terms of a required module are not added to the specification, which imports what it writes.
 
-**Formulas.** An attribute may have a `formula` that computes it from other attributes of the same owner: `formula = "2 * {layer count} * {KV-cache precision} / 1 token"`. It has numbers, each perhaps with a unit, names in braces, `*`, `/`, `+`, `-` and parentheses. `*` and `/` come first, and equal operators apply from left to right. An attribute with `symbols` can stand in a formula when its `quantities` say what each symbol stands for: `quantities = { BF16 = "2 bytes" }`.
+**Formulas.** An attribute may have a `formula` that computes it from other attributes of the same owner: `formula = "2 * {layer count} * {KV-cache precision} / 1 token"`. It has numbers of at most 1000 digits, each perhaps with a unit, names in braces, `*`, `/`, `+`, `-` and parentheses. `*` and `/` come first, and equal operators apply from left to right. The result is converted to the `value` unit of the attribute. An attribute with `symbols` can stand in a formula when its `quantities` say what each symbol stands for: `quantities = { BF16 = "2 bytes" }`.
 
 **Rejected modules.** These are errors at the `Import` sentence:
 
@@ -528,7 +529,7 @@ join = { finite = "joins", subject = ["player"], object = ["entity"], definition
 - An entry with an unknown field, a missing field, an unresolved reference or an unknown unit.
 - A collision: two imported terms of one class with the same words, or a term that is a function word, a number word, a variable or a core unit. The modules that one module requires may not define the same base form in one kind either. VSE 0.4 has no syntax to qualify a term by its module.
 - A cycle: a definition or a formula that depends on itself, or modules that require each other.
-- A formula that does not parse, uses an attribute of another owner, or has another unit than the `value` of its entry. More than 32 formulas that use each other in a row.
+- A formula that does not parse, divides by the number zero, uses an attribute of another owner, or has another unit than the `value` of its entry. More than 32 formulas that use each other in a row.
 - `quantities` that leave out a symbol, or that have several dimensions.
 
 Modules for 0.4:

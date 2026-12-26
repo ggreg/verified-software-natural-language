@@ -12,9 +12,13 @@ from dataclasses import dataclass
 
 from vse.units import PERCENT, Quantity, Registry, Unit, UnitError, base_unit, parse_number
 
-TOKEN = re.compile(r"\s*(?:\{([^{}]+)\}|([0-9]+(?:\.[0-9]+)?)|([A-Za-z][A-Za-z ]*[A-Za-z])|(\S))")
+WORD = r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z][A-Za-z0-9]*)*"
+# A `/` before a letter belongs to the unit, because no operand begins with a letter.
+UNIT = rf"{WORD}(?:(?:\s+|\s*/\s*){WORD})*"
+TOKEN = re.compile(rf"\s*(?:\{{([^{{}}]+)\}}|([0-9]+(?:\.[0-9]+)?)|({UNIT})|(\S))")
 OPERATORS = {"*": "multiplied by", "/": "divided by", "+": "plus", "-": "minus"}
 DEEPEST = 32  # groups
+LONGEST_NUMBER = 1000  # digits, as in a document
 
 
 class FormulaError(Exception):
@@ -26,14 +30,9 @@ class Reference:
     name: str
 
 
-@dataclass(frozen=True)
-class Step:
-    operator: str
-    left: Formula
-    right: Formula
-
-
-Formula = Quantity | Reference | Step
+# Operands and operators, each operator after its two operands: `2 * {a} + 1` is 2 a * 1 +.
+# A sequence and not a tree, so that a long formula needs no deep recursion.
+Formula = tuple[Quantity | Reference | str, ...]
 
 
 def combine(operator: str, one: Quantity, other: Quantity) -> Quantity:
@@ -68,6 +67,8 @@ def literal(text: str, registry: Registry) -> Quantity:
 
 
 def _quantity(number: str, unit: str | None, registry: Registry) -> Quantity:
+    if len(number) > LONGEST_NUMBER:
+        raise FormulaError(f"a number has at most {LONGEST_NUMBER} digits")
     value = parse_number(number).value
     try:
         return Quantity(value, registry.lookup(unit)) if unit else Quantity(value)
@@ -81,10 +82,10 @@ def references(text: str) -> list[str]:
 
 def parse(text: str, registry: Registry) -> Formula:
     parser = _Parser(text, registry)
-    found = parser.sum(0)
+    parser.sum(0)
     if parser.token is not None:
         raise FormulaError(f"unexpected '{parser.shown}' in the formula")
-    return found
+    return tuple(parser.out)
 
 
 class _Parser:
@@ -92,6 +93,7 @@ class _Parser:
         self.registry = registry
         self.tokens: Iterator[re.Match[str]] = TOKEN.finditer(text.strip())
         self.token: re.Match[str] | None = None
+        self.out: list[Quantity | Reference | str] = []
         self.next()
 
     def next(self) -> None:
@@ -109,49 +111,66 @@ class _Parser:
         self.next()
         return found
 
-    def sum(self, depth: int) -> Formula:
-        return self.steps(lambda: self.steps(lambda: self.operand(depth), "*", "/"), "+", "-")
+    def sum(self, depth: int) -> None:
+        self.steps(lambda: self.steps(lambda: self.operand(depth), "*", "/"), "+", "-")
 
-    def steps(self, operand: Callable[[], Formula], *operators: str) -> Formula:
-        left = operand()
+    def steps(self, operand: Callable[[], None], *operators: str) -> None:
+        operand()
         while (operator := self.symbol(*operators)) is not None:
-            left = Step(OPERATORS[operator], left, operand())
-        return left
+            operand()
+            last = self.out[-1]
+            if operator == "/" and isinstance(last, Quantity) and last.value == 0:
+                raise FormulaError("the formula divides by zero")
+            self.out.append(OPERATORS[operator])
 
-    def operand(self, depth: int) -> Formula:
+    def operand(self, depth: int) -> None:
         if self.symbol("("):
             if depth == DEEPEST:
                 raise FormulaError(f"a formula has at most {DEEPEST} groups inside each other")
-            found = self.sum(depth + 1)
+            self.sum(depth + 1)
             if not self.symbol(")"):
                 raise FormulaError(f"expected ')' in the formula, found '{self.shown}'")
-            return found
+            return
         token = self.token
         if token is None or not (token[1] or token[2]):
             raise FormulaError(f"expected a number or a name in braces, found '{self.shown}'")
         self.next()
         if token[1]:
-            return Reference(token[1])
+            self.out.append(Reference(token[1]))
+            return
         unit = None
         if self.token is not None and self.token[3]:
-            unit = self.token[3]
+            unit = re.sub(r"\s*/\s*", "/", " ".join(self.token[3].split()))
             self.next()
-        return _quantity(token[2], unit, self.registry)
+        self.out.append(_quantity(token[2], unit, self.registry))
+
+
+def evaluate[T](
+    formula: Formula, operand: Callable[[Quantity | Reference], T], step: Callable[[str, T, T], T]
+) -> T:
+    """Go through a formula with a stack. `step` gets an operator and the values of its sides."""
+    stack: list[T] = []
+    for part in formula:
+        if isinstance(part, str):
+            right = stack.pop()
+            stack.append(step(part, stack.pop(), right))
+        else:
+            stack.append(operand(part))
+    return stack.pop()
 
 
 def unit_of(formula: Formula, unit: Callable[[str], Unit]) -> Unit:
     """The unit of a formula, from the unit of each name in it."""
 
-    def one(part: Formula) -> Quantity:
-        if isinstance(part, Reference):
-            return Quantity(1, unit(part.name))
-        if isinstance(part, Quantity):
-            return Quantity(1, part.unit)
-        # A sum instead of a difference, so that no value is zero.
-        operator = "plus" if part.operator == "minus" else part.operator
-        return Quantity(1, combine(operator, one(part.left), one(part.right)).unit)
+    def operand(part: Quantity | Reference) -> Unit:
+        return unit(part.name) if isinstance(part, Reference) else part.unit
+
+    def step(operator: str, one: Unit, other: Unit) -> Unit:
+        # A sum has the unit of a difference, and both sides are 1, so that no value is zero.
+        operator = "plus" if operator == "minus" else operator
+        return combine(operator, Quantity(1, one), Quantity(1, other)).unit
 
     try:
-        return one(formula).unit
+        return evaluate(formula, operand, step)
     except UnitError as error:
         raise FormulaError(str(error)) from None

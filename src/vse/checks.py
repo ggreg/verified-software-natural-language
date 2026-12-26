@@ -32,8 +32,9 @@ def formulas(model: Model, vocabulary: Vocabulary) -> list[Diagnostic]:
         found = evaluator.by_formula(entry, known.owner)
         if isinstance(found, Quantity) and found.base != known.value.quantity.base:
             message = f"'{entry.id}' is {known.value.quantity} here, but its formula gives {found}"
-            hint = "Leave the sentence out, or correct what the formula uses: "
-            hint += ", ".join(references(entry.fields["formula"])) + "."
+            names = dict.fromkeys(references(entry.fields["formula"]))
+            hint = "Leave the sentence out"
+            hint += f", or correct what the formula uses: {', '.join(names)}." if names else "."
             source = next(n for n in (*model.attributes, *model.requirements) if n.id == ident)
             out.append(Diagnostic("Conflict", source.source.span, message, hint))
     return out
