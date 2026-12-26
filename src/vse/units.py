@@ -382,10 +382,10 @@ def format_number(value: Fraction) -> str:
     sign = "-" if value < 0 else ""
     whole, rest = divmod(abs(value), 1)
     digits = ""
-    while rest:
-        rest *= 10
-        digit, rest = divmod(rest, 1)
-        digits += str(int(digit))
+    while rest:  # many digits at a time, and fewer than Python refuses to print
+        some, rest = divmod(rest * 10**1000, 1)
+        digits += f"{int(some):01000d}"
+    digits = digits.rstrip("0")
     return f"{sign}{int(whole):,}" + (f".{digits}" if digits else "")
 
 

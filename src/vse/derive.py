@@ -1,0 +1,200 @@
+"""Values of defined quantities (SPEC.md section 8, issue #79).
+
+Every value is exact. An expression that needs an input which the document does not state has no
+value: its `Gap` names each missing input. Nothing is guessed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from vse.model import ABOVE, Definition, Expression, Model, Operation, Total
+from vse.units import PERCENT, Quantity, Registry, UndefinedError, UnitError, base_unit
+from vse.values import Operand, Value
+
+# In bits. A short chain of definitions can square a number without end, and Python refuses to
+# print a number of more than 4300 digits, which is about 14,280 bits.
+LARGEST = 14_000
+
+# Blocks whose values hold only under the condition that the block describes.
+CONDITIONAL = ("scenario", "regression")
+
+
+@dataclass(frozen=True)
+class Missing:
+    """An input that an expression needs and the document does not give."""
+
+    kind: str  # "attribute", "condition", "owner", "measure" or "population"
+    name: str
+    owner: str | None = None
+
+    def __str__(self) -> str:
+        if self.kind == "owner":
+            return f"the expression does not say whose '{self.name}' it means"
+        if self.kind == "attribute":
+            return f"nothing states '{self.name}' of {self.owner}"
+        if self.kind == "condition":
+            return f"'{self.name}' of {self.owner} is stated only under a condition"
+        if self.kind == "measure":
+            of = f" of {self.owner}" if self.owner is not None else ""
+            return f"'{self.name}'{of} is a measure, and no value is assumed for it"
+        of = f" of {self.owner}" if self.owner is not None else ""
+        return f"the members of the population '{self.name}'{of} are not known"
+
+
+@dataclass(frozen=True)
+class Gap:
+    """Why an expression has no value."""
+
+    missing: tuple[Missing, ...] = ()
+    undefined: tuple[str, ...] = ()  # what is wrong with a value that has all its inputs
+
+    def __or__(self, other: Gap) -> Gap:
+        return Gap(
+            tuple(dict.fromkeys(self.missing + other.missing)),
+            tuple(dict.fromkeys(self.undefined + other.undefined)),
+        )
+
+
+Result = Quantity | Gap
+
+
+def derive(model: Model) -> dict[str, Result]:
+    """The value of each definition of a model, or why it has none, by the ID of the definition.
+
+    The IDs of a specification begin with `specification/` in the results of its profile.
+    """
+    return _Evaluator(model).run()
+
+
+class _Evaluator:
+    def __init__(self, model: Model) -> None:
+        self.definitions: dict[str, Definition] = {}
+        self.stated: dict[tuple[str, str, str], Value] = {}  # owner, module, attribute
+        self.conditional: set[tuple[str, str, str]] = set()
+        self.results: dict[str, Result] = {}
+        for part, prefix in ((model.specification, ABOVE), (model, "")):
+            if part is None:
+                continue
+            for definition in part.definitions:
+                self.definitions[prefix + definition.id] = definition
+            under: dict[str | None, bool] = {None: any(s.block is None for s in part.scopes)}
+            for entity in part.entities:  # a block comes before the blocks inside it
+                under[entity.id] = (
+                    under[entity.parent] or entity.scope is not None or entity.type in CONDITIONAL
+                )
+            for ident, known in part.values():
+                key = (prefix + known.owner, known.module, known.name)
+                self.stated[key] = known.value
+                if under.get(ident.rpartition("/")[0] or None, False):
+                    self.conditional.add(key)
+
+    def run(self) -> dict[str, Result]:
+        for wanted in self.definitions:
+            pending = [wanted]
+            while pending:  # not recursive, because a chain of definitions can be long
+                ident = pending[-1]
+                if ident in self.results:
+                    pending.pop()
+                    continue
+                needs = [i for i in self.needs(ident) if i not in self.results]
+                if needs:  # definitions have no cycles, or there is no model
+                    pending += needs
+                    continue
+                pending.pop()
+                self.results[ident] = self.definition(ident)
+        return {ident: self.results[ident] for ident in self.definitions}
+
+    def needs(self, ident: str) -> list[str]:
+        prefix = self.prefix(ident)
+        found = (self.reference(prefix, i) for i in self.definitions[ident].depends_on)
+        return [i for i in found if i in self.definitions]
+
+    @staticmethod
+    def prefix(ident: str) -> str:
+        return ABOVE if ident.startswith(ABOVE) else ""
+
+    @staticmethod
+    def reference(prefix: str, ident: str) -> str:
+        """An ID as the profile writes it. One inside the specification has no prefix there."""
+        return ident if ident.startswith(ABOVE) else prefix + ident
+
+    def definition(self, ident: str) -> Result:
+        return self.expression(self.definitions[ident].expression, self.prefix(ident))
+
+    def expression(self, part: Expression, prefix: str) -> Result:
+        if isinstance(part, Value):
+            assert part.quantity is not None  # a symbol is no operand
+            return part.quantity
+        if isinstance(part, Operand):
+            return self.operand(part, prefix)
+        if isinstance(part, Total):
+            words = [*(q[2] for q in part.over.qualifiers), part.over.type[1]]
+            of = self.reference(prefix, part.over.name) if part.over.name is not None else None
+            gap = Gap((Missing("population", " ".join(words), of),))
+            inner = self.expression(part.operand, prefix)
+            return gap | inner if isinstance(inner, Gap) else gap
+        return self.operation(part, prefix)
+
+    def operand(self, part: Operand, prefix: str) -> Result:
+        if part.kind == "definition":
+            assert part.target is not None
+            return self.results[self.reference(prefix, part.target)]
+        owner = self.reference(prefix, part.owner) if part.owner is not None else None
+        if part.kind == "measure":
+            return Gap((Missing("measure", part.name, owner),))
+        if owner is None:
+            return Gap((Missing("owner", part.name),))
+        key = (owner, part.module or "", part.name)
+        value = self.stated.get(key)
+        if value is None or value.quantity is None:
+            return Gap((Missing("attribute", part.name, owner),))
+        if key in self.conditional:
+            return Gap((Missing("condition", part.name, owner),))
+        return value.quantity
+
+    def operation(self, part: Operation, prefix: str) -> Result:
+        operands = [self.expression(p, prefix) for p in part.operands]
+        gap = Gap()
+        for operand in operands:
+            if isinstance(operand, Gap):
+                gap |= operand
+        if part.operator == "divided by" and any(
+            isinstance(o, Quantity) and o.value == 0 for o in operands[1:]
+        ):
+            gap |= Gap(undefined=("a division by zero",))
+        if gap != Gap():
+            return gap
+        total = operands[0]
+        assert isinstance(total, Quantity)
+        for operand in operands[1:]:
+            assert isinstance(operand, Quantity)
+            total = apply(part.operator, total, operand)
+            if max(total.value.numerator.bit_length(), total.value.denominator.bit_length()) > (
+                LARGEST
+            ):
+                return Gap(undefined=("a number that is too long to compute",))
+        return total
+
+
+def apply(operator: str, one: Quantity, other: Quantity) -> Quantity:
+    """One step of an expression. The compiler has checked the units."""
+    if operator == "multiplied by":
+        return one * other
+    if operator == "divided by":
+        if other.value == 0:
+            raise UndefinedError("division by zero")
+        return one / other
+    one, other = _alike(one, other)
+    return one + other if operator == "plus" else one - other
+
+
+def _alike(one: Quantity, other: Quantity) -> tuple[Quantity, Quantity]:
+    """Two operands of a sum in one unit. A general count takes the specific one (SPEC.md 7)."""
+    if one.unit is PERCENT and other.unit is PERCENT:
+        return one, other
+    registry = Registry()  # `narrow` needs no unit of the document
+    try:
+        return one, registry.narrow(other, base_unit(one.unit.dimension))
+    except UnitError:
+        return registry.narrow(one, base_unit(other.unit.dimension)), other
