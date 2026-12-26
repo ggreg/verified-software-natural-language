@@ -61,6 +61,7 @@ def test_listing(entry):
         error = expected["error"]
         assert (caught.value.line, caught.value.column) == (error["line"], error["column"])
         assert error["message"] in caught.value.message
+        assert {d.cls for d in compile_text(text).diagnostics} == {entry["class"]}
 
 
 def test_reject_case_ids_are_unique_and_classes_known():
@@ -83,6 +84,7 @@ def test_reject_case(case):
         with pytest.raises(layout.LayoutError) as caught:
             layout.parse(case["text"])
         assert case["message"] in caught.value.message
+        assert {d.cls for d in compile_text(case["text"]).diagnostics} == {case["class"]}
         return
     result = compile_text(case.get("context", "") + "\n" + case["text"])
     found = result.diagnostics

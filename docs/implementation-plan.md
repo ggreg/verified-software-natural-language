@@ -216,7 +216,7 @@ The reading test examines the function-word rules of SPEC.md 6.1. Those rules de
 
 So M1 tasks start now. Two things wait for M0:
 
-- No M1 row of SPEC.md 6.3 is marked Frozen until the reading test has run and the owner has decided Q1 to Q8. #42 is blocked on #14 and #15.
+- No M1 row of SPEC.md 6.3 is marked Frozen until the reading test has run and the owner has decided Q1 to Q8. #78, which freezes the M1 rules, is blocked on #14 and #15.
 - If the owner decides Q7 against bare multi-word names, #33 becomes simpler. The recognizer is written so that bare names are one rule that can be removed.
 
 ## 6. How agents work the plan

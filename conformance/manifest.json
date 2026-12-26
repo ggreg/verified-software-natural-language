@@ -72,7 +72,7 @@
       "status": "reject",
       "decided_in": "M1",
       "class": "Incomplete",
-      "note": "Contract \"NetworkCapacity\" names no workload (correction 6). \"mean payload per request\" (correction 22) is in a Dependency block, so M1 reports its sentence as Unsupported (issue #74)."
+      "note": "Contract \"NetworkCapacity\" names no workload (correction 6). \"mean payload per request\" (correction 22) is in a Dependency block, so M1 reports its sentence as Unsupported (issue #74). M2 adds the forms of that block and will revise this entry."
     },
     {
       "file": "listings/05.txt",

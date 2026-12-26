@@ -15,7 +15,7 @@ The project succeeds at M5 if all four hold:
 
 ## Status
 
-Updated 2026-12-25. M0 is open and waits on people. The exit conditions of M1 pass. Its rules stay Provisional until M0 exits. See the [M1 exit report](docs/m1-exit.md).
+Updated 2026-12-25. M0 is open and waits on people. The exit conditions of M1 pass. Its rules stay Provisional until M0 exits (issue #78). See the [M1 exit report](docs/m1-exit.md).
 
 | M0 deliverable | State |
 |---|---|
