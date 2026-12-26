@@ -20,8 +20,9 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+from vse import formula
 from vse.layout import TOKEN
-from vse.units import NUMBER_WORDS, ONE, Base, Registry, Unit, UnitError
+from vse.units import NUMBER_WORDS, ONE, PERCENT, Base, Quantity, Registry, Unit, UnitError
 
 SHIPPED = Path(__file__).parent
 CORE = ("core", "0.4")
@@ -56,6 +57,8 @@ KINDS: dict[str, dict[str, tuple[type, bool]]] = {
         "value": (str, False),
         "symbols": (list, False),
         "plural": (str, False),
+        "formula": (str, False),
+        "quantities": (dict, False),
     },
     "measure": {"of": (list, True), "value": (str, True), "plural": (str, False)},
     "aggregate": {"plural": (str, False)},
@@ -116,8 +119,9 @@ class Entry:
 
     @property
     def references(self) -> list[str]:
-        """The terms its definition names: `{id}` or `{kind:id}`."""
-        return REFERENCE.findall(self.definition)
+        """The terms its definition names, `{id}` or `{kind:id}`, and those of its formula."""
+        inputs = formula.references(self.fields.get("formula", ""))
+        return REFERENCE.findall(self.definition) + [f"attribute:{i}" for i in inputs]
 
     def forms(self) -> list[tuple[str, str, str]]:
         """(text, class, role) for each way the term may be written."""
@@ -222,6 +226,10 @@ def _entry(module: str, kind: str, ident: str, raw: object) -> Entry:
             raise InvalidModule(f"{where}: '{name}' is empty")
     if kind == "attribute" and ("value" in raw) == ("symbols" in raw):
         raise InvalidModule(f"{where} needs either 'value' or 'symbols'")
+    if "formula" in raw and "value" not in raw:
+        raise InvalidModule(f"{where} has a 'formula' but no 'value'")
+    if "quantities" in raw and set(raw["quantities"]) != set(raw.get("symbols", ())):
+        raise InvalidModule(f"{where}: 'quantities' must have each of its symbols and no other")
     if raw.get("objects", "many") not in ("one", "many"):
         raise InvalidModule(f'{where}: \'objects\' must be "one" or "many"')
     if "objects" in raw and "object" not in raw:
@@ -346,6 +354,9 @@ class Vocabulary:
         self.registry = self._registry(self.imported)
         self._value_units: dict[tuple[str, str], Unit] = {}
         self._check_values()
+        self._formulas: dict[tuple[str, str], formula.Formula] = {}
+        self._quantities: dict[tuple[str, str], dict[str, Quantity]] = {}
+        self._check_formulas()
         self.longest = max(len(words) for words in self.terms)
 
     def _load(self, name: str, version: str, path: tuple[str, ...]) -> None:
@@ -576,3 +587,75 @@ class Vocabulary:
                     registry.lookup(value)
                 except UnitError as error:
                     raise InvalidModule(f"{entry}: {error}") from None
+
+    def formula(self, entry: Entry) -> formula.Formula | None:
+        return self._formulas.get((entry.module, entry.id))
+
+    def symbol_quantity(self, entry: Entry, symbol: str) -> Quantity | None:
+        """What a symbol stands for in a formula: BF16 is 2 bytes."""
+        return self._quantities.get((entry.module, entry.id), {}).get(symbol)
+
+    def _check_formulas(self) -> None:
+        """Read each formula. Its names are attributes of the same owner, and its unit fits."""
+        found = []
+        for module in self.modules.values():
+            if not any({"formula", "quantities"} & set(e.fields) for e in module.entries):
+                continue
+            registry = self._units_of(module)
+            for entry in module.entries:
+                key = (entry.module, entry.id)
+                try:
+                    if "quantities" in entry.fields:
+                        self._quantities[key] = {
+                            symbol: formula.literal(text, registry)
+                            for symbol, text in entry.fields["quantities"].items()
+                        }
+                        units = [q.unit for q in self._quantities[key].values()]
+                        if len({(u.dimension, u is PERCENT) for u in units}) > 1:
+                            raise formula.FormulaError("'quantities' have several dimensions")
+                    if "formula" in entry.fields:
+                        self._formulas[key] = formula.parse(entry.fields["formula"], registry)
+                        found.append(entry)
+                except formula.FormulaError as error:
+                    raise InvalidModule(f"{entry}: {error}") from None
+        depths: dict[tuple[str, str], int] = {}
+        for entry in found:
+            try:
+                unit = formula.unit_of(
+                    self._formulas[(entry.module, entry.id)],
+                    lambda name, entry=entry: self._input_unit(entry, name),
+                )
+                wanted = self.value_unit(entry)
+                Registry().narrow(Quantity(1, unit), wanted)
+            except (formula.FormulaError, UnitError) as error:
+                raise InvalidModule(f"{entry}: {error}") from None
+            self._formula_depth(entry, 0, depths)
+
+    def _input_unit(self, entry: Entry, name: str) -> Unit:
+        used = self.resolve(entry.module, name, "attribute")
+        for ident in entry.fields["of"]:
+            if not self.accepts(used, "of", self.resolve(entry.module, ident, "type")):
+                raise formula.FormulaError(f"'{name}' is not an attribute of {ident}")
+        if "value" in used.fields:
+            return self.value_unit(used)
+        quantities = self._quantities.get((used.module, used.id))
+        if quantities is None:
+            raise formula.FormulaError(f"the symbols of '{name}' have no 'quantities'")
+        return next(iter(quantities.values())).unit
+
+    def _formula_depth(self, entry: Entry, above: int, depths: dict[tuple[str, str], int]) -> int:
+        """How many formulas use each other in a row. There are no cycles at this point."""
+        key = (entry.module, entry.id)
+        if key not in depths:
+            names = formula.references(entry.fields.get("formula", ""))
+            if above > DEEPEST:
+                raise InvalidModule(
+                    f"{entry}: more than {DEEPEST} formulas use each other in a row"
+                )
+            inputs = [self.resolve(entry.module, name, "attribute") for name in names]
+            depths[key] = 1 + max(
+                (self._formula_depth(e, above + 1, depths) for e in inputs), default=0
+            )
+        if above + depths[key] > DEEPEST + 1:
+            raise InvalidModule(f"{entry}: more than {DEEPEST} formulas use each other in a row")
+        return depths[key]

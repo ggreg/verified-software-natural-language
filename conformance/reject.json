@@ -710,6 +710,16 @@
       "source": "new",
       "message": "is a percentage",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nWorkload \"W\":\n  Request class \"Interactive\":\n    Probability is 100 percent."
+    },
+    {
+      "id": "stated-value-against-its-formula",
+      "text": "Logical KV-cache bytes per token of \"M\" is 321 KiB/token.",
+      "class": "Conflict",
+      "rule": "SPEC.md 7, derived values",
+      "checked_by": "model",
+      "source": "new",
+      "message": "its formula gives",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nModel \"M\":\n  Layer count is 80.\n  Key-value head count is 8.\n  Head dimension is 128.\n  KV-cache precision is BF16."
     }
   ]
 }

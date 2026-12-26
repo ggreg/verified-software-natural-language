@@ -6,14 +6,38 @@ a sum or a list look incomplete, and one mistake would be reported twice.
 
 from __future__ import annotations
 
+from vse.derive import Evaluator
 from vse.diagnostics import Diagnostic
+from vse.formula import references
 from vse.model import CLASS, WORKLOAD, Entity, Model
 from vse.modules import Vocabulary
-from vse.units import format_number
+from vse.units import Quantity, format_number
 
 
 def check(model: Model, vocabulary: Vocabulary) -> list[Diagnostic]:
-    return probabilities(model, vocabulary)
+    return probabilities(model, vocabulary) + formulas(model, vocabulary)
+
+
+def formulas(model: Model, vocabulary: Vocabulary) -> list[Diagnostic]:
+    """A stated value agrees with the formula of its attribute (SPEC.md 7), if that has a value."""
+    out = []
+    evaluator = None
+    for ident, known in model.values():
+        entry = vocabulary.resolve(known.module, known.name, "attribute")
+        if vocabulary.formula(entry) is None or known.value.quantity is None:
+            continue
+        evaluator = evaluator or Evaluator(model, vocabulary)
+        if evaluator.holds_under_condition(known.owner, entry):
+            continue
+        found = evaluator.by_formula(entry, known.owner)
+        if isinstance(found, Quantity) and found.base != known.value.quantity.base:
+            message = f"'{entry.id}' is {known.value.quantity} here, but its formula gives {found}"
+            names = dict.fromkeys(references(entry.fields["formula"]))
+            hint = "Leave the sentence out"
+            hint += f", or correct what the formula uses: {', '.join(names)}." if names else "."
+            source = next(n for n in (*model.attributes, *model.requirements) if n.id == ident)
+            out.append(Diagnostic("Conflict", source.source.span, message, hint))
+    return out
 
 
 def probabilities(model: Model, vocabulary: Vocabulary) -> list[Diagnostic]:
