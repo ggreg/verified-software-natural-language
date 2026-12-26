@@ -1,0 +1,313 @@
+{
+ "hash": "3022921e9758a008db095466619d4147d66ec3bb09c11cebc326947e00802248",
+ "schema": "0.1",
+ "layer": "specification",
+ "name": null,
+ "evaluates": null,
+ "specification": null,
+ "modules": [
+  {
+   "name": "core",
+   "version": "0.4",
+   "digest": "f40a4850283fa5dde646aa5d62e0f03e2a8e2250bed48e97508318dba815651e"
+  },
+  {
+   "name": "inference",
+   "version": "0.4",
+   "digest": "6c5acfc43382ab757c873081b7017c28e1328018dbedd04ae71206688ff1ed28"
+  },
+  {
+   "name": "performance",
+   "version": "0.4",
+   "digest": "995c1cc1465c30a86698108c05bd453d6321aecc031166d0af1ea01de2ff0c44"
+  },
+  {
+   "name": "systems",
+   "version": "0.4",
+   "digest": "9be247fd3a9a5ae63cf4c6a05391b87c0d494036b5511648c7dd9d3020f2ce3b"
+  }
+ ],
+ "entities": [
+  {
+   "id": "workload \"ProductionMix\"",
+   "type": "workload",
+   "name": "ProductionMix",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 4,
+    "column": 1,
+    "end_line": 4,
+    "end_column": 25,
+    "text": "Workload \"ProductionMix\""
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"Interactive\"",
+   "type": "request class",
+   "name": "Interactive",
+   "parent": "workload \"ProductionMix\"",
+   "scope": null,
+   "binds": null,
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 5,
+    "column": 3,
+    "end_line": 5,
+    "end_column": 30,
+    "text": "Request class \"Interactive\""
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"LongContext\"",
+   "type": "request class",
+   "name": "LongContext",
+   "parent": "workload \"ProductionMix\"",
+   "scope": null,
+   "binds": null,
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 7,
+    "column": 3,
+    "end_line": 7,
+    "end_column": 30,
+    "text": "Request class \"LongContext\""
+   }
+  }
+ ],
+ "attributes": [
+  {
+   "id": "workload \"ProductionMix\"/request class \"Interactive\"/S1.1",
+   "attribute": {
+    "module": "performance",
+    "name": "probability"
+   },
+   "owner": "workload \"ProductionMix\"/request class \"Interactive\"",
+   "value": {
+    "quantity": {
+     "numerator": "75",
+     "denominator": "1",
+     "unit": "percent",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"Interactive\""
+   ],
+   "source": {
+    "line": 6,
+    "column": 5,
+    "end_line": 6,
+    "end_column": 30,
+    "text": "Probability is 75 percent"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"LongContext\"/S1.1",
+   "attribute": {
+    "module": "performance",
+    "name": "probability"
+   },
+   "owner": "workload \"ProductionMix\"/request class \"LongContext\"",
+   "value": {
+    "quantity": {
+     "numerator": "25",
+     "denominator": "1",
+     "unit": "percent",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"LongContext\""
+   ],
+   "source": {
+    "line": 8,
+    "column": 5,
+    "end_line": 8,
+    "end_column": 30,
+    "text": "Probability is 25 percent"
+   }
+  }
+ ],
+ "relations": [],
+ "definitions": [],
+ "requirements": [
+  {
+   "id": "S3.1",
+   "force": "obligation",
+   "scope": null,
+   "under": {
+    "class": "workload \"ProductionMix\"/request class \"Interactive\"",
+    "workload": "workload \"ProductionMix\""
+   },
+   "predicate": {
+    "aggregate": {
+     "module": "performance",
+     "name": "p99"
+    },
+    "quantity": {
+     "measure": {
+      "module": "inference",
+      "name": "TTFT"
+     },
+     "owner": null
+    },
+    "over": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "core",
+      "name": "request"
+     }
+    },
+    "comparison": "at most",
+    "bound": {
+     "quantity": {
+      "numerator": "1",
+      "denominator": "2",
+      "unit": "seconds",
+      "dimension": [
+       [
+        "second",
+        1
+       ]
+      ],
+      "nature": null
+     },
+     "provenance": "declared"
+    }
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"Interactive\"",
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 9,
+    "column": 1,
+    "end_line": 9,
+    "end_column": 61,
+    "text": "Under Interactive , TTFT p99 must be at most 500 milliseconds"
+   }
+  },
+  {
+   "id": "S3.2",
+   "force": "obligation",
+   "scope": null,
+   "under": {
+    "class": "workload \"ProductionMix\"/request class \"Interactive\"",
+    "workload": "workload \"ProductionMix\""
+   },
+   "predicate": {
+    "aggregate": {
+     "module": "performance",
+     "name": "p99"
+    },
+    "quantity": {
+     "measure": {
+      "module": "inference",
+      "name": "ITL"
+     },
+     "owner": null
+    },
+    "over": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "core",
+      "name": "request"
+     }
+    },
+    "comparison": "at most",
+    "bound": {
+     "quantity": {
+      "numerator": "1",
+      "denominator": "10",
+      "unit": "seconds",
+      "dimension": [
+       [
+        "second",
+        1
+       ]
+      ],
+      "nature": null
+     },
+     "provenance": "declared"
+    }
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"Interactive\"",
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 10,
+    "column": 1,
+    "end_line": 10,
+    "end_column": 60,
+    "text": "Under Interactive , ITL p99 must not exceed 100 milliseconds"
+   }
+  },
+  {
+   "id": "S3.3",
+   "force": "obligation",
+   "scope": null,
+   "under": {
+    "class": "workload \"ProductionMix\"/request class \"LongContext\"",
+    "workload": "workload \"ProductionMix\""
+   },
+   "predicate": {
+    "aggregate": null,
+    "quantity": {
+     "measure": {
+      "module": "performance",
+      "name": "request throughput"
+     },
+     "owner": null
+    },
+    "over": null,
+    "comparison": "at least",
+    "bound": {
+     "quantity": {
+      "numerator": "4",
+      "denominator": "1",
+      "unit": "requests/second",
+      "dimension": [
+       [
+        "request",
+        1
+       ],
+       [
+        "second",
+        -1
+       ]
+      ],
+      "nature": null
+     },
+     "provenance": "declared"
+    }
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"LongContext\"",
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 11,
+    "column": 1,
+    "end_line": 11,
+    "end_column": 77,
+    "text": "Under LongContext , request throughput must be at least 4 requests per second"
+   }
+  }
+ ],
+ "scopes": [],
+ "unparsed": []
+}

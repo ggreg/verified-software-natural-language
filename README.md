@@ -33,7 +33,7 @@ The site build needs Chrome or Chromium for the PDF files. Pass `--no-pdf` to sk
 | [PLAN.md](PLAN.md) | Milestones, exit evidence, risks. |
 | [examples/](examples/) | Reference specification and evaluation profile for an LLM inference platform. |
 | [SPEC.html](SPEC.html) | The original design proposal: motivation, worked examples, figures. |
-| [conformance/](conformance/) | The corpus an implementation is tested against: the 41 listings of `SPEC.html`, reject cases with their diagnostic class, the expected sentence form of every example item, golden calculations, and outcome cases. |
+| [conformance/](conformance/) | The corpus an implementation is tested against: the 41 listings of `SPEC.html`, the models of the accepted documents, reject cases with their diagnostic class, the expected sentence form of every example item, golden calculations, and outcome cases. |
 | [editors/](editors/) | Syntax highlighting for editors: a TextMate grammar, packaged for Visual Studio Code. |
 | [docs/implementation-plan.md](docs/implementation-plan.md) | How the software is built: architecture, design decisions, task order. |
 | [docs/reading-test/](docs/reading-test/) | A kit for testing whether reviewers read requirements the same way. Not yet run. |

@@ -1,0 +1,3666 @@
+{
+ "hash": "81f3e1c8893953171ca45478622dc47aec217aac655288a79e62f2c81a426b1a",
+ "schema": "0.1",
+ "layer": "specification",
+ "name": "InferencePlatform",
+ "evaluates": null,
+ "specification": null,
+ "modules": [
+  {
+   "name": "core",
+   "version": "0.4",
+   "digest": "f40a4850283fa5dde646aa5d62e0f03e2a8e2250bed48e97508318dba815651e"
+  },
+  {
+   "name": "inference",
+   "version": "0.4",
+   "digest": "6c5acfc43382ab757c873081b7017c28e1328018dbedd04ae71206688ff1ed28"
+  },
+  {
+   "name": "performance",
+   "version": "0.4",
+   "digest": "995c1cc1465c30a86698108c05bd453d6321aecc031166d0af1ea01de2ff0c44"
+  },
+  {
+   "name": "systems",
+   "version": "0.4",
+   "digest": "9be247fd3a9a5ae63cf4c6a05391b87c0d494036b5511648c7dd9d3020f2ce3b"
+  }
+ ],
+ "entities": [
+  {
+   "id": "system \"InferencePlatform\"",
+   "type": "system",
+   "name": "InferencePlatform",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 7,
+    "column": 1,
+    "end_line": 7,
+    "end_column": 27,
+    "text": "System \"InferencePlatform\""
+   }
+  },
+  {
+   "id": "model \"Transformer70B\"",
+   "type": "model",
+   "name": "Transformer70B",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 13,
+    "column": 1,
+    "end_line": 13,
+    "end_column": 23,
+    "text": "Model \"Transformer70B\""
+   }
+  },
+  {
+   "id": "hardware \"H100\"",
+   "type": "hardware",
+   "name": "H100",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 22,
+    "column": 1,
+    "end_line": 22,
+    "end_column": 16,
+    "text": "Hardware \"H100\""
+   }
+  },
+  {
+   "id": "pool \"Prefill\"",
+   "type": "pool",
+   "name": "Prefill",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 25,
+    "column": 1,
+    "end_line": 25,
+    "end_column": 15,
+    "text": "Pool \"Prefill\""
+   }
+  },
+  {
+   "id": "pool \"Decode\"",
+   "type": "pool",
+   "name": "Decode",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 31,
+    "column": 1,
+    "end_line": 31,
+    "end_column": 14,
+    "text": "Pool \"Decode\""
+   }
+  },
+  {
+   "id": "resource \"KVFabric\"",
+   "type": "resource",
+   "name": "KVFabric",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 37,
+    "column": 1,
+    "end_line": 37,
+    "end_column": 20,
+    "text": "Resource \"KVFabric\""
+   }
+  },
+  {
+   "id": "configuration \"Production\"",
+   "type": "configuration",
+   "name": "Production",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 42,
+    "column": 1,
+    "end_line": 42,
+    "end_column": 27,
+    "text": "Configuration \"Production\""
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"",
+   "type": "workload",
+   "name": "ProductionMix",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 47,
+    "column": 1,
+    "end_line": 47,
+    "end_column": 25,
+    "text": "Workload \"ProductionMix\""
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"Interactive\"",
+   "type": "request class",
+   "name": "Interactive",
+   "parent": "workload \"ProductionMix\"",
+   "scope": null,
+   "binds": null,
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 51,
+    "column": 3,
+    "end_line": 51,
+    "end_column": 30,
+    "text": "Request class \"Interactive\""
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"LongContext\"",
+   "type": "request class",
+   "name": "LongContext",
+   "parent": "workload \"ProductionMix\"",
+   "scope": null,
+   "binds": null,
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 56,
+    "column": 3,
+    "end_line": 56,
+    "end_column": 30,
+    "text": "Request class \"LongContext\""
+   }
+  },
+  {
+   "id": "placement \"ServingRack\"",
+   "type": "placement",
+   "name": "ServingRack",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 67,
+    "column": 1,
+    "end_line": 67,
+    "end_column": 24,
+    "text": "Placement \"ServingRack\""
+   }
+  },
+  {
+   "id": "queue \"PrefillQueue\"",
+   "type": "queue",
+   "name": "PrefillQueue",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 76,
+    "column": 1,
+    "end_line": 76,
+    "end_column": 21,
+    "text": "Queue \"PrefillQueue\""
+   }
+  },
+  {
+   "id": "queue \"DecodeQueue\"",
+   "type": "queue",
+   "name": "DecodeQueue",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 81,
+    "column": 1,
+    "end_line": 81,
+    "end_column": 20,
+    "text": "Queue \"DecodeQueue\""
+   }
+  },
+  {
+   "id": "scheduler \"ServingScheduler\"",
+   "type": "scheduler",
+   "name": "ServingScheduler",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 87,
+    "column": 1,
+    "end_line": 87,
+    "end_column": 29,
+    "text": "Scheduler \"ServingScheduler\""
+   }
+  },
+  {
+   "id": "tenant \"InteractiveTenant\"",
+   "type": "tenant",
+   "name": "InteractiveTenant",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 95,
+    "column": 1,
+    "end_line": 95,
+    "end_column": 60,
+    "text": "Tenant \"InteractiveTenant\" uses request class \"Interactive\""
+   }
+  },
+  {
+   "id": "tenant \"BatchTenant\"",
+   "type": "tenant",
+   "name": "BatchTenant",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 96,
+    "column": 1,
+    "end_line": 96,
+    "end_column": 54,
+    "text": "Tenant \"BatchTenant\" uses request class \"LongContext\""
+   }
+  },
+  {
+   "id": "flow \"Generate\"",
+   "type": "flow",
+   "name": "Generate",
+   "parent": null,
+   "scope": null,
+   "binds": {
+    "type": "request",
+    "variable": "R"
+   },
+   "depends_on": [],
+   "source": {
+    "line": 98,
+    "column": 1,
+    "end_line": 98,
+    "end_column": 35,
+    "text": "Flow \"Generate\" for each request R"
+   }
+  },
+  {
+   "id": "concurrency \"Generate\"",
+   "type": "concurrency",
+   "name": "Generate",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 127,
+    "column": 1,
+    "end_line": 127,
+    "end_column": 23,
+    "text": "Concurrency \"Generate\""
+   }
+  },
+  {
+   "id": "termination \"Generate\"",
+   "type": "termination",
+   "name": "Generate",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 134,
+    "column": 1,
+    "end_line": 134,
+    "end_column": 23,
+    "text": "Termination \"Generate\""
+   }
+  },
+  {
+   "id": "scenario \"BatchInterference\"",
+   "type": "scenario",
+   "name": "BatchInterference",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 144,
+    "column": 1,
+    "end_line": 144,
+    "end_column": 29,
+    "text": "Scenario \"BatchInterference\""
+   }
+  },
+  {
+   "id": "contract \"InteractiveServing\"",
+   "type": "contract",
+   "name": "InteractiveServing",
+   "parent": null,
+   "scope": "contract \"InteractiveServing\"/S16.1",
+   "binds": null,
+   "depends_on": [
+    "contract \"InteractiveServing\"/S16.1"
+   ],
+   "source": {
+    "line": 150,
+    "column": 1,
+    "end_line": 150,
+    "end_column": 30,
+    "text": "Contract \"InteractiveServing\""
+   }
+  },
+  {
+   "id": "contract \"LongContextServing\"",
+   "type": "contract",
+   "name": "LongContextServing",
+   "parent": null,
+   "scope": "contract \"LongContextServing\"/S16.1",
+   "binds": null,
+   "depends_on": [
+    "contract \"LongContextServing\"/S16.1"
+   ],
+   "source": {
+    "line": 162,
+    "column": 1,
+    "end_line": 162,
+    "end_column": 30,
+    "text": "Contract \"LongContextServing\""
+   }
+  },
+  {
+   "id": "contract \"ResourceEfficiency\"",
+   "type": "contract",
+   "name": "ResourceEfficiency",
+   "parent": null,
+   "scope": "contract \"ResourceEfficiency\"/S16.1",
+   "binds": null,
+   "depends_on": [
+    "contract \"ResourceEfficiency\"/S16.1"
+   ],
+   "source": {
+    "line": 170,
+    "column": 1,
+    "end_line": 170,
+    "end_column": 30,
+    "text": "Contract \"ResourceEfficiency\""
+   }
+  },
+  {
+   "id": "dependency \"KVTransfer\"",
+   "type": "dependency",
+   "name": "KVTransfer",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 176,
+    "column": 1,
+    "end_line": 176,
+    "end_column": 24,
+    "text": "Dependency \"KVTransfer\""
+   }
+  },
+  {
+   "id": "contract \"NetworkCapacity\"",
+   "type": "contract",
+   "name": "NetworkCapacity",
+   "parent": null,
+   "scope": "contract \"NetworkCapacity\"/S16.1",
+   "binds": null,
+   "depends_on": [
+    "contract \"NetworkCapacity\"/S16.1"
+   ],
+   "source": {
+    "line": 189,
+    "column": 1,
+    "end_line": 189,
+    "end_column": 27,
+    "text": "Contract \"NetworkCapacity\""
+   }
+  },
+  {
+   "id": "invariant \"KVCacheSafety\"",
+   "type": "invariant",
+   "name": "KVCacheSafety",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 195,
+    "column": 1,
+    "end_line": 195,
+    "end_column": 26,
+    "text": "Invariant \"KVCacheSafety\""
+   }
+  },
+  {
+   "id": "invariant \"RequestOwnership\"",
+   "type": "invariant",
+   "name": "RequestOwnership",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 204,
+    "column": 1,
+    "end_line": 204,
+    "end_column": 29,
+    "text": "Invariant \"RequestOwnership\""
+   }
+  },
+  {
+   "id": "invariant \"PlacementSafety\"",
+   "type": "invariant",
+   "name": "PlacementSafety",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 208,
+    "column": 1,
+    "end_line": 208,
+    "end_column": 28,
+    "text": "Invariant \"PlacementSafety\""
+   }
+  },
+  {
+   "id": "invariant \"ResourceConservation\"",
+   "type": "invariant",
+   "name": "ResourceConservation",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 212,
+    "column": 1,
+    "end_line": 212,
+    "end_column": 33,
+    "text": "Invariant \"ResourceConservation\""
+   }
+  },
+  {
+   "id": "liveness \"RequestCompletion\"",
+   "type": "liveness",
+   "name": "RequestCompletion",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 215,
+    "column": 1,
+    "end_line": 215,
+    "end_column": 29,
+    "text": "Liveness \"RequestCompletion\""
+   }
+  },
+  {
+   "id": "contract \"CancellationRecovery\"",
+   "type": "contract",
+   "name": "CancellationRecovery",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 222,
+    "column": 1,
+    "end_line": 222,
+    "end_column": 32,
+    "text": "Contract \"CancellationRecovery\""
+   }
+  },
+  {
+   "id": "contract \"TenantIsolation\"",
+   "type": "contract",
+   "name": "TenantIsolation",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 227,
+    "column": 1,
+    "end_line": 227,
+    "end_column": 27,
+    "text": "Contract \"TenantIsolation\""
+   }
+  },
+  {
+   "id": "policy \"PrefillAutoscaler\"",
+   "type": "policy",
+   "name": "PrefillAutoscaler",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 233,
+    "column": 1,
+    "end_line": 233,
+    "end_column": 27,
+    "text": "Policy \"PrefillAutoscaler\""
+   }
+  },
+  {
+   "id": "contract \"ScalingEfficiency\"",
+   "type": "contract",
+   "name": "ScalingEfficiency",
+   "parent": null,
+   "scope": "contract \"ScalingEfficiency\"/S16.1",
+   "binds": null,
+   "depends_on": [
+    "contract \"ScalingEfficiency\"/S16.1"
+   ],
+   "source": {
+    "line": 252,
+    "column": 1,
+    "end_line": 252,
+    "end_column": 29,
+    "text": "Contract \"ScalingEfficiency\""
+   }
+  },
+  {
+   "id": "reference \"ServingReleaseA\"",
+   "type": "reference",
+   "name": "ServingReleaseA",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 260,
+    "column": 1,
+    "end_line": 260,
+    "end_column": 28,
+    "text": "Reference \"ServingReleaseA\""
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"",
+   "type": "regression",
+   "name": "ServingReleaseB",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 262,
+    "column": 1,
+    "end_line": 262,
+    "end_column": 29,
+    "text": "Regression \"ServingReleaseB\""
+   }
+  },
+  {
+   "id": "scenario \"PrefillBurst\"",
+   "type": "scenario",
+   "name": "PrefillBurst",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 278,
+    "column": 1,
+    "end_line": 278,
+    "end_column": 24,
+    "text": "Scenario \"PrefillBurst\""
+   }
+  }
+ ],
+ "attributes": [
+  {
+   "id": "model \"Transformer70B\"/S1.1",
+   "attribute": {
+    "module": "inference",
+    "name": "architecture"
+   },
+   "owner": "model \"Transformer70B\"",
+   "value": {
+    "symbol": "DecoderOnlyTransformer",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "model \"Transformer70B\""
+   ],
+   "source": {
+    "line": 14,
+    "column": 3,
+    "end_line": 14,
+    "end_column": 41,
+    "text": "Architecture is DecoderOnlyTransformer"
+   }
+  },
+  {
+   "id": "model \"Transformer70B\"/S1.2",
+   "attribute": {
+    "module": "inference",
+    "name": "parameter count"
+   },
+   "owner": "model \"Transformer70B\"",
+   "value": {
+    "quantity": {
+     "numerator": "70000000000",
+     "denominator": "1",
+     "unit": "",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "model \"Transformer70B\""
+   ],
+   "source": {
+    "line": 15,
+    "column": 3,
+    "end_line": 15,
+    "end_column": 36,
+    "text": "Parameter count is 70,000,000,000"
+   }
+  },
+  {
+   "id": "model \"Transformer70B\"/S1.3",
+   "attribute": {
+    "module": "inference",
+    "name": "layer count"
+   },
+   "owner": "model \"Transformer70B\"",
+   "value": {
+    "quantity": {
+     "numerator": "80",
+     "denominator": "1",
+     "unit": "",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "model \"Transformer70B\""
+   ],
+   "source": {
+    "line": 16,
+    "column": 3,
+    "end_line": 16,
+    "end_column": 20,
+    "text": "Layer count is 80"
+   }
+  },
+  {
+   "id": "model \"Transformer70B\"/S1.4",
+   "attribute": {
+    "module": "inference",
+    "name": "key-value head count"
+   },
+   "owner": "model \"Transformer70B\"",
+   "value": {
+    "quantity": {
+     "numerator": "8",
+     "denominator": "1",
+     "unit": "",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "model \"Transformer70B\""
+   ],
+   "source": {
+    "line": 17,
+    "column": 3,
+    "end_line": 17,
+    "end_column": 28,
+    "text": "Key-value head count is 8"
+   }
+  },
+  {
+   "id": "model \"Transformer70B\"/S1.5",
+   "attribute": {
+    "module": "inference",
+    "name": "head dimension"
+   },
+   "owner": "model \"Transformer70B\"",
+   "value": {
+    "quantity": {
+     "numerator": "128",
+     "denominator": "1",
+     "unit": "",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "model \"Transformer70B\""
+   ],
+   "source": {
+    "line": 18,
+    "column": 3,
+    "end_line": 18,
+    "end_column": 24,
+    "text": "Head dimension is 128"
+   }
+  },
+  {
+   "id": "model \"Transformer70B\"/S1.6",
+   "attribute": {
+    "module": "inference",
+    "name": "weight precision"
+   },
+   "owner": "model \"Transformer70B\"",
+   "value": {
+    "symbol": "BF16",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "model \"Transformer70B\""
+   ],
+   "source": {
+    "line": 19,
+    "column": 3,
+    "end_line": 19,
+    "end_column": 27,
+    "text": "Weight precision is BF16"
+   }
+  },
+  {
+   "id": "model \"Transformer70B\"/S1.7",
+   "attribute": {
+    "module": "inference",
+    "name": "KV-cache precision"
+   },
+   "owner": "model \"Transformer70B\"",
+   "value": {
+    "symbol": "BF16",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "model \"Transformer70B\""
+   ],
+   "source": {
+    "line": 20,
+    "column": 3,
+    "end_line": 20,
+    "end_column": 29,
+    "text": "KV-cache precision is BF16"
+   }
+  },
+  {
+   "id": "hardware \"H100\"/S1.1",
+   "attribute": {
+    "module": "systems",
+    "name": "GPU memory capacity"
+   },
+   "owner": "hardware \"H100\"",
+   "value": {
+    "quantity": {
+     "numerator": "80000000000",
+     "denominator": "1",
+     "unit": "bytes",
+     "dimension": [
+      [
+       "byte",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "hardware \"H100\""
+   ],
+   "source": {
+    "line": 23,
+    "column": 3,
+    "end_line": 23,
+    "end_column": 31,
+    "text": "GPU memory capacity is 80 GB"
+   }
+  },
+  {
+   "id": "pool \"Prefill\"/S1.1",
+   "attribute": {
+    "module": "inference",
+    "name": "tensor parallelism"
+   },
+   "owner": "pool \"Prefill\"",
+   "value": {
+    "quantity": {
+     "numerator": "4",
+     "denominator": "1",
+     "unit": "",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "pool \"Prefill\""
+   ],
+   "source": {
+    "line": 29,
+    "column": 3,
+    "end_line": 29,
+    "end_column": 26,
+    "text": "Tensor parallelism is 4"
+   }
+  },
+  {
+   "id": "pool \"Decode\"/S1.1",
+   "attribute": {
+    "module": "inference",
+    "name": "tensor parallelism"
+   },
+   "owner": "pool \"Decode\"",
+   "value": {
+    "quantity": {
+     "numerator": "4",
+     "denominator": "1",
+     "unit": "",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "pool \"Decode\""
+   ],
+   "source": {
+    "line": 35,
+    "column": 3,
+    "end_line": 35,
+    "end_column": 26,
+    "text": "Tensor parallelism is 4"
+   }
+  },
+  {
+   "id": "resource \"KVFabric\"/S1.1",
+   "attribute": {
+    "module": "systems",
+    "name": "type"
+   },
+   "owner": "resource \"KVFabric\"",
+   "value": {
+    "symbol": "Network",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "resource \"KVFabric\""
+   ],
+   "source": {
+    "line": 38,
+    "column": 3,
+    "end_line": 38,
+    "end_column": 18,
+    "text": "Type is Network"
+   }
+  },
+  {
+   "id": "resource \"KVFabric\"/S1.2",
+   "attribute": {
+    "module": "systems",
+    "name": "sustained payload budget"
+   },
+   "owner": "resource \"KVFabric\"",
+   "value": {
+    "quantity": {
+     "numerator": "42949672960",
+     "denominator": "1",
+     "unit": "bytes/second",
+     "dimension": [
+      [
+       "byte",
+       1
+      ],
+      [
+       "second",
+       -1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "resource \"KVFabric\""
+   ],
+   "source": {
+    "line": 39,
+    "column": 3,
+    "end_line": 39,
+    "end_column": 44,
+    "text": "Sustained payload budget is 40 GiB / second"
+   }
+  },
+  {
+   "id": "configuration \"Production\"/S1.1",
+   "attribute": {
+    "module": "inference",
+    "name": "prefix caching"
+   },
+   "owner": "configuration \"Production\"",
+   "value": {
+    "symbol": "Disabled",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "configuration \"Production\""
+   ],
+   "source": {
+    "line": 43,
+    "column": 3,
+    "end_line": 43,
+    "end_column": 29,
+    "text": "Prefix caching is Disabled"
+   }
+  },
+  {
+   "id": "configuration \"Production\"/S1.2",
+   "attribute": {
+    "module": "inference",
+    "name": "continuous batching"
+   },
+   "owner": "configuration \"Production\"",
+   "value": {
+    "symbol": "Enabled",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "configuration \"Production\""
+   ],
+   "source": {
+    "line": 44,
+    "column": 3,
+    "end_line": 44,
+    "end_column": 33,
+    "text": "Continuous batching is Enabled"
+   }
+  },
+  {
+   "id": "configuration \"Production\"/S1.3",
+   "attribute": {
+    "module": "inference",
+    "name": "prefill and decode placement"
+   },
+   "owner": "configuration \"Production\"",
+   "value": {
+    "symbol": "Disaggregated",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "configuration \"Production\""
+   ],
+   "source": {
+    "line": 45,
+    "column": 3,
+    "end_line": 45,
+    "end_column": 48,
+    "text": "Prefill and decode placement is Disaggregated"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/S1.1",
+   "attribute": {
+    "module": "performance",
+    "name": "arrival process"
+   },
+   "owner": "workload \"ProductionMix\"",
+   "value": {
+    "symbol": "OpenLoopPoisson",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 48,
+    "column": 3,
+    "end_line": 48,
+    "end_column": 37,
+    "text": "Arrival process is OpenLoopPoisson"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/S1.2",
+   "attribute": {
+    "module": "performance",
+    "name": "arrival rate"
+   },
+   "owner": "workload \"ProductionMix\"",
+   "value": {
+    "quantity": {
+     "numerator": "20",
+     "denominator": "1",
+     "unit": "requests/second",
+     "dimension": [
+      [
+       "request",
+       1
+      ],
+      [
+       "second",
+       -1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 49,
+    "column": 3,
+    "end_line": 49,
+    "end_column": 37,
+    "text": "Arrival rate is 20 requests / second"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"Interactive\"/S1.1",
+   "attribute": {
+    "module": "performance",
+    "name": "probability"
+   },
+   "owner": "workload \"ProductionMix\"/request class \"Interactive\"",
+   "value": {
+    "quantity": {
+     "numerator": "75",
+     "denominator": "1",
+     "unit": "percent",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"Interactive\""
+   ],
+   "source": {
+    "line": 52,
+    "column": 5,
+    "end_line": 52,
+    "end_column": 30,
+    "text": "Probability is 75 percent"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"Interactive\"/S1.2",
+   "attribute": {
+    "module": "inference",
+    "name": "input length"
+   },
+   "owner": "workload \"ProductionMix\"/request class \"Interactive\"",
+   "value": {
+    "quantity": {
+     "numerator": "2048",
+     "denominator": "1",
+     "unit": "prompt tokens",
+     "dimension": [
+      [
+       "prompt token",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"Interactive\""
+   ],
+   "source": {
+    "line": 53,
+    "column": 5,
+    "end_line": 53,
+    "end_column": 33,
+    "text": "Input length is 2,048 tokens"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"Interactive\"/S1.3",
+   "attribute": {
+    "module": "inference",
+    "name": "output length"
+   },
+   "owner": "workload \"ProductionMix\"/request class \"Interactive\"",
+   "value": {
+    "quantity": {
+     "numerator": "256",
+     "denominator": "1",
+     "unit": "output tokens",
+     "dimension": [
+      [
+       "output token",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"Interactive\""
+   ],
+   "source": {
+    "line": 54,
+    "column": 5,
+    "end_line": 54,
+    "end_column": 32,
+    "text": "Output length is 256 tokens"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"LongContext\"/S1.1",
+   "attribute": {
+    "module": "performance",
+    "name": "probability"
+   },
+   "owner": "workload \"ProductionMix\"/request class \"LongContext\"",
+   "value": {
+    "quantity": {
+     "numerator": "25",
+     "denominator": "1",
+     "unit": "percent",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"LongContext\""
+   ],
+   "source": {
+    "line": 57,
+    "column": 5,
+    "end_line": 57,
+    "end_column": 30,
+    "text": "Probability is 25 percent"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"LongContext\"/S1.2",
+   "attribute": {
+    "module": "inference",
+    "name": "input length"
+   },
+   "owner": "workload \"ProductionMix\"/request class \"LongContext\"",
+   "value": {
+    "quantity": {
+     "numerator": "10240",
+     "denominator": "1",
+     "unit": "prompt tokens",
+     "dimension": [
+      [
+       "prompt token",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"LongContext\""
+   ],
+   "source": {
+    "line": 58,
+    "column": 5,
+    "end_line": 58,
+    "end_column": 34,
+    "text": "Input length is 10,240 tokens"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/request class \"LongContext\"/S1.3",
+   "attribute": {
+    "module": "inference",
+    "name": "output length"
+   },
+   "owner": "workload \"ProductionMix\"/request class \"LongContext\"",
+   "value": {
+    "quantity": {
+     "numerator": "1024",
+     "denominator": "1",
+     "unit": "output tokens",
+     "dimension": [
+      [
+       "output token",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"LongContext\""
+   ],
+   "source": {
+    "line": 59,
+    "column": 5,
+    "end_line": 59,
+    "end_column": 34,
+    "text": "Output length is 1,024 tokens"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/S1.3",
+   "attribute": {
+    "module": "inference",
+    "name": "output length policy"
+   },
+   "owner": "workload \"ProductionMix\"",
+   "value": {
+    "symbol": "FixedLength",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 61,
+    "column": 3,
+    "end_line": 61,
+    "end_column": 38,
+    "text": "Output length policy is FixedLength"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/S1.4",
+   "attribute": {
+    "module": "inference",
+    "name": "prefix reuse"
+   },
+   "owner": "workload \"ProductionMix\"",
+   "value": {
+    "symbol": "Disabled",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 62,
+    "column": 3,
+    "end_line": 62,
+    "end_column": 27,
+    "text": "Prefix reuse is Disabled"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/S1.5",
+   "attribute": {
+    "module": "systems",
+    "name": "client retries"
+   },
+   "owner": "workload \"ProductionMix\"",
+   "value": {
+    "symbol": "Disabled",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 63,
+    "column": 3,
+    "end_line": 63,
+    "end_column": 30,
+    "text": "Client retries are Disabled"
+   }
+  },
+  {
+   "id": "workload \"ProductionMix\"/S1.6",
+   "attribute": {
+    "module": "systems",
+    "name": "request deadline"
+   },
+   "owner": "workload \"ProductionMix\"",
+   "value": {
+    "quantity": {
+     "numerator": "120",
+     "denominator": "1",
+     "unit": "seconds",
+     "dimension": [
+      [
+       "second",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 65,
+    "column": 3,
+    "end_line": 65,
+    "end_column": 34,
+    "text": "Request deadline is 120 seconds"
+   }
+  },
+  {
+   "id": "placement \"ServingRack\"/S1.1",
+   "attribute": {
+    "module": "inference",
+    "name": "weight shard per GPU"
+   },
+   "owner": "placement \"ServingRack\"",
+   "value": {
+    "quantity": {
+     "numerator": "35000000000",
+     "denominator": "1",
+     "unit": "bytes",
+     "dimension": [
+      [
+       "byte",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "placement \"ServingRack\""
+   ],
+   "source": {
+    "line": 70,
+    "column": 3,
+    "end_line": 70,
+    "end_column": 32,
+    "text": "Weight shard per GPU is 35 GB"
+   }
+  },
+  {
+   "id": "placement \"ServingRack\"/S1.2",
+   "attribute": {
+    "module": "systems",
+    "name": "runtime reserve per GPU"
+   },
+   "owner": "placement \"ServingRack\"",
+   "value": {
+    "quantity": {
+     "numerator": "13000000000",
+     "denominator": "1",
+     "unit": "bytes",
+     "dimension": [
+      [
+       "byte",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "placement \"ServingRack\""
+   ],
+   "source": {
+    "line": 71,
+    "column": 3,
+    "end_line": 71,
+    "end_column": 35,
+    "text": "Runtime reserve per GPU is 13 GB"
+   }
+  },
+  {
+   "id": "placement \"ServingRack\"/S1.3",
+   "attribute": {
+    "module": "inference",
+    "name": "KV-cache arena per GPU"
+   },
+   "owner": "placement \"ServingRack\"",
+   "value": {
+    "quantity": {
+     "numerator": "32000000000",
+     "denominator": "1",
+     "unit": "bytes",
+     "dimension": [
+      [
+       "byte",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "placement \"ServingRack\""
+   ],
+   "source": {
+    "line": 72,
+    "column": 3,
+    "end_line": 72,
+    "end_column": 34,
+    "text": "KV-cache arena per GPU is 32 GB"
+   }
+  },
+  {
+   "id": "placement \"ServingRack\"/S1.4",
+   "attribute": {
+    "module": "inference",
+    "name": "KV head sharding"
+   },
+   "owner": "placement \"ServingRack\"",
+   "value": {
+    "symbol": "EvenWithoutReplication",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "placement \"ServingRack\""
+   ],
+   "source": {
+    "line": 74,
+    "column": 3,
+    "end_line": 74,
+    "end_column": 45,
+    "text": "KV head sharding is EvenWithoutReplication"
+   }
+  }
+ ],
+ "relations": [
+  {
+   "id": "pool \"Prefill\"/S2.1",
+   "subject": {
+    "entities": [
+     "pool \"Prefill\""
+    ]
+   },
+   "verb": {
+    "module": "core",
+    "name": "contain"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "2"
+    },
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "inference",
+      "name": "worker"
+     }
+    },
+    "kind": null
+   },
+   "arguments": [],
+   "depends_on": [
+    "pool \"Prefill\""
+   ],
+   "source": {
+    "line": 26,
+    "column": 3,
+    "end_line": 26,
+    "end_column": 21,
+    "text": "Contains 2 workers"
+   }
+  },
+  {
+   "id": "pool \"Prefill\"/S2.2",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "inference",
+      "name": "worker"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "core",
+    "name": "use"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "4"
+    },
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "systems",
+      "name": "GPU"
+     }
+    },
+    "kind": "hardware \"H100\""
+   },
+   "arguments": [],
+   "depends_on": [
+    "hardware \"H100\""
+   ],
+   "source": {
+    "line": 27,
+    "column": 3,
+    "end_line": 27,
+    "end_column": 41,
+    "text": "Each worker uses 4 GPUs of type \"H100\""
+   }
+  },
+  {
+   "id": "pool \"Prefill\"/S2.3",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "inference",
+      "name": "worker"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "inference",
+    "name": "serve"
+   },
+   "passive": false,
+   "object": {
+    "entities": [
+     "model \"Transformer70B\""
+    ]
+   },
+   "arguments": [],
+   "depends_on": [
+    "model \"Transformer70B\""
+   ],
+   "source": {
+    "line": 28,
+    "column": 3,
+    "end_line": 28,
+    "end_column": 38,
+    "text": "Each worker serves \"Transformer70B\""
+   }
+  },
+  {
+   "id": "pool \"Decode\"/S2.1",
+   "subject": {
+    "entities": [
+     "pool \"Decode\""
+    ]
+   },
+   "verb": {
+    "module": "core",
+    "name": "contain"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "2"
+    },
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "inference",
+      "name": "worker"
+     }
+    },
+    "kind": null
+   },
+   "arguments": [],
+   "depends_on": [
+    "pool \"Decode\""
+   ],
+   "source": {
+    "line": 32,
+    "column": 3,
+    "end_line": 32,
+    "end_column": 21,
+    "text": "Contains 2 workers"
+   }
+  },
+  {
+   "id": "pool \"Decode\"/S2.2",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "inference",
+      "name": "worker"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "core",
+    "name": "use"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "4"
+    },
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "systems",
+      "name": "GPU"
+     }
+    },
+    "kind": "hardware \"H100\""
+   },
+   "arguments": [],
+   "depends_on": [
+    "hardware \"H100\""
+   ],
+   "source": {
+    "line": 33,
+    "column": 3,
+    "end_line": 33,
+    "end_column": 41,
+    "text": "Each worker uses 4 GPUs of type \"H100\""
+   }
+  },
+  {
+   "id": "pool \"Decode\"/S2.3",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "inference",
+      "name": "worker"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "inference",
+    "name": "serve"
+   },
+   "passive": false,
+   "object": {
+    "entities": [
+     "model \"Transformer70B\""
+    ]
+   },
+   "arguments": [],
+   "depends_on": [
+    "model \"Transformer70B\""
+   ],
+   "source": {
+    "line": 34,
+    "column": 3,
+    "end_line": 34,
+    "end_column": 38,
+    "text": "Each worker serves \"Transformer70B\""
+   }
+  },
+  {
+   "id": "resource \"KVFabric\"/S2.1",
+   "subject": {
+    "entities": [
+     "resource \"KVFabric\""
+    ]
+   },
+   "verb": {
+    "module": "core",
+    "name": "share"
+   },
+   "passive": true,
+   "object": {
+    "entities": [
+     "pool \"Prefill\"",
+     "pool \"Decode\""
+    ]
+   },
+   "arguments": [],
+   "depends_on": [
+    "resource \"KVFabric\"",
+    "pool \"Prefill\"",
+    "pool \"Decode\""
+   ],
+   "source": {
+    "line": 40,
+    "column": 3,
+    "end_line": 40,
+    "end_column": 35,
+    "text": "Shared by \"Prefill\" and \"Decode\""
+   }
+  },
+  {
+   "id": "placement \"ServingRack\"/S2.1",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "inference",
+      "name": "worker"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "systems",
+    "name": "occupy"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "4"
+    },
+    "of": {
+     "qualifiers": [
+      {
+       "module": "core",
+       "kind": "qualifier",
+       "name": "exclusive"
+      }
+     ],
+     "name": null,
+     "type": {
+      "module": "systems",
+      "name": "GPU"
+     }
+    },
+    "kind": null
+   },
+   "arguments": [
+    {
+     "preposition": "on",
+     "value": {
+      "count": {
+       "comparison": "exactly",
+       "number": "1"
+      },
+      "of": {
+       "qualifiers": [],
+       "name": null,
+       "type": {
+        "module": "systems",
+        "name": "host"
+       }
+      },
+      "kind": null
+     }
+    }
+   ],
+   "depends_on": [],
+   "source": {
+    "line": 68,
+    "column": 3,
+    "end_line": 68,
+    "end_column": 52,
+    "text": "Each worker occupies 4 exclusive GPUs on one host"
+   }
+  },
+  {
+   "id": "placement \"ServingRack\"/S2.2",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "systems",
+      "name": "worker host"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "core",
+    "name": "belong to"
+   },
+   "passive": false,
+   "object": {
+    "entities": [
+     "placement \"ServingRack\""
+    ]
+   },
+   "arguments": [],
+   "depends_on": [
+    "placement \"ServingRack\""
+   ],
+   "source": {
+    "line": 69,
+    "column": 3,
+    "end_line": 69,
+    "end_column": 45,
+    "text": "Every worker host belongs to \"ServingRack\""
+   }
+  },
+  {
+   "id": "placement \"ServingRack\"/S2.3",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "inference",
+      "name": "KV-cache block"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "core",
+    "name": "contain"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "16"
+    },
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "inference",
+      "name": "token"
+     }
+    },
+    "kind": null
+   },
+   "arguments": [],
+   "depends_on": [],
+   "source": {
+    "line": 73,
+    "column": 3,
+    "end_line": 73,
+    "end_column": 29,
+    "text": "A block contains 16 tokens"
+   }
+  },
+  {
+   "id": "tenant \"InteractiveTenant\"/S2.1",
+   "subject": {
+    "entities": [
+     "tenant \"InteractiveTenant\""
+    ]
+   },
+   "verb": {
+    "module": "core",
+    "name": "use"
+   },
+   "passive": false,
+   "object": {
+    "entities": [
+     "workload \"ProductionMix\"/request class \"Interactive\""
+    ]
+   },
+   "arguments": [],
+   "depends_on": [
+    "tenant \"InteractiveTenant\"",
+    "workload \"ProductionMix\"/request class \"Interactive\""
+   ],
+   "source": {
+    "line": 95,
+    "column": 1,
+    "end_line": 95,
+    "end_column": 60,
+    "text": "Tenant \"InteractiveTenant\" uses request class \"Interactive\""
+   }
+  },
+  {
+   "id": "tenant \"BatchTenant\"/S2.1",
+   "subject": {
+    "entities": [
+     "tenant \"BatchTenant\""
+    ]
+   },
+   "verb": {
+    "module": "core",
+    "name": "use"
+   },
+   "passive": false,
+   "object": {
+    "entities": [
+     "workload \"ProductionMix\"/request class \"LongContext\""
+    ]
+   },
+   "arguments": [],
+   "depends_on": [
+    "tenant \"BatchTenant\"",
+    "workload \"ProductionMix\"/request class \"LongContext\""
+   ],
+   "source": {
+    "line": 96,
+    "column": 1,
+    "end_line": 96,
+    "end_column": 54,
+    "text": "Tenant \"BatchTenant\" uses request class \"LongContext\""
+   }
+  }
+ ],
+ "definitions": [
+  {
+   "id": "dependency \"KVTransfer\"/S6.1",
+   "term": "payload per request",
+   "owner": null,
+   "expression": {
+    "operator": "multiplied by",
+    "operands": [
+     {
+      "attribute": {
+       "module": "inference",
+       "name": "input token count"
+      },
+      "owner": null
+     },
+     {
+      "attribute": {
+       "module": "inference",
+       "name": "logical KV-cache bytes per token"
+      },
+      "owner": null
+     }
+    ]
+   },
+   "unit": "bytes/request",
+   "dimension": [
+    [
+     "byte",
+     1
+    ],
+    [
+     "request",
+     -1
+    ]
+   ],
+   "depends_on": [],
+   "source": {
+    "line": 177,
+    "column": 3,
+    "end_line": 179,
+    "end_column": 39,
+    "text": "The payload per request equals input token count multiplied by logical KV-cache bytes per token"
+   }
+  },
+  {
+   "id": "dependency \"KVTransfer\"/S6.2",
+   "term": "sustained demand",
+   "owner": "resource \"KVFabric\"",
+   "expression": {
+    "operator": "multiplied by",
+    "operands": [
+     {
+      "measure": {
+       "module": "performance",
+       "name": "admitted request rate"
+      },
+      "owner": null
+     },
+     {
+      "function": "mean",
+      "of": {
+       "definition": "dependency \"KVTransfer\"/S6.1"
+      },
+      "over": {
+       "qualifiers": [
+        {
+         "module": "systems",
+         "kind": "verb",
+         "name": "admit"
+        }
+       ],
+       "name": null,
+       "type": {
+        "module": "core",
+        "name": "request"
+       }
+      }
+     }
+    ]
+   },
+   "unit": "bytes/second",
+   "dimension": [
+    [
+     "byte",
+     1
+    ],
+    [
+     "second",
+     -1
+    ]
+   ],
+   "depends_on": [
+    "resource \"KVFabric\"",
+    "dependency \"KVTransfer\"/S6.1"
+   ],
+   "source": {
+    "line": 185,
+    "column": 3,
+    "end_line": 187,
+    "end_column": 65,
+    "text": "The sustained demand of \"KVFabric\" equals admitted request rate multiplied by the mean of the payload per request over admitted requests"
+   }
+  }
+ ],
+ "requirements": [
+  {
+   "id": "contract \"InteractiveServing\"/S4.1",
+   "force": "obligation",
+   "scope": "contract \"InteractiveServing\"/S16.1",
+   "under": null,
+   "predicate": {
+    "share": {
+     "quantity": {
+      "numerator": "99",
+      "denominator": "1",
+      "unit": "percent",
+      "dimension": [],
+      "nature": null
+     },
+     "provenance": "declared"
+    },
+    "of": {
+     "qualifiers": [
+      {
+       "module": "performance",
+       "kind": "verb",
+       "name": "offer"
+      }
+     ],
+     "name": null,
+     "type": {
+      "module": "core",
+      "name": "request"
+     }
+    },
+    "criteria": [
+     {
+      "verb": {
+       "module": "core",
+       "name": "complete"
+      },
+      "successfully": true
+     },
+     {
+      "measure": {
+       "module": "inference",
+       "name": "TTFT"
+      },
+      "comparison": "at most",
+      "bound": {
+       "quantity": {
+        "numerator": "1",
+        "denominator": "2",
+        "unit": "seconds",
+        "dimension": [
+         [
+          "second",
+          1
+         ]
+        ],
+        "nature": null
+       },
+       "provenance": "declared"
+      }
+     },
+     {
+      "measure": {
+       "module": "inference",
+       "name": "TPOT"
+      },
+      "comparison": "at most",
+      "bound": {
+       "quantity": {
+        "numerator": "1",
+        "denominator": "25",
+        "unit": "seconds",
+        "dimension": [
+         [
+          "second",
+          1
+         ]
+        ],
+        "nature": null
+       },
+       "provenance": "declared"
+      }
+     }
+    ]
+   },
+   "depends_on": [
+    "contract \"InteractiveServing\"/S16.1"
+   ],
+   "source": {
+    "line": 153,
+    "column": 3,
+    "end_line": 156,
+    "end_column": 39,
+    "text": "At least 99 percent of offered requests must complete successfully with TTFT at most 500 milliseconds and TPOT at most 40 milliseconds"
+   }
+  },
+  {
+   "id": "contract \"InteractiveServing\"/S3.1",
+   "force": "obligation",
+   "scope": "contract \"InteractiveServing\"/S16.1",
+   "under": null,
+   "predicate": {
+    "aggregate": {
+     "module": "performance",
+     "name": "interval-weighted p99"
+    },
+    "quantity": {
+     "measure": {
+      "module": "inference",
+      "name": "ITL"
+     },
+     "owner": null
+    },
+    "over": {
+     "qualifiers": [
+      {
+       "module": "core",
+       "kind": "qualifier",
+       "name": "successful"
+      }
+     ],
+     "name": "workload \"ProductionMix\"/request class \"Interactive\"",
+     "type": {
+      "module": "core",
+      "name": "request"
+     }
+    },
+    "comparison": "at most",
+    "bound": {
+     "quantity": {
+      "numerator": "1",
+      "denominator": "10",
+      "unit": "seconds",
+      "dimension": [
+       [
+        "second",
+        1
+       ]
+      ],
+      "nature": null
+     },
+     "provenance": "declared"
+    }
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"Interactive\"",
+    "contract \"InteractiveServing\"/S16.1"
+   ],
+   "source": {
+    "line": 158,
+    "column": 3,
+    "end_line": 160,
+    "end_column": 39,
+    "text": "The interval-weighted p99 of client-observed ITL over successful Interactive requests must be at most 100 milliseconds"
+   }
+  },
+  {
+   "id": "contract \"LongContextServing\"/S4.1",
+   "force": "obligation",
+   "scope": "contract \"LongContextServing\"/S16.1",
+   "under": null,
+   "predicate": {
+    "share": {
+     "quantity": {
+      "numerator": "99",
+      "denominator": "1",
+      "unit": "percent",
+      "dimension": [],
+      "nature": null
+     },
+     "provenance": "declared"
+    },
+    "of": {
+     "qualifiers": [
+      {
+       "module": "performance",
+       "kind": "verb",
+       "name": "offer"
+      }
+     ],
+     "name": null,
+     "type": {
+      "module": "core",
+      "name": "request"
+     }
+    },
+    "criteria": [
+     {
+      "verb": {
+       "module": "core",
+       "name": "complete"
+      },
+      "successfully": true
+     },
+     {
+      "measure": {
+       "module": "inference",
+       "name": "TTFT"
+      },
+      "comparison": "at most",
+      "bound": {
+       "quantity": {
+        "numerator": "2",
+        "denominator": "1",
+        "unit": "seconds",
+        "dimension": [
+         [
+          "second",
+          1
+         ]
+        ],
+        "nature": null
+       },
+       "provenance": "declared"
+      }
+     },
+     {
+      "measure": {
+       "module": "inference",
+       "name": "TPOT"
+      },
+      "comparison": "at most",
+      "bound": {
+       "quantity": {
+        "numerator": "1",
+        "denominator": "20",
+        "unit": "seconds",
+        "dimension": [
+         [
+          "second",
+          1
+         ]
+        ],
+        "nature": null
+       },
+       "provenance": "declared"
+      }
+     }
+    ]
+   },
+   "depends_on": [
+    "contract \"LongContextServing\"/S16.1"
+   ],
+   "source": {
+    "line": 165,
+    "column": 3,
+    "end_line": 168,
+    "end_column": 39,
+    "text": "At least 99 percent of offered requests must complete successfully with TTFT at most 2,000 milliseconds and TPOT at most 50 milliseconds"
+   }
+  },
+  {
+   "id": "contract \"ResourceEfficiency\"/S3.1",
+   "force": "obligation",
+   "scope": "contract \"ResourceEfficiency\"/S16.1",
+   "under": null,
+   "predicate": {
+    "aggregate": null,
+    "quantity": {
+     "measure": {
+      "module": "inference",
+      "name": "cost per million successful output tokens"
+     },
+     "owner": null
+    },
+    "over": null,
+    "comparison": "at most",
+    "bound": {
+     "quantity": {
+      "numerator": "5",
+      "denominator": "1",
+      "unit": "USD",
+      "dimension": [
+       [
+        "USD",
+        1
+       ]
+      ],
+      "nature": null
+     },
+     "provenance": "declared"
+    }
+   },
+   "depends_on": [
+    "contract \"ResourceEfficiency\"/S16.1"
+   ],
+   "source": {
+    "line": 173,
+    "column": 3,
+    "end_line": 174,
+    "end_column": 28,
+    "text": "Cost per million successful output tokens must be at most 5 USD"
+   }
+  },
+  {
+   "id": "contract \"NetworkCapacity\"/S3.1",
+   "force": "obligation",
+   "scope": "contract \"NetworkCapacity\"/S16.1",
+   "under": null,
+   "predicate": {
+    "aggregate": null,
+    "quantity": {
+     "definition": "dependency \"KVTransfer\"/S6.2"
+    },
+    "over": null,
+    "comparison": "at most",
+    "bound": {
+     "attribute": {
+      "module": "systems",
+      "name": "sustained payload budget"
+     },
+     "owner": "resource \"KVFabric\""
+    }
+   },
+   "depends_on": [
+    "dependency \"KVTransfer\"/S6.2",
+    "resource \"KVFabric\"",
+    "resource \"KVFabric\"/S1.2",
+    "contract \"NetworkCapacity\"/S16.1"
+   ],
+   "source": {
+    "line": 192,
+    "column": 3,
+    "end_line": 193,
+    "end_column": 51,
+    "text": "The sustained demand of \"KVFabric\" must not exceed its sustained payload budget"
+   }
+  },
+  {
+   "id": "invariant \"KVCacheSafety\"/S5.1",
+   "force": "prohibition",
+   "scope": null,
+   "under": null,
+   "predicate": {
+    "subject": {
+     "count": null,
+     "of": {
+      "qualifiers": [],
+      "name": null,
+      "type": {
+       "module": "core",
+       "name": "operation"
+      }
+     },
+     "kind": null
+    },
+    "verb": {
+     "module": "core",
+     "name": "access"
+    },
+    "passive": false,
+    "object": {
+     "count": {
+      "comparison": "at least",
+      "number": "1"
+     },
+     "of": {
+      "qualifiers": [
+       {
+        "module": "core",
+        "kind": "verb",
+        "name": "release"
+       }
+      ],
+      "name": null,
+      "type": {
+       "module": "inference",
+       "name": "KV-cache block"
+      }
+     },
+     "kind": null
+    },
+    "arguments": []
+   },
+   "depends_on": [],
+   "source": {
+    "line": 202,
+    "column": 3,
+    "end_line": 202,
+    "end_column": 43,
+    "text": "No operation may access a released block"
+   }
+  },
+  {
+   "id": "invariant \"RequestOwnership\"/S2.1",
+   "force": "obligation",
+   "scope": null,
+   "under": null,
+   "predicate": {
+    "subject": {
+     "count": null,
+     "of": {
+      "qualifiers": [
+       {
+        "module": "core",
+        "kind": "qualifier",
+        "name": "active"
+       }
+      ],
+      "name": null,
+      "type": {
+       "module": "core",
+       "name": "request"
+      }
+     },
+     "kind": null
+    },
+    "verb": {
+     "module": "core",
+     "name": "have"
+    },
+    "passive": false,
+    "object": {
+     "count": {
+      "comparison": "exactly",
+      "number": "1"
+     },
+     "of": {
+      "qualifiers": [
+       {
+        "module": "systems",
+        "kind": "qualifier",
+        "name": "authoritative"
+       }
+      ],
+      "name": null,
+      "type": {
+       "module": "systems",
+       "name": "scheduler"
+      }
+     },
+     "kind": null
+    },
+    "arguments": []
+   },
+   "depends_on": [],
+   "source": {
+    "line": 205,
+    "column": 3,
+    "end_line": 206,
+    "end_column": 30,
+    "text": "Every active request has exactly one authoritative scheduler"
+   }
+  },
+  {
+   "id": "invariant \"ResourceConservation\"/S5.1",
+   "force": "prohibition",
+   "scope": null,
+   "under": null,
+   "predicate": {
+    "subject": {
+     "count": null,
+     "of": {
+      "qualifiers": [],
+      "name": null,
+      "type": {
+       "module": "systems",
+       "name": "GPU"
+      }
+     },
+     "kind": null
+    },
+    "verb": {
+     "module": "core",
+     "name": "belong to"
+    },
+    "passive": false,
+    "object": {
+     "count": {
+      "comparison": "more than",
+      "number": "1"
+     },
+     "of": {
+      "qualifiers": [
+       {
+        "module": "core",
+        "kind": "qualifier",
+        "name": "exclusive"
+       }
+      ],
+      "name": null,
+      "type": {
+       "module": "systems",
+       "name": "allocation"
+      }
+     },
+     "kind": null
+    },
+    "arguments": []
+   },
+   "depends_on": [],
+   "source": {
+    "line": 213,
+    "column": 3,
+    "end_line": 213,
+    "end_column": 58,
+    "text": "No GPU may belong to more than one exclusive allocation"
+   }
+  }
+ ],
+ "scopes": [
+  {
+   "id": "contract \"InteractiveServing\"/S16.1",
+   "verb": "applies to",
+   "block": "contract \"InteractiveServing\"",
+   "class": "workload \"ProductionMix\"/request class \"Interactive\"",
+   "workload": "workload \"ProductionMix\"",
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"Interactive\"",
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 151,
+    "column": 3,
+    "end_line": 151,
+    "end_column": 46,
+    "text": "Applies to \"Interactive\" in \"ProductionMix\""
+   }
+  },
+  {
+   "id": "contract \"LongContextServing\"/S16.1",
+   "verb": "applies to",
+   "block": "contract \"LongContextServing\"",
+   "class": "workload \"ProductionMix\"/request class \"LongContext\"",
+   "workload": "workload \"ProductionMix\"",
+   "depends_on": [
+    "workload \"ProductionMix\"/request class \"LongContext\"",
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 163,
+    "column": 3,
+    "end_line": 163,
+    "end_column": 46,
+    "text": "Applies to \"LongContext\" in \"ProductionMix\""
+   }
+  },
+  {
+   "id": "contract \"ResourceEfficiency\"/S16.1",
+   "verb": "applies to",
+   "block": "contract \"ResourceEfficiency\"",
+   "class": null,
+   "workload": "workload \"ProductionMix\"",
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 171,
+    "column": 3,
+    "end_line": 171,
+    "end_column": 29,
+    "text": "Applies to \"ProductionMix\""
+   }
+  },
+  {
+   "id": "contract \"NetworkCapacity\"/S16.1",
+   "verb": "applies to",
+   "block": "contract \"NetworkCapacity\"",
+   "class": null,
+   "workload": "workload \"ProductionMix\"",
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 190,
+    "column": 3,
+    "end_line": 190,
+    "end_column": 29,
+    "text": "Applies to \"ProductionMix\""
+   }
+  },
+  {
+   "id": "contract \"ScalingEfficiency\"/S16.1",
+   "verb": "evaluate under",
+   "block": "contract \"ScalingEfficiency\"",
+   "class": null,
+   "workload": "workload \"ProductionMix\"",
+   "depends_on": [
+    "workload \"ProductionMix\""
+   ],
+   "source": {
+    "line": 257,
+    "column": 3,
+    "end_line": 257,
+    "end_column": 33,
+    "text": "Evaluate under \"ProductionMix\""
+   }
+  }
+ ],
+ "unparsed": [
+  {
+   "id": "queue \"PrefillQueue\"/unparsed.1",
+   "what": "sentence",
+   "text": "Order requests by admission sequence",
+   "source": {
+    "line": 77,
+    "column": 3,
+    "end_line": 77,
+    "end_column": 39,
+    "text": "Order requests by admission sequence"
+   }
+  },
+  {
+   "id": "queue \"PrefillQueue\"/unparsed.2",
+   "what": "sentence",
+   "text": "Hold at most 256 waiting requests",
+   "source": {
+    "line": 78,
+    "column": 3,
+    "end_line": 78,
+    "end_column": 36,
+    "text": "Hold at most 256 waiting requests"
+   }
+  },
+  {
+   "id": "queue \"PrefillQueue\"/unparsed.3",
+   "what": "sentence",
+   "text": "Reject additional offers when full",
+   "source": {
+    "line": 79,
+    "column": 3,
+    "end_line": 79,
+    "end_column": 37,
+    "text": "Reject additional offers when full"
+   }
+  },
+  {
+   "id": "queue \"DecodeQueue\"/unparsed.1",
+   "what": "sentence",
+   "text": "Order ready transfers by acknowledgment sequence",
+   "source": {
+    "line": 82,
+    "column": 3,
+    "end_line": 82,
+    "end_column": 51,
+    "text": "Order ready transfers by acknowledgment sequence"
+   }
+  },
+  {
+   "id": "queue \"DecodeQueue\"/unparsed.2",
+   "what": "sentence",
+   "text": "Hold at most 256 waiting requests",
+   "source": {
+    "line": 83,
+    "column": 3,
+    "end_line": 83,
+    "end_column": 36,
+    "text": "Hold at most 256 waiting requests"
+   }
+  },
+  {
+   "id": "queue \"DecodeQueue\"/unparsed.3",
+   "what": "sentence",
+   "text": "Reserve a queue slot and destination capacity before transfer",
+   "source": {
+    "line": 84,
+    "column": 3,
+    "end_line": 84,
+    "end_column": 64,
+    "text": "Reserve a queue slot and destination capacity before transfer"
+   }
+  },
+  {
+   "id": "queue \"DecodeQueue\"/unparsed.4",
+   "what": "sentence",
+   "text": "Apply backpressure to prefill when either is unavailable",
+   "source": {
+    "line": 85,
+    "column": 3,
+    "end_line": 85,
+    "end_column": 59,
+    "text": "Apply backpressure to prefill when either is unavailable"
+   }
+  },
+  {
+   "id": "scheduler \"ServingScheduler\"/unparsed.1",
+   "what": "sentence",
+   "text": "Maintain exactly one authoritative scheduler for each active request",
+   "source": {
+    "line": 88,
+    "column": 3,
+    "end_line": 88,
+    "end_column": 71,
+    "text": "Maintain exactly one authoritative scheduler for each active request"
+   }
+  },
+  {
+   "id": "scheduler \"ServingScheduler\"/unparsed.2",
+   "what": "sentence",
+   "text": "Use at most 32 active sequences per decode worker",
+   "source": {
+    "line": 89,
+    "column": 3,
+    "end_line": 89,
+    "end_column": 52,
+    "text": "Use at most 32 active sequences per decode worker"
+   }
+  },
+  {
+   "id": "scheduler \"ServingScheduler\"/unparsed.3",
+   "what": "sentence",
+   "text": "Select ready sequences in round-robin order",
+   "source": {
+    "line": 90,
+    "column": 3,
+    "end_line": 90,
+    "end_column": 46,
+    "text": "Select ready sequences in round-robin order"
+   }
+  },
+  {
+   "id": "scheduler \"ServingScheduler\"/unparsed.4",
+   "what": "sentence",
+   "text": "Admit new sequences at batch boundaries",
+   "source": {
+    "line": 91,
+    "column": 3,
+    "end_line": 91,
+    "end_column": 42,
+    "text": "Admit new sequences at batch boundaries"
+   }
+  },
+  {
+   "id": "scheduler \"ServingScheduler\"/unparsed.5",
+   "what": "sentence",
+   "text": "Execute at most one prefill request per prefill worker at a time",
+   "source": {
+    "line": 92,
+    "column": 3,
+    "end_line": 92,
+    "end_column": 67,
+    "text": "Execute at most one prefill request per prefill worker at a time"
+   }
+  },
+  {
+   "id": "scheduler \"ServingScheduler\"/unparsed.6",
+   "what": "sentence",
+   "text": "Stop admission to an unavailable worker",
+   "source": {
+    "line": 93,
+    "column": 3,
+    "end_line": 93,
+    "end_column": 42,
+    "text": "Stop admission to an unavailable worker"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.1",
+   "what": "sentence",
+   "text": "Admit R to \"PrefillQueue\"",
+   "source": {
+    "line": 99,
+    "column": 3,
+    "end_line": 99,
+    "end_column": 28,
+    "text": "Admit R to \"PrefillQueue\""
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.2",
+   "what": "sentence",
+   "text": "Schedule R on one worker of \"Prefill\"",
+   "source": {
+    "line": 100,
+    "column": 3,
+    "end_line": 100,
+    "end_column": 40,
+    "text": "Schedule R on one worker of \"Prefill\""
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.3",
+   "what": "sentence",
+   "text": "Reserve sufficient KV-cache capacity for R",
+   "source": {
+    "line": 101,
+    "column": 3,
+    "end_line": 101,
+    "end_column": 45,
+    "text": "Reserve sufficient KV-cache capacity for R"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.4",
+   "what": "sentence",
+   "text": "Allocate prompt KV-cache blocks before they are written",
+   "source": {
+    "line": 102,
+    "column": 3,
+    "end_line": 102,
+    "end_column": 58,
+    "text": "Allocate prompt KV-cache blocks before they are written"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.5",
+   "what": "sentence",
+   "text": "Process the input tokens of R",
+   "source": {
+    "line": 103,
+    "column": 3,
+    "end_line": 103,
+    "end_column": 32,
+    "text": "Process the input tokens of R"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.6",
+   "what": "sentence",
+   "text": "Reserve a destination slot and sufficient destination blocks",
+   "source": {
+    "line": 104,
+    "column": 3,
+    "end_line": 104,
+    "end_column": 63,
+    "text": "Reserve a destination slot and sufficient destination blocks"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.7",
+   "what": "sentence",
+   "text": "Transfer the prompt KV-cache of R to \"Decode\" through \"KVFabric\"",
+   "source": {
+    "line": 105,
+    "column": 3,
+    "end_line": 106,
+    "end_column": 25,
+    "text": "Transfer the prompt KV-cache of R to \"Decode\" through \"KVFabric\""
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.8",
+   "what": "sentence",
+   "text": "Acknowledge completion of the KV-cache transfer",
+   "source": {
+    "line": 107,
+    "column": 3,
+    "end_line": 107,
+    "end_column": 50,
+    "text": "Acknowledge completion of the KV-cache transfer"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.9",
+   "what": "sentence",
+   "text": "Transfer authoritative scheduling ownership atomically",
+   "source": {
+    "line": 108,
+    "column": 3,
+    "end_line": 108,
+    "end_column": 57,
+    "text": "Transfer authoritative scheduling ownership atomically"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.10",
+   "what": "sentence",
+   "text": "Release the source copy after safe handoff",
+   "source": {
+    "line": 109,
+    "column": 3,
+    "end_line": 109,
+    "end_column": 45,
+    "text": "Release the source copy after safe handoff"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.11",
+   "what": "sentence",
+   "text": "Enqueue R in \"DecodeQueue\" using the reserved slot",
+   "source": {
+    "line": 110,
+    "column": 3,
+    "end_line": 110,
+    "end_column": 53,
+    "text": "Enqueue R in \"DecodeQueue\" using the reserved slot"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.12",
+   "what": "sentence",
+   "text": "Schedule R on one worker of \"Decode\"",
+   "source": {
+    "line": 111,
+    "column": 3,
+    "end_line": 111,
+    "end_column": 39,
+    "text": "Schedule R on one worker of \"Decode\""
+   }
+  },
+  {
+   "id": "flow \"Generate\"/repeat.1/unparsed.1",
+   "what": "sentence",
+   "text": "Reserve capacity before each new KV-cache write",
+   "source": {
+    "line": 114,
+    "column": 5,
+    "end_line": 114,
+    "end_column": 52,
+    "text": "Reserve capacity before each new KV-cache write"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/repeat.1/unparsed.2",
+   "what": "sentence",
+   "text": "Generate one output token for R",
+   "source": {
+    "line": 115,
+    "column": 5,
+    "end_line": 115,
+    "end_column": 36,
+    "text": "Generate one output token for R"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/repeat.1/unparsed.3",
+   "what": "sentence",
+   "text": "Extend the KV-cache of R as required by the engine",
+   "source": {
+    "line": 116,
+    "column": 5,
+    "end_line": 116,
+    "end_column": 55,
+    "text": "Extend the KV-cache of R as required by the engine"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/repeat.1/unparsed.4",
+   "what": "sentence",
+   "text": "Stream the output token to the client",
+   "source": {
+    "line": 117,
+    "column": 5,
+    "end_line": 117,
+    "end_column": 42,
+    "text": "Stream the output token to the client"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.13",
+   "what": "sentence",
+   "text": "Complete R",
+   "source": {
+    "line": 119,
+    "column": 3,
+    "end_line": 119,
+    "end_column": 13,
+    "text": "Complete R"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/unparsed.14",
+   "what": "sentence",
+   "text": "Release all resources owned by R",
+   "source": {
+    "line": 120,
+    "column": 3,
+    "end_line": 120,
+    "end_column": 35,
+    "text": "Release all resources owned by R"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/on.1/unparsed.1",
+   "what": "sentence",
+   "text": "Stop scheduling new operations for R",
+   "source": {
+    "line": 123,
+    "column": 5,
+    "end_line": 123,
+    "end_column": 41,
+    "text": "Stop scheduling new operations for R"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/on.1/unparsed.2",
+   "what": "sentence",
+   "text": "Release resources after outstanding operations have completed or been safely aborted",
+   "source": {
+    "line": 124,
+    "column": 5,
+    "end_line": 125,
+    "end_column": 46,
+    "text": "Release resources after outstanding operations have completed or been safely aborted"
+   }
+  },
+  {
+   "id": "concurrency \"Generate\"/unparsed.1",
+   "what": "sentence",
+   "text": "Requests may execute concurrently",
+   "source": {
+    "line": 128,
+    "column": 3,
+    "end_line": 128,
+    "end_column": 36,
+    "text": "Requests may execute concurrently"
+   }
+  },
+  {
+   "id": "concurrency \"Generate\"/unparsed.2",
+   "what": "sentence",
+   "text": "Each GPU executes at most one model batch at a time",
+   "source": {
+    "line": 129,
+    "column": 3,
+    "end_line": 130,
+    "end_column": 16,
+    "text": "Each GPU executes at most one model batch at a time"
+   }
+  },
+  {
+   "id": "concurrency \"Generate\"/unparsed.3",
+   "what": "sentence",
+   "text": "KV-cache allocations may persist between batches",
+   "source": {
+    "line": 131,
+    "column": 3,
+    "end_line": 131,
+    "end_column": 51,
+    "text": "KV-cache allocations may persist between batches"
+   }
+  },
+  {
+   "id": "concurrency \"Generate\"/unparsed.4",
+   "what": "sentence",
+   "text": "Transfers may overlap with model execution",
+   "source": {
+    "line": 132,
+    "column": 3,
+    "end_line": 132,
+    "end_column": 45,
+    "text": "Transfers may overlap with model execution"
+   }
+  },
+  {
+   "id": "termination \"Generate\"/unparsed.1",
+   "what": "sentence",
+   "text": "A request succeeds only on correct delivery of its fixed output length and a successful terminal response by its client deadline",
+   "source": {
+    "line": 135,
+    "column": 3,
+    "end_line": 136,
+    "end_column": 64,
+    "text": "A request succeeds only on correct delivery of its fixed output length and a successful terminal response by its client deadline"
+   }
+  },
+  {
+   "id": "termination \"Generate\"/unparsed.2",
+   "what": "sentence",
+   "text": "The first committed terminal transition wins",
+   "source": {
+    "line": 137,
+    "column": 3,
+    "end_line": 137,
+    "end_column": 47,
+    "text": "The first committed terminal transition wins"
+   }
+  },
+  {
+   "id": "termination \"Generate\"/unparsed.3",
+   "what": "sentence",
+   "text": "Cancellation , delivery error , worker loss and timeout end the request",
+   "source": {
+    "line": 138,
+    "column": 3,
+    "end_line": 138,
+    "end_column": 72,
+    "text": "Cancellation , delivery error , worker loss and timeout end the request"
+   }
+  },
+  {
+   "id": "termination \"Generate\"/unparsed.4",
+   "what": "sentence",
+   "text": "Do not retry client requests or failed transfers",
+   "source": {
+    "line": 139,
+    "column": 3,
+    "end_line": 139,
+    "end_column": 51,
+    "text": "Do not retry client requests or failed transfers"
+   }
+  },
+  {
+   "id": "termination \"Generate\"/unparsed.5",
+   "what": "sentence",
+   "text": "Ignore stale acknowledgments for terminated request generations",
+   "source": {
+    "line": 140,
+    "column": 3,
+    "end_line": 140,
+    "end_column": 66,
+    "text": "Ignore stale acknowledgments for terminated request generations"
+   }
+  },
+  {
+   "id": "termination \"Generate\"/unparsed.6",
+   "what": "sentence",
+   "text": "Drain or safely abort outstanding operations before freeing a block",
+   "source": {
+    "line": 141,
+    "column": 3,
+    "end_line": 141,
+    "end_column": 70,
+    "text": "Drain or safely abort outstanding operations before freeing a block"
+   }
+  },
+  {
+   "id": "termination \"Generate\"/unparsed.7",
+   "what": "sentence",
+   "text": "On accepted cancellation , release exclusive resources within 5 seconds",
+   "source": {
+    "line": 142,
+    "column": 3,
+    "end_line": 142,
+    "end_column": 73,
+    "text": "On accepted cancellation , release exclusive resources within 5 seconds"
+   }
+  },
+  {
+   "id": "scenario \"BatchInterference\"/unparsed.1",
+   "what": "sentence",
+   "text": "Preserve 15 InteractiveTenant requests / second",
+   "source": {
+    "line": 145,
+    "column": 3,
+    "end_line": 145,
+    "end_column": 48,
+    "text": "Preserve 15 InteractiveTenant requests / second"
+   }
+  },
+  {
+   "id": "scenario \"BatchInterference\"/unparsed.2",
+   "what": "sentence",
+   "text": "Increase BatchTenant from 5 to 10 requests / second",
+   "source": {
+    "line": 146,
+    "column": 3,
+    "end_line": 146,
+    "end_column": 52,
+    "text": "Increase BatchTenant from 5 to 10 requests / second"
+   }
+  },
+  {
+   "id": "scenario \"BatchInterference\"/unparsed.3",
+   "what": "sentence",
+   "text": "Keep token lengths , topology and capacity fixed",
+   "source": {
+    "line": 147,
+    "column": 3,
+    "end_line": 147,
+    "end_column": 50,
+    "text": "Keep token lengths , topology and capacity fixed"
+   }
+  },
+  {
+   "id": "scenario \"BatchInterference\"/unparsed.4",
+   "what": "sentence",
+   "text": "Preserve absolute class attainment requirements",
+   "source": {
+    "line": 148,
+    "column": 3,
+    "end_line": 148,
+    "end_column": 50,
+    "text": "Preserve absolute class attainment requirements"
+   }
+  },
+  {
+   "id": "dependency \"KVTransfer\"/unparsed.1",
+   "what": "sentence",
+   "text": "In the failure-free analytical scenario , each admitted request transfers the payload exactly once through \"KVFabric\"",
+   "source": {
+    "line": 181,
+    "column": 3,
+    "end_line": 183,
+    "end_column": 38,
+    "text": "In the failure-free analytical scenario , each admitted request transfers the payload exactly once through \"KVFabric\""
+   }
+  },
+  {
+   "id": "invariant \"KVCacheSafety\"/unparsed.1",
+   "what": "sentence",
+   "text": "Every allocated KV-cache block has a valid owner or a valid shared reference",
+   "source": {
+    "line": 196,
+    "column": 3,
+    "end_line": 197,
+    "end_column": 52,
+    "text": "Every allocated KV-cache block has a valid owner or a valid shared reference"
+   }
+  },
+  {
+   "id": "invariant \"KVCacheSafety\"/unparsed.2",
+   "what": "sentence",
+   "text": "No worker may allocate more KV-cache memory than its configured cache capacity",
+   "source": {
+    "line": 199,
+    "column": 3,
+    "end_line": 200,
+    "end_column": 41,
+    "text": "No worker may allocate more KV-cache memory than its configured cache capacity"
+   }
+  },
+  {
+   "id": "invariant \"PlacementSafety\"/unparsed.1",
+   "what": "sentence",
+   "text": "Every GPU assigned to a worker belongs to an allowed placement domain",
+   "source": {
+    "line": 209,
+    "column": 3,
+    "end_line": 210,
+    "end_column": 45,
+    "text": "Every GPU assigned to a worker belongs to an allowed placement domain"
+   }
+  },
+  {
+   "id": "liveness \"RequestCompletion\"/unparsed.1",
+   "what": "sentence",
+   "text": "Every admitted request eventually completes or enters a terminal state of failure or cancellation , assuming bounded execution steps , eventual resource availability , fair scheduling and enforced deadlines",
+   "source": {
+    "line": 216,
+    "column": 3,
+    "end_line": 220,
+    "end_column": 45,
+    "text": "Every admitted request eventually completes or enters a terminal state of failure or cancellation , assuming bounded execution steps , eventual resource availability , fair scheduling and enforced deadlines"
+   }
+  },
+  {
+   "id": "contract \"CancellationRecovery\"/unparsed.1",
+   "what": "sentence",
+   "text": "Following cancellation of any request , all resources exclusively owned by that request must be released within 5 seconds",
+   "source": {
+    "line": 223,
+    "column": 3,
+    "end_line": 225,
+    "end_column": 40,
+    "text": "Following cancellation of any request , all resources exclusively owned by that request must be released within 5 seconds"
+   }
+  },
+  {
+   "id": "contract \"TenantIsolation\"/unparsed.1",
+   "what": "sentence",
+   "text": "Increasing \"BatchTenant\" load by 100 percent must not increase \"InteractiveTenant\" TTFT p99 by more than 10 percent , in scenario \"BatchInterference\" relative to \"ProductionMix\"",
+   "source": {
+    "line": 228,
+    "column": 3,
+    "end_line": 231,
+    "end_column": 66,
+    "text": "Increasing \"BatchTenant\" load by 100 percent must not increase \"InteractiveTenant\" TTFT p99 by more than 10 percent , in scenario \"BatchInterference\" relative to \"ProductionMix\""
+   }
+  },
+  {
+   "id": "policy \"PrefillAutoscaler\"/unparsed.1",
+   "what": "sentence",
+   "text": "Evaluate every 10 seconds",
+   "source": {
+    "line": 234,
+    "column": 3,
+    "end_line": 234,
+    "end_column": 28,
+    "text": "Evaluate every 10 seconds"
+   }
+  },
+  {
+   "id": "policy \"PrefillAutoscaler\"/unparsed.2",
+   "what": "sentence",
+   "text": "Observe the oldest request age in \"PrefillQueue\"",
+   "source": {
+    "line": 236,
+    "column": 3,
+    "end_line": 236,
+    "end_column": 51,
+    "text": "Observe the oldest request age in \"PrefillQueue\""
+   }
+  },
+  {
+   "id": "policy \"PrefillAutoscaler\"/unparsed.3",
+   "what": "sentence",
+   "text": "Observe the utilization of \"KVFabric\"",
+   "source": {
+    "line": 237,
+    "column": 3,
+    "end_line": 237,
+    "end_column": 40,
+    "text": "Observe the utilization of \"KVFabric\""
+   }
+  },
+  {
+   "id": "policy \"PrefillAutoscaler\"/unparsed.4",
+   "what": "sentence",
+   "text": "If the oldest request age exceeds 200 milliseconds for 3 consecutive evaluations , and network utilization is below 70 percent , request one additional prefill worker",
+   "source": {
+    "line": 239,
+    "column": 3,
+    "end_line": 242,
+    "end_column": 44,
+    "text": "If the oldest request age exceeds 200 milliseconds for 3 consecutive evaluations , and network utilization is below 70 percent , request one additional prefill worker"
+   }
+  },
+  {
+   "id": "policy \"PrefillAutoscaler\"/unparsed.5",
+   "what": "sentence",
+   "text": "Permit at most one pending scale-up action",
+   "source": {
+    "line": 244,
+    "column": 3,
+    "end_line": 244,
+    "end_column": 45,
+    "text": "Permit at most one pending scale-up action"
+   }
+  },
+  {
+   "id": "policy \"PrefillAutoscaler\"/unparsed.6",
+   "what": "sentence",
+   "text": "Permit at most 16 prefill workers , including pending workers",
+   "source": {
+    "line": 245,
+    "column": 3,
+    "end_line": 245,
+    "end_column": 63,
+    "text": "Permit at most 16 prefill workers , including pending workers"
+   }
+  },
+  {
+   "id": "policy \"PrefillAutoscaler\"/unparsed.7",
+   "what": "sentence",
+   "text": "Wait 60 seconds after a completed scale-up before requesting another scale-up",
+   "source": {
+    "line": 246,
+    "column": 3,
+    "end_line": 247,
+    "end_column": 41,
+    "text": "Wait 60 seconds after a completed scale-up before requesting another scale-up"
+   }
+  },
+  {
+   "id": "policy \"PrefillAutoscaler\"/unparsed.8",
+   "what": "sentence",
+   "text": "Pending workers do not contribute to available serving capacity",
+   "source": {
+    "line": 249,
+    "column": 3,
+    "end_line": 250,
+    "end_column": 36,
+    "text": "Pending workers do not contribute to available serving capacity"
+   }
+  },
+  {
+   "id": "contract \"ScalingEfficiency\"/unparsed.1",
+   "what": "sentence",
+   "text": "As the worker count of both pools doubles , sustainable capacity must increase by at least 70 percent",
+   "source": {
+    "line": 253,
+    "column": 3,
+    "end_line": 255,
+    "end_column": 29,
+    "text": "As the worker count of both pools doubles , sustainable capacity must increase by at least 70 percent"
+   }
+  },
+  {
+   "id": "contract \"ScalingEfficiency\"/unparsed.2",
+   "what": "sentence",
+   "text": "Preserve all serving contracts",
+   "source": {
+    "line": 258,
+    "column": 3,
+    "end_line": 258,
+    "end_column": 33,
+    "text": "Preserve all serving contracts"
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.1",
+   "what": "sentence",
+   "text": "Compare the candidate with \"ServingReleaseA\"",
+   "source": {
+    "line": 263,
+    "column": 3,
+    "end_line": 263,
+    "end_column": 47,
+    "text": "Compare the candidate with \"ServingReleaseA\""
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.2",
+   "what": "sentence",
+   "text": "Allow changes only to the inference engine",
+   "source": {
+    "line": 264,
+    "column": 3,
+    "end_line": 264,
+    "end_column": 45,
+    "text": "Allow changes only to the inference engine"
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.3",
+   "what": "sentence",
+   "text": "Allow TTFT p99 to increase by at most 5 percent",
+   "source": {
+    "line": 266,
+    "column": 3,
+    "end_line": 266,
+    "end_column": 50,
+    "text": "Allow TTFT p99 to increase by at most 5 percent"
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.4",
+   "what": "sentence",
+   "text": "Allow ITL p99 to increase by at most 5 percent",
+   "source": {
+    "line": 267,
+    "column": 3,
+    "end_line": 267,
+    "end_column": 49,
+    "text": "Allow ITL p99 to increase by at most 5 percent"
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.5",
+   "what": "sentence",
+   "text": "Allow sustainable capacity to decrease by at most 3 percent",
+   "source": {
+    "line": 268,
+    "column": 3,
+    "end_line": 269,
+    "end_column": 27,
+    "text": "Allow sustainable capacity to decrease by at most 3 percent"
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.6",
+   "what": "sentence",
+   "text": "Allow cost per successful output token to increase by at most 2 percent",
+   "source": {
+    "line": 270,
+    "column": 3,
+    "end_line": 271,
+    "end_column": 39,
+    "text": "Allow cost per successful output token to increase by at most 2 percent"
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.7",
+   "what": "sentence",
+   "text": "Require all absolute serving contracts",
+   "source": {
+    "line": 273,
+    "column": 3,
+    "end_line": 273,
+    "end_column": 41,
+    "text": "Require all absolute serving contracts"
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.8",
+   "what": "sentence",
+   "text": "Require output quality equivalence",
+   "source": {
+    "line": 274,
+    "column": 3,
+    "end_line": 274,
+    "end_column": 37,
+    "text": "Require output quality equivalence"
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.9",
+   "what": "sentence",
+   "text": "Require a 95 percent confidence interval",
+   "source": {
+    "line": 275,
+    "column": 3,
+    "end_line": 275,
+    "end_column": 43,
+    "text": "Require a 95 percent confidence interval"
+   }
+  },
+  {
+   "id": "regression \"ServingReleaseB\"/unparsed.10",
+   "what": "sentence",
+   "text": "Treat inconclusive results as blocking",
+   "source": {
+    "line": 276,
+    "column": 3,
+    "end_line": 276,
+    "end_column": 41,
+    "text": "Treat inconclusive results as blocking"
+   }
+  },
+  {
+   "id": "scenario \"PrefillBurst\"/unparsed.1",
+   "what": "sentence",
+   "text": "Start with the production pools and the ProductionMix class probabilities",
+   "source": {
+    "line": 279,
+    "column": 3,
+    "end_line": 279,
+    "end_column": 76,
+    "text": "Start with the production pools and the ProductionMix class probabilities"
+   }
+  },
+  {
+   "id": "scenario \"PrefillBurst\"/unparsed.2",
+   "what": "sentence",
+   "text": "Offer 20 requests / second for 5 minutes",
+   "source": {
+    "line": 280,
+    "column": 3,
+    "end_line": 280,
+    "end_column": 41,
+    "text": "Offer 20 requests / second for 5 minutes"
+   }
+  },
+  {
+   "id": "scenario \"PrefillBurst\"/unparsed.3",
+   "what": "sentence",
+   "text": "Offer 30 requests / second for 2 minutes",
+   "source": {
+    "line": 281,
+    "column": 3,
+    "end_line": 281,
+    "end_column": 41,
+    "text": "Offer 30 requests / second for 2 minutes"
+   }
+  },
+  {
+   "id": "scenario \"PrefillBurst\"/unparsed.4",
+   "what": "sentence",
+   "text": "Return to 20 requests / second for 23 minutes",
+   "source": {
+    "line": 282,
+    "column": 3,
+    "end_line": 282,
+    "end_column": 46,
+    "text": "Return to 20 requests / second for 23 minutes"
+   }
+  },
+  {
+   "id": "scenario \"PrefillBurst\"/unparsed.5",
+   "what": "sentence",
+   "text": "Preserve output lengths , serving contracts and deadlines",
+   "source": {
+    "line": 283,
+    "column": 3,
+    "end_line": 283,
+    "end_column": 59,
+    "text": "Preserve output lengths , serving contracts and deadlines"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/repeat.1",
+   "what": "header",
+   "text": "Repeat until the stopping condition of R",
+   "source": {
+    "line": 113,
+    "column": 3,
+    "end_line": 113,
+    "end_column": 43,
+    "text": "Repeat until the stopping condition of R"
+   }
+  },
+  {
+   "id": "flow \"Generate\"/on.1",
+   "what": "header",
+   "text": "On cancellation of R",
+   "source": {
+    "line": 122,
+    "column": 3,
+    "end_line": 122,
+    "end_column": 23,
+    "text": "On cancellation of R"
+   }
+  }
+ ]
+}
