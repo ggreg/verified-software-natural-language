@@ -51,12 +51,17 @@ def to_text(found: Derivation) -> str:
     return "\n\n".join("\n".join(_block(found, ident)) for ident in found.derived)
 
 
+def _owner(found: Derivation, ident: str) -> str | None:
+    """The owner of a defined term, by the ID that it has in the whole report."""
+    owner = found.definitions[ident].owner
+    if owner is None or owner.startswith(ABOVE) or not ident.startswith(ABOVE):
+        return owner
+    return ABOVE + owner
+
+
 def _title(found: Derivation, ident: str) -> str:
-    definition = found.definitions[ident]
-    if definition.owner is None:
-        return definition.term
-    prefix = ABOVE if ident.startswith(ABOVE) and not definition.owner.startswith(ABOVE) else ""
-    return f"{definition.term} of {prefix}{definition.owner}"
+    owner, term = _owner(found, ident), found.definitions[ident].term
+    return f"{term} of {owner}" if owner is not None else term
 
 
 def _block(found: Derivation, ident: str) -> list[str]:
@@ -70,6 +75,9 @@ def _block(found: Derivation, ident: str) -> list[str]:
         pad = "  " * depth
         if key in found.definitions:
             where = _line(key, found.definitions[key].source)
+            if isinstance(found.derived[key].value, Gap):  # the reasons are in its own block
+                out.append(f"{pad}{_title(found, key)} has no value: see {where}")
+                return
             for line in _values(_title(found, key), found.derived[key].value):
                 out.append(f"{pad}{line}")
             out.append(f"{pad}  defined on {where}")
@@ -120,7 +128,7 @@ def to_json(found: Derivation) -> dict[str, Any]:
             {
                 "id": ident,
                 "term": found.definitions[ident].term,
-                "owner": found.definitions[ident].owner,
+                "owner": _owner(found, ident),
                 "value": _value(derived.value),
                 **_gap(derived.value),
                 "assumptions": list(derived.assumptions),

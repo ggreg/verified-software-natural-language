@@ -466,7 +466,7 @@ class Evaluator:
 
     @staticmethod
     def input_id(entry: Entry, owner: str) -> str:
-        return f"{owner}/{entry.module}:{entry.id}"
+        return f"{owner}/{entry.module}:{entry.kind}:{entry.id}"
 
     def by_formula(self, entry: Entry, owner: str) -> Result | None:
         """What the formula of a term gives for an owner, whatever the document states."""
