@@ -44,7 +44,7 @@ Each consumer is a separate package that imports `vse.model` and nothing from th
 
 | Package | Milestone | Reads | Produces |
 |---|---|---|---|
-| `vse.derive` | M2 | Definitions, edges, requirements | Derived quantities with derivation chains, `Finding` diagnostics |
+| `vse.derive` (started, #79) | M2 | Definitions, edges, requirements | Derived quantities with derivation chains, `Finding` diagnostics |
 | `vse.ledger`, `vse.agent` | M3 | Requirements, source text | Ledger file, tool interface, change explanations |
 | `vse.backends.quint` | M4 | Steps, transitions, invariants | A Quint model, rendered counterexamples, result records |
 | `vse.monitor`, `vse.stats`, `vse.evidence` | M5 | Measures, requirements, profile | Verdicts from event logs, statistical decisions, result records |
@@ -158,6 +158,8 @@ Each is resolved by the task named, and the answer is written into SPEC.md.
 These are not issues yet. Each epic is broken into issues when the milestone before it exits, because M1 will change the details. The order inside each list is the planned order.
 
 ### M2 — Analytical derivation (epic #9)
+
+Broken into issues #79 to #88 on 2026-12-25. The outline below did not have formulas for vocabulary attributes (#80) or values by request class (#81). The definitions of the example need both.
 
 1. Expression evaluator over Definition nodes with units. Reproduce the unit-only rows of `golden.json`.
 2. Derivation chain: each derived value records formula, inputs, assumptions and source sentences. `vse derive`.

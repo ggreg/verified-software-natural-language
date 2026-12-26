@@ -1,0 +1,242 @@
+"""Values of definitions: SPEC.md section 8, issue #79."""
+
+import json
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from vse.compile import compile_text
+from vse.derive import Gap, Missing, derive
+from vse.units import PERCENT, Quantity, base_unit
+
+ROOT = Path(__file__).parent.parent
+GOLDEN = {
+    v["id"]: v
+    for v in json.loads((ROOT / "conformance" / "golden.json").read_text(encoding="utf-8"))[
+        "values"
+    ]
+}
+IMPORTS = "".join(f'Import "{m}" version "0.4".\n' for m in ("performance", "systems", "inference"))
+WORLD = (
+    IMPORTS
+    + """Model "M":
+  Parameter count is 70,000,000,000.
+  Layer count is 80.
+  Key-value head count is 8.
+  Head dimension is 128.
+Hardware "H":
+  GPU memory capacity is 80 GB.
+Pool "P":
+  Tensor parallelism is 4.
+Resource "Fabric":
+  Sustained payload budget is 40 GiB/second.
+Workload "Mix":
+  Arrival rate is 20 requests/second.
+  Request class "Interactive":
+    Probability is 75 percent.
+    Input length is 2,048 tokens.
+    Output length is 256 tokens.
+  Request class "LongContext":
+    Probability is 25 percent.
+    Input length is 10,240 tokens.
+    Output length is 1,024 tokens.
+"""
+)
+
+
+def compiled(text, path=None):
+    result = compile_text(text, path)
+    assert result.ok, result.diagnostics
+    return result
+
+
+def value(expression, before=""):
+    model = compiled(f"{WORLD}{before}The x share equals {expression}.").model
+    return list(derive(model).values())[-1]
+
+
+# Golden rows that need only units and stated values ------------------------------------------
+
+KV = 'The kv size equals 2 multiplied by layer count of "M" multiplied by key-value head count of '
+KV += '"M" multiplied by head dimension of "M" multiplied by 2 bytes/token.\n'
+PAYLOADS = KV + 'The short payload equals input length of "Interactive" multiplied by kv size.\n'
+PAYLOADS += 'The long payload equals input length of "LongContext" multiplied by kv size.\n'
+PAYLOADS += 'The mean payload equals (probability of "Interactive" multiplied by short payload) '
+PAYLOADS += 'plus (probability of "LongContext" multiplied by long payload).\n'
+
+
+def mix(attribute):
+    parts = (f'(probability of "{c}" multiplied by {attribute} of "{c}")' for c in CLASSES)
+    return " plus ".join(parts)
+
+
+CLASSES = ("Interactive", "LongContext")
+ROWS = {
+    "kv-bytes-per-token": (KV, "kv size", "bytes per token"),
+    "kv-kib-per-token": (KV, "kv size", "KiB per token"),
+    "kv-kib-per-token-per-gpu": (KV, 'kv size divided by tensor parallelism of "P"', "KiB/token"),
+    "weights-gb": ("", 'parameter count of "M" multiplied by 2 bytes', "GB"),
+    "weights-gib": ("", 'parameter count of "M" multiplied by 2 bytes', "GiB"),
+    "gpu-memory-gib": ("", 'GPU memory capacity of "H"', "GiB"),
+    "mean-input": ("", mix("input length"), "prompt tokens"),
+    "mean-output": ("", mix("output length"), "output tokens"),
+    "payload-interactive": (PAYLOADS, "short payload", "GiB"),
+    "payload-longcontext": (PAYLOADS, "long payload", "GiB"),
+    "payload-mean": (PAYLOADS, "mean payload", "GiB"),
+    "demand-reference": (
+        PAYLOADS,
+        'arrival rate of "Mix" multiplied by (mean payload divided by 1 request)',
+        "GiB/second",
+    ),
+    "demand-double-long": (
+        PAYLOADS,
+        "(15 requests/second multiplied by (short payload divided by 1 request)) plus "
+        "(10 requests/second multiplied by (long payload divided by 1 request))",
+        "GiB/second",
+    ),
+    "ceiling": (
+        PAYLOADS,
+        'sustained payload budget of "Fabric" divided by (mean payload divided by 1 request)',
+        "requests/second",
+    ),
+}
+
+
+@pytest.mark.parametrize("ident", ROWS)
+def test_golden_rows(ident):
+    before, expression, unit = ROWS[ident]
+    result = compiled(f"{WORLD}{before}The x share equals {expression}.")
+    found = list(derive(result.model).values())[-1]
+    assert isinstance(found, Quantity), found
+    words = tuple(unit.replace("/", " / ").split())
+    target, used = result.document.vocabulary.registry.parse(words)
+    assert used == len(words)
+    row = GOLDEN[ident]
+    got = found.to(target).value
+    if "round" in row:
+        assert round(float(got), row["round"]) == row["expected"]
+    else:
+        assert got == Fraction(str(row["expected"]))
+
+
+# Expressions -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("9 minus 3 minus 2", "4"),
+        ("9 minus (3 minus 2)", "8"),
+        ("12 divided by 3 divided by 2", "2"),
+        ("1 divided by 3", "1/3"),
+        ("0.1 plus 0.2", "0.3"),
+        ("2 minutes plus 5 seconds", "125 seconds"),
+        ("1 KiB minus 1 KB", "24 bytes"),
+        ("50 percent multiplied by 8 seconds", "4 seconds"),
+        ("50 percent plus 20 percent", "70 percent"),
+        ("50 percent multiplied by 50 percent", "0.25"),
+        ("3 tokens plus 2 prompt tokens", "5 prompt tokens"),
+        ("5 prompt tokens minus 2 tokens", "3 prompt tokens"),
+        ("3 prompt tokens multiplied by 2 bytes/token", "6 bytes"),
+    ],
+)
+def test_values_are_exact(expression, expected):
+    assert str(value(expression)) == expected
+
+
+@pytest.mark.parametrize("expression", [r[1] for r in ROWS.values() if not r[0]] + ["5 percent"])
+def test_a_value_has_the_unit_that_the_compiler_inferred(expression):
+    model = compiled(f"{WORLD}The x share equals {expression}.").model
+    [found] = derive(model).values()
+    [definition] = model.definitions
+    if definition.unit is PERCENT:
+        assert found.unit is PERCENT
+    else:
+        assert base_unit(found.unit.dimension) == definition.unit
+
+
+def test_definitions_use_each_other_in_any_order():
+    text = (
+        "The first share equals second share plus 1.\nThe second share equals third share plus 1.\n"
+    )
+    model = compiled(f"{IMPORTS}{text}The third share equals 5.").model
+    assert [str(v) for v in derive(model).values()] == ["7", "6", "5"]
+
+
+# What has no value -------------------------------------------------------------------------
+
+
+def test_every_missing_input_is_named():
+    found = value("TTFT plus ITL plus TTFT")
+    assert found == Gap((Missing("measure", "TTFT"), Missing("measure", "ITL")))
+    assert "is a measure" in str(found.missing[0])
+
+
+def test_an_attribute_that_nothing_states():
+    found = value('layer count of "N"', 'Model "N":\n  Head dimension is 128.\n')
+    assert found == Gap((Missing("attribute", "layer count", 'model "N"'),))
+    assert str(found.missing[0]) == "nothing states 'layer count' of model \"N\""
+
+
+def test_an_attribute_without_an_owner_is_not_guessed():
+    assert value("layer count") == Gap((Missing("owner", "layer count"),))
+
+
+def test_a_total_needs_its_population():
+    found = value("the mean of TTFT over successful Interactive requests")
+    assert [m.kind for m in found.missing] == ["population", "measure"]
+    assert "Interactive" in found.missing[0].name and "request" in found.missing[0].name
+
+
+def test_a_gap_passes_to_what_depends_on_it():
+    text = "The first share equals TTFT.\nThe second share equals first share plus ITL.\n"
+    found = list(derive(compiled(f"{WORLD}{text}").model).values())
+    assert [m.name for m in found[1].missing] == ["TTFT", "ITL"]
+
+
+def test_a_division_by_zero_is_undefined():
+    assert value("5 divided by (3 minus 3)").undefined == ("a division by zero",)
+    found = value("TTFT divided by 0")
+    assert found.undefined and found.missing
+    assert value("0 divided by 5") == Quantity(0)
+
+
+def test_a_number_cannot_grow_without_end():
+    text = "The s0 share equals 3.\n" + "".join(
+        f"The s{n + 1} share equals s{n} share multiplied by s{n} share.\n" for n in range(60)
+    )
+    found = list(derive(compiled(IMPORTS + text).model).values())
+    assert found[3] == Quantity(3**8)
+    assert found[-1].undefined == ("a number that is too long to compute",)
+
+
+def test_a_long_chain_of_definitions():
+    text = "".join(f"The s{n} share equals s{n + 1} share plus 1.\n" for n in range(1500))
+    found = derive(compiled(f"{IMPORTS}{text}The s1500 share equals 0.").model)
+    assert next(iter(found.values())) == Quantity(1500)
+
+
+# Files -------------------------------------------------------------------------------------
+
+
+def test_a_profile_uses_the_values_of_its_specification(tmp_path):
+    spec = f'System "S".\n{WORLD}The first share equals input length of "Interactive".\n'
+    (tmp_path / "x.vse").write_text(spec, encoding="utf-8")
+    text = 'Profile "P" for "S".\nThe second share equals first share plus '
+    text += 'input length of "LongContext".'
+    found = derive(compiled(text, tmp_path / "x.eval.vse").model)
+    assert {k: str(v) for k, v in found.items()} == {
+        "specification/S6.1": "2,048 prompt tokens",
+        "S6.1": "12,288 prompt tokens",
+    }
+
+
+def test_the_example_says_what_is_missing():
+    path = ROOT / "examples" / "inference-platform.vse"
+    payload, demand = derive(compiled(path.read_text(encoding="utf-8"), path).model).values()
+    assert [(m.kind, m.name) for m in payload.missing] == [
+        ("owner", "input token count"),
+        ("owner", "logical KV-cache bytes per token"),
+    ]
+    assert [m.kind for m in demand.missing] == ["measure", "population", "owner", "owner"]

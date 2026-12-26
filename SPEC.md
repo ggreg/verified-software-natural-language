@@ -470,6 +470,13 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 - The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.
 - The hash covers the content of every vocabulary module that is used. The hash of a profile covers the hash of its specification.
 
+**Derived values.** The compiler computes the value of a Definition from its expression.
+
+- The computation is exact. A value is rounded only when it is shown.
+- An attribute has the value that the document states for the owner in the expression. Without an owner in the expression the compiler does not guess one.
+- An expression has no value when an input is missing. The result names every missing input: a measure, an attribute that nothing states, an attribute without an owner, or the members of a population.
+- A division by zero is undefined. So is a number that is too long to compute.
+
 Changing a definition marks every dependent requirement and result as stale.
 
 Behavioral meaning is a labeled transition system with a monotonic clock, as sketched in `SPEC.html` L1 "Events, histories and state". Safety is a predicate on all reachable states. Bounded response pairs each trigger with a matching event within the bound, matched by entity and generation. The formal definition is written in M4 alongside the first backend.
