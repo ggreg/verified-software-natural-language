@@ -26,7 +26,7 @@ def _dimension(unit: Unit) -> list[list[Any]]:
     return [[base.singular, power] for base, power in unit.dimension]
 
 
-def _quantity(quantity: Quantity) -> dict[str, Any]:
+def quantity_json(quantity: Quantity) -> dict[str, Any]:
     # Text, because many JSON readers round large integers.
     return {
         "numerator": str(quantity.value.numerator),
@@ -40,7 +40,7 @@ def _quantity(quantity: Quantity) -> dict[str, Any]:
 def _value(value: Value) -> dict[str, Any]:
     if value.quantity is None:
         return {"symbol": value.symbol, "provenance": value.provenance}
-    return {"quantity": _quantity(value.quantity), "provenance": value.provenance}
+    return {"quantity": quantity_json(value.quantity), "provenance": value.provenance}
 
 
 def _population(part: Population) -> dict[str, Any]:
@@ -125,7 +125,7 @@ def _expression(part: Expression) -> dict[str, Any]:
     return {part.kind: {"module": part.module, "name": part.name}, "owner": part.owner}
 
 
-def _source(source: Source) -> dict[str, Any]:
+def source_json(source: Source) -> dict[str, Any]:
     span = source.span
     return {
         "line": span.line,
@@ -151,7 +151,7 @@ def _entity(entity: Entity) -> dict[str, Any]:
 
 def to_json(model: Model, sources: bool = True) -> dict[str, Any]:
     def node(body: dict[str, Any], source: Source) -> dict[str, Any]:
-        return {**body, "source": _source(source)} if sources else body
+        return {**body, "source": source_json(source)} if sources else body
 
     above = model.specification
     return {

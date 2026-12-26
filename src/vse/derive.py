@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from vse.formula import Formula, Reference, combine, evaluate
-from vse.model import ABOVE, Definition, Expression, Model, Scope, Total
+from vse.model import ABOVE, Definition, Expression, Model, Scope, Source, Total
 from vse.modules import CLASS, CORE, REQUEST, WORKLOAD, Entry, Vocabulary
 from vse.relations import Population
 from vse.units import Quantity, Registry
@@ -92,6 +92,32 @@ Result = Quantity | ByClass | Gap
 class Derived:
     value: Result
     assumptions: tuple[str, ...] = ()  # what must hold beside what the document states
+    inputs: tuple[str, ...] = ()  # IDs of definitions and of `Input`s that the value comes from
+
+
+@dataclass(frozen=True)
+class Input:
+    """A value of a vocabulary term that a derivation uses, and where it comes from."""
+
+    id: str
+    name: str
+    owner: str
+    value: Result
+    symbol: str | None = None  # what the document states, when that stands for the value
+    formula: str | None = None  # of the vocabulary; else the document states the value
+    assumes: str | None = None
+    inputs: tuple[str, ...] = ()  # of the formula
+    stated: str | None = None  # ID of the sentence
+    source: Source | None = None
+
+
+@dataclass(frozen=True)
+class Derivation:
+    """All derived values of a model with the inputs that they name."""
+
+    derived: dict[str, Derived]
+    definitions: dict[str, Definition]
+    inputs: dict[str, Input]
 
 
 @dataclass(frozen=True)
@@ -112,6 +138,12 @@ def derive(model: Model, vocabulary: Vocabulary) -> dict[str, Derived]:
     return Evaluator(model, vocabulary).run()
 
 
+def derivation(model: Model, vocabulary: Vocabulary) -> Derivation:
+    """The same, with what each value comes from."""
+    evaluator = Evaluator(model, vocabulary)
+    return Derivation(evaluator.run(), evaluator.definitions, evaluator.inputs)
+
+
 class Evaluator:
     def __init__(self, model: Model, vocabulary: Vocabulary) -> None:
         self.vocabulary = vocabulary
@@ -120,10 +152,15 @@ class Evaluator:
         self.blocks: dict[str, tuple[str | None, Scope | None]] = {}  # parent, scope
         self.scopes: dict[str, Scope | None] = {ABOVE: None, "": None}  # of the unnamed block
         self.classes: dict[str, list[str]] = {}  # of each workload
-        self.per_class: dict[tuple[str | None, ...], Result | None] = {}  # see `by_class`
+        # See `by_class`: the values, and the inputs they use.
+        self.per_class: dict[tuple[str | None, ...], tuple[Result | None, tuple[str, ...]]] = {}
+        self.inputs: dict[str, Input] = {}
+        self.trace: dict[str, None] = {}  # the inputs of the value at hand
+        self.traces: dict[str, tuple[str, ...]] = {}  # of each definition
+        self.sources: dict[tuple[str, str, str], tuple[str, Source]] = {}  # as in `stated`
         self.used: dict[str, None] = {}  # the assumptions of the definition at hand
         self.assumptions: dict[str, tuple[str, ...]] = {}
-        self.computed: dict[tuple[str, str, str, str], Result] = {}  # by formula
+        self.computed: dict[tuple[str, str, str, str], Input] = {}  # by formula
         self.definitions: dict[str, Definition] = {}
         self.stated: dict[tuple[str, str, str], Value] = {}  # owner, module, attribute
         self.conditional: set[tuple[str, str, str]] = set()
@@ -150,9 +187,11 @@ class Evaluator:
                 under[entity.id] = (
                     under[entity.parent] or entity.scope is not None or entity.type in CONDITIONAL
                 )
+            sources = {node.id: node.source for node in (*part.attributes, *part.requirements)}
             for ident, known in part.values():
                 key = (prefix + known.owner, known.module, known.name)
                 self.stated[key] = known.value
+                self.sources[key] = prefix + ident, sources[ident]
                 if under.get(ident.rpartition("/")[0] or None, False):
                     self.conditional.add(key)
 
@@ -213,11 +252,20 @@ class Evaluator:
                     pending += needs
                     continue
                 pending.pop()
-                self.used = {}
+                self.used, self.trace = {}, {}
                 self.results[ident] = self.definition(ident)
                 known = not isinstance(self.results[ident], Gap)
                 self.assumptions[ident] = tuple(self.used) if known else ()
-        return {i: Derived(self.results[i], self.assumptions[i]) for i in self.definitions}
+                self.traces[ident] = tuple(self.trace)
+        return {
+            i: Derived(self.results[i], self.assumptions[i], self.traces[i])
+            for i in self.definitions
+        }
+
+    def record(self, given: Input) -> Result:
+        self.inputs[given.id] = given
+        self.trace[given.id] = None
+        return given.value
 
     def needs(self, ident: str) -> list[str]:
         prefix = self.prefix(ident)
@@ -306,6 +354,7 @@ class Evaluator:
             assert part.target is not None
             target = self.reference(at.prefix, part.target)
             self.used.update(dict.fromkeys(self.assumptions[target]))
+            self.trace[target] = None
             found = self.results[target]
             if isinstance(found, ByClass) and at.request_class is not None:
                 own = tuple(v for v in found.values if v[0] == at.request_class)
@@ -351,8 +400,12 @@ class Evaluator:
         """
         key = (at.prefix, at.workload, at.request_class, entry.module, entry.id)
         if key not in self.per_class:
-            self.per_class[key] = self.each_class(entry, at)
-        return self.per_class[key]
+            outer, self.trace = self.trace, {}
+            self.per_class[key] = self.each_class(entry, at), tuple(self.trace)
+            self.trace = outer
+        found, inputs = self.per_class[key]
+        self.trace.update(dict.fromkeys(inputs))
+        return found
 
     def each_class(self, entry: Entry, at: Place) -> Result | None:
         members = self.members(at) or []
@@ -395,16 +448,25 @@ class Evaluator:
         if key in self.conditional:
             return Gap((Missing("condition", entry.id, owner),))
         value = self.stated.get(key)
-        if value is not None and value.quantity is not None:
-            return value.quantity
-        if value is not None and value.symbol is not None:
-            stands_for = self.vocabulary.symbol_quantity(entry, value.symbol)
-            if stands_for is not None:
-                return stands_for
+        if value is not None:
+            symbol = value.symbol
+            quantity = value.quantity
+            if symbol is not None:
+                quantity = self.vocabulary.symbol_quantity(entry, symbol)
+            if quantity is not None:
+                stated, source = self.sources[key]
+                name = self.input_id(entry, owner)
+                return self.record(
+                    Input(name, entry.id, owner, quantity, symbol, stated=stated, source=source)
+                )
         return self.by_formula(entry, owner) or Gap((Missing("attribute", entry.id, owner),))
 
     def holds_under_condition(self, owner: str, entry: Entry) -> bool:
         return (owner, entry.module, entry.id) in self.conditional
+
+    @staticmethod
+    def input_id(entry: Entry, owner: str) -> str:
+        return f"{owner}/{entry.module}:{entry.kind}:{entry.id}"
 
     def by_formula(self, entry: Entry, owner: str) -> Result | None:
         """What the formula of a term gives for an owner, whatever the document states."""
@@ -413,11 +475,15 @@ class Evaluator:
             return None
         key = (owner, entry.module, entry.kind, entry.id)
         if key not in self.computed:
+            outer, self.trace = self.trace, {}
             found = self.formula(formula, entry, owner)
             if isinstance(found, Quantity):  # in the unit that the attribute has
                 found = canonical(Registry().narrow(found, self.vocabulary.value_unit(entry)))
-            self.computed[key] = found
-        return self.computed[key]
+            text, assumes = entry.fields["formula"], entry.fields.get("assumes")
+            name, inputs = self.input_id(entry, owner), tuple(self.trace)
+            self.computed[key] = Input(name, entry.id, owner, found, None, text, assumes, inputs)
+            self.trace = outer
+        return self.record(self.computed[key])
 
     def formula(self, formula: Formula, entry: Entry, owner: str) -> Result:
         def operand(part: Quantity | Reference) -> Result:

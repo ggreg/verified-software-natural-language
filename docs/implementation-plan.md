@@ -44,7 +44,7 @@ Each consumer is a separate package that imports `vse.model` and nothing from th
 
 | Package | Milestone | Reads | Produces |
 |---|---|---|---|
-| `vse.derive` (started, #79, #81), `vse.formula` (built, #80) | M2 | Definitions, edges, requirements | Derived quantities with derivation chains, `Finding` diagnostics |
+| `vse.derive` (started, #79, #81), `vse.chains` (built, #82), `vse.formula` (built, #80) | M2 | Definitions, edges, requirements | Derived quantities with derivation chains, `Finding` diagnostics |
 | `vse.ledger`, `vse.agent` | M3 | Requirements, source text | Ledger file, tool interface, change explanations |
 | `vse.backends.quint` | M4 | Steps, transitions, invariants | A Quint model, rendered counterexamples, result records |
 | `vse.monitor`, `vse.stats`, `vse.evidence` | M5 | Measures, requirements, profile | Verdicts from event logs, statistical decisions, result records |

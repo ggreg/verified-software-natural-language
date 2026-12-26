@@ -7,8 +7,9 @@ import json
 import sys
 from pathlib import Path
 
-from vse import __version__, highlight, layout, serialize
-from vse.compile import compile_text
+from vse import __version__, chains, highlight, layout, serialize
+from vse.compile import Result, compile_text
+from vse.derive import derivation
 from vse.diagnostics import render
 from vse.format import format_text
 
@@ -85,8 +86,8 @@ def _check(files: list[Path], as_json: bool, allow_unsupported: bool = False) ->
     return status
 
 
-def _model(path: Path, only_hash: bool) -> int:
-    """Print the model as JSON. A file with a diagnostic has no model."""
+def _compiled(path: Path) -> Result | int:
+    """A result with a model, or the exit status after the reason is printed."""
     try:
         text = _read(path)
     except (OSError, UnicodeDecodeError) as error:
@@ -97,6 +98,30 @@ def _model(path: Path, only_hash: bool) -> int:
         for diagnostic in result.diagnostics:
             print(render(diagnostic, text, str(path)), file=sys.stderr)
         return 1
+    return result
+
+
+def _derive(path: Path, as_json: bool) -> int:
+    """Print the value of each definition. One without a value is no failure of the file."""
+    result = _compiled(path)
+    if isinstance(result, int):
+        return result
+    assert result.model is not None and result.document is not None
+    found = derivation(result.model, result.document.vocabulary)
+    if as_json:
+        digest = serialize.content_hash(result.model)
+        print(json.dumps({"hash": digest, **chains.to_json(found)}, indent=2))
+    else:
+        print(chains.to_text(found))
+    return 0
+
+
+def _model(path: Path, only_hash: bool) -> int:
+    """Print the model as JSON. A file with a diagnostic has no model."""
+    result = _compiled(path)
+    if isinstance(result, int):
+        return result
+    assert result.model is not None
     digest = serialize.content_hash(result.model)
     if only_hash:
         print(digest)
@@ -153,6 +178,9 @@ def main(argv: list[str] | None = None) -> int:
     model = commands.add_parser("model", help="print the semantic model as JSON")
     model.add_argument("file", type=Path)
     model.add_argument("--hash", action="store_true", help="print only the content hash")
+    values = commands.add_parser("derive", help="print each derived value and what it comes from")
+    values.add_argument("file", type=Path)
+    values.add_argument("--json", action="store_true", help="print the values as JSON")
     form = commands.add_parser("format", help="rewrite files in canonical form")
     form.add_argument("files", nargs="+", type=Path)
     form.add_argument(
@@ -172,6 +200,8 @@ def main(argv: list[str] | None = None) -> int:
         return _check(args.files, args.json, args.allow_unsupported)
     if args.command == "model":
         return _model(args.file, args.hash)
+    if args.command == "derive":
+        return _derive(args.file, args.json)
     if args.command == "format":
         return _format(args.files, args.check)
     if args.command == "highlight":
