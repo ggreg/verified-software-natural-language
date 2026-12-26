@@ -52,7 +52,8 @@ def compiled(text, path=None):
 
 
 def evaluated(result):
-    return derive(result.model, result.document.vocabulary)
+    found = derive(result.model, result.document.vocabulary)
+    return {ident: derived.value for ident, derived in found.items()}
 
 
 def value(expression, before=""):
@@ -226,7 +227,6 @@ def test_an_attribute_without_an_owner_is_that_of_the_only_entity_that_can_have_
     assert value("layer count") == Quantity(80)
     second = 'Model "N":\n  Head dimension is 128.\n'
     assert value("layer count", second) == Gap((Missing("owner", "layer count"),))
-    assert value("input length") == Gap((Missing("owner", "input length"),))
     assert value("runtime reserve per GPU") == Gap((Missing("owner", "runtime reserve per GPU"),))
 
 
@@ -317,13 +317,151 @@ def test_a_missing_input_has_one_name_in_a_profile(tmp_path):
     assert found[1].missing[0].owner == 'specification/resource "Fabric"'
 
 
-def test_the_example_says_what_is_missing():
+# Request classes: issue #81 -------------------------------------------------------------------
+
+ALL_ADMITTED = "Every offered request is admitted."
+SAME_MIX = "Admission does not change the shares of the request classes."
+
+
+def golden(ident):
+    return Fraction(str(GOLDEN[ident]["expected"]))
+
+
+def test_the_payload_and_the_demand_of_the_example():
     path = ROOT / "examples" / "inference-platform.vse"
-    payload, demand = evaluated(compiled(path.read_text(encoding="utf-8"), path)).values()
-    assert [(m.kind, m.name) for m in payload.missing] == [
-        ("owner", "input token count"),
+    text = path.read_text(encoding="utf-8")
+    text += "\nThe mean input equals the mean of input length over offered requests.\n"
+    text += "The mean payload equals the mean of the payload per request over admitted requests.\n"
+    result = compiled(text, path)
+    found = derive(result.model, result.document.vocabulary).values()
+    payload, demand, tokens, mean = found
+    assert {i.split('"')[-2]: q.base / 2**30 for i, q in payload.value.values} == {
+        "Interactive": golden("payload-interactive"),
+        "LongContext": golden("payload-longcontext"),
+    }
+    assert payload.assumptions == ()
+    assert tokens.value.value == golden("mean-input") and tokens.assumptions == ()
+    assert mean.value.base / 2**30 == golden("payload-mean") == Fraction(5, 4)
+    assert mean.assumptions == (SAME_MIX,)
+    assert demand.value.base / 2**30 == golden("demand-reference") == 25
+    assert demand.assumptions == (ALL_ADMITTED, SAME_MIX)
+
+
+def mean(what="input length", over="requests", before=""):
+    return value(f"the mean of {what} over {over}", before)
+
+
+@pytest.mark.parametrize(
+    ("over", "expected"),
+    [
+        ("requests", 4096),
+        ("offered requests", 4096),
+        ("admitted requests", 4096),
+        ("Interactive requests", 2048),
+        ("admitted LongContext requests", 10240),
+        ("Mix requests", 4096),
+    ],
+)
+def test_a_mean_over_a_known_population(over, expected):
+    assert mean(over=over).value == expected
+
+
+@pytest.mark.parametrize("over", ["completed requests", "successful requests", "workers"])
+def test_a_mean_over_another_population_is_not_known(over):
+    assert [m.kind for m in mean(over=over).missing] == ["population"]
+
+
+def test_a_sum_over_requests_needs_their_number():
+    found = value("the sum of input length over requests")
+    assert [m.kind for m in found.missing] == ["population"]
+
+
+def test_only_a_mean_over_several_classes_uses_their_shares():
+    text = "The x share equals the mean of input length over admitted Interactive requests."
+    result = compiled(WORLD + text)
+    [found] = derive(result.model, result.document.vocabulary).values()
+    assert found.assumptions == ()
+
+
+def test_values_of_classes_are_combined_class_by_class():
+    found = value("input length divided by output length")
+    assert [str(q) for _, q in found.values] == [
+        "8 prompt tokens/output token",
+        "10 prompt tokens/output token",
     ]
-    assert [m.kind for m in demand.missing] == ["measure", "population", "owner"]
+    assert mean("(input length divided by output length)").value == Fraction(17, 2)
+    assert mean("layer count").value == 80  # the same for every request
+
+
+def test_one_class_without_a_value():
+    text = 'Workload "Other":\n  Arrival rate is 1 request/second.\n'
+    text += '  Request class "A":\n    Probability is 50 percent.\n    Input length is 5 tokens.\n'
+    text += '  Request class "B":\n    Probability is 50 percent.\n'
+    found = mean(over="Other requests", before=text)
+    assert [(m.kind, m.owner) for m in found.missing] == [
+        ("attribute", 'workload "Other"/request class "B"')
+    ]
+
+
+def test_classes_without_probabilities():
+    world = WORLD.replace("    Probability is 75 percent.\n", "")
+    world = world.replace("    Probability is 25 percent.\n", "")
+    result = compiled(f"{world}The x share equals the mean of input length over requests.")
+    [found] = evaluated(result).values()
+    assert [(m.kind, m.name) for m in found.missing] == [("attribute", "probability")] * 2
+
+
+SECOND = """Workload "Other":
+  Arrival rate is 3 requests/second.
+  Request class "Short":
+    Probability is 100 percent.
+    Input length is 5 tokens.
+"""
+
+
+def test_a_scope_says_which_workload_is_meant():
+    assert value("arrival rate", SECOND) == Gap((Missing("owner", "arrival rate"),))
+    assert value("input length", SECOND) == Gap((Missing("owner", "input length"),))
+    text = f'{WORLD}{SECOND}Contract "C":\n  Applies to "Other".\n'
+    text += "  The aa share equals arrival rate.\n"
+    text += "  The bb share equals the mean of input length over requests.\n"
+    text += 'Contract "D":\n  Applies to "Interactive" in "Mix".\n'
+    text += "  The cc share equals the mean of input length over requests.\n"
+    assert [str(v) for v in evaluated(compiled(text)).values()] == [
+        "3 requests/second",
+        "5 prompt tokens",
+        "2,048 prompt tokens",
+    ]
+
+
+def test_values_of_two_workloads_are_not_combined():
+    text = SECOND + "  The aa share equals input length.\n"
+    text += 'Contract "C":\n  Applies to "Mix".\n  The bb share equals input length.\n'
+    assert value("aa share plus bb share", text).undefined
+    found = mean("aa share", "Mix requests", text)
+    assert [(m.kind, m.owner.split('"')[-2]) for m in found.missing] == [
+        ("class", "Interactive"),
+        ("class", "LongContext"),
+    ]
+
+
+def test_a_measure_has_a_value_only_by_an_assumption():
+    result = compiled(f'{WORLD}The x share equals admitted request rate of "Mix".')
+    [found] = derive(result.model, result.document.vocabulary).values()
+    assert str(found.value) == "20 requests/second" and found.assumptions == (ALL_ADMITTED,)
+    other = value('admitted request rate of "P"')
+    assert other == Gap((Missing("measure", "admitted request rate", 'pool "P"'),))
+    assert [m.kind for m in value("goodput").missing] == ["measure"]
+
+
+def test_assumptions_pass_to_the_definitions_that_use_a_value():
+    text = (
+        "The aa share equals admitted request rate.\nThe bb share equals aa share plus aa share.\n"
+    )
+    text += "The cc share equals aa share plus goodput.\n"
+    result = compiled(WORLD + text)
+    found = list(derive(result.model, result.document.vocabulary).values())
+    assert [f.assumptions for f in found] == [(ALL_ADMITTED,), (ALL_ADMITTED,), ()]
 
 
 # Formulas of vocabulary attributes: issue #80 ------------------------------------------------
@@ -394,3 +532,81 @@ def test_a_profile_does_not_change_the_values_of_its_specification(tmp_path):
     above, own = evaluated(result).values()
     assert above == Gap((Missing("owner", "warmup duration"),))
     assert str(own) in ("60 seconds", "1 minute")
+
+
+LONGER = (
+    SECOND.replace("100 percent", "60 percent")
+    + """  Request class "Long":
+    Probability is 40 percent.
+    Input length is 10 tokens.
+"""
+)
+
+
+@pytest.mark.parametrize(
+    ("over", "expected"),
+    [("Mix requests", 4096), ("admitted Other requests", 7), ("Interactive requests", 2048)],
+)
+@pytest.mark.parametrize("scope", ["", '"Mix"', '"Other"', '"Interactive" in "Mix"'])
+def test_a_named_population_decides_the_workload_of_its_mean(scope, over, expected):
+    text = f"{WORLD}{LONGER}"
+    text += f'Contract "C":\n  Applies to {scope}.\n  ' if scope else ""
+    result = compiled(f"{text}The aa share equals the mean of input length over {over}.")
+    [found] = evaluated(result).values()
+    assert found.value == expected
+
+
+def test_a_measure_of_a_named_workload():
+    assert str(value('admitted request rate of "Other"', LONGER)) == "3 requests/second"
+    assert str(value('admitted request rate of "Mix"', LONGER)) == "20 requests/second"
+
+
+@pytest.mark.parametrize(
+    ("inside", "scope", "length", "rate"),
+    [
+        ("Mix", '"Interactive" in "Mix"', 2048, 20),
+        ("Other", '"Mix"', 4096, 20),
+        ("Other", '"Interactive" in "Mix"', 2048, 20),
+        ("Mix", None, 4096, 20),
+        ("Other", None, 7, 3),
+    ],
+)
+def test_the_nearest_scope_decides(inside, scope, length, rate):
+    block = '  Contract "In":\n' + (f"    Applies to {scope}.\n" if scope else "")
+    block += "    The aa share equals the mean of input length over requests.\n"
+    block += "    The bb share equals arrival rate.\n"
+    text = WORLD + LONGER + block
+    if inside == "Mix":
+        text = WORLD + block + LONGER
+    assert [v.value for v in evaluated(compiled(text)).values()] == [length, rate]
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        'Contract "C":\n  Applies to "Interactive" in "Mix".\n',
+        'Pool "Q":\n',
+        'Resource "R":\n',
+        'Pool "Q":\n  Contract "C":\n  ',
+    ],
+)
+def test_the_rate_of_a_workload_is_not_that_of_a_class_or_a_part(block):
+    result = compiled(f"{WORLD}{block}  The aa share equals admitted request rate.")
+    [found] = evaluated(result).values()
+    assert [m.kind for m in found.missing] == ["measure"]
+
+
+def test_a_class_without_a_workload_has_its_own_values():
+    text = f'{WORLD}Request class "Solo":\n  Input length is 7 tokens.\n'
+    text += "  The aa share equals input length.\n"
+    text += "  The bb share equals the mean of input length over requests.\n"
+    length, average = evaluated(compiled(text)).values()
+    assert [(i, q.value) for i, q in length.values] == [('request class "Solo"', 7)]
+    assert average.value == 7
+
+
+def test_an_attribute_that_the_workload_states_for_its_requests():
+    world = f"{WORLD}  Request deadline is 120 seconds.\n"
+    result = compiled(f"{world}The aa share equals request deadline.")
+    [found] = evaluated(result).values()
+    assert found.base == 120

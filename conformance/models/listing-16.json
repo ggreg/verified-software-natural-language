@@ -1,5 +1,5 @@
 {
- "hash": "4de8700b075982b2c205b85e06f8352937bbc225712de1124cc079251061bba2",
+ "hash": "8cab0fda7c3384b2a1e2fbaafb1c195a863006050866538107b48cf301cd5e0b",
  "schema": "0.1",
  "layer": "specification",
  "name": null,
@@ -14,12 +14,12 @@
   {
    "name": "inference",
    "version": "0.4",
-   "digest": "4a00758df7b912918a8152637c7eaaea66cf81078ffcfc1c4151d8afa2ce8dfc"
+   "digest": "aa650a8585c129ff9417a6fbbafa7f7c6ea25a564e4355c38d067ff0028be510"
   },
   {
    "name": "performance",
    "version": "0.4",
-   "digest": "995c1cc1465c30a86698108c05bd453d6321aecc031166d0af1ea01de2ff0c44"
+   "digest": "96e9cfd48b14d966da9613b88b4e1873d266e3cae968fb4cc196b141b2432334"
   },
   {
    "name": "systems",

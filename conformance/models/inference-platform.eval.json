@@ -1,12 +1,12 @@
 {
- "hash": "26cca4f57fc535f4c99a4d017c491a1af4247c808165f153a1cde589f8987ede",
+ "hash": "eaced5f86fdd45c2e8e343024c4f37e36c3065ce2de00a42e5f59029464c239c",
  "schema": "0.1",
  "layer": "profile",
  "name": "InferenceEvaluation",
  "evaluates": "InferencePlatform",
  "specification": {
   "name": "InferencePlatform",
-  "hash": "841dcab6a93404b1fca0b9a81d0e848748e871e5c2e3675ce540220b6bb5cead"
+  "hash": "1c93e52ffae4cac9a61050fd9153982499f8a90178c8387eb837cb14432e97ab"
  },
  "modules": [
   {
@@ -17,12 +17,12 @@
   {
    "name": "inference",
    "version": "0.4",
-   "digest": "4a00758df7b912918a8152637c7eaaea66cf81078ffcfc1c4151d8afa2ce8dfc"
+   "digest": "aa650a8585c129ff9417a6fbbafa7f7c6ea25a564e4355c38d067ff0028be510"
   },
   {
    "name": "performance",
    "version": "0.4",
-   "digest": "995c1cc1465c30a86698108c05bd453d6321aecc031166d0af1ea01de2ff0c44"
+   "digest": "96e9cfd48b14d966da9613b88b4e1873d266e3cae968fb4cc196b141b2432334"
   },
   {
    "name": "systems",
