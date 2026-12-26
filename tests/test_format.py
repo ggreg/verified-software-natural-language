@@ -76,6 +76,20 @@ def test_the_canonical_form_of_a_number(text, expected):
         assert parse_number(text) == parse_number(expected)
 
 
+def test_a_carriage_return_at_the_end_of_a_note_line_is_dropped():
+    text = "Note:\n  hello\r\r\n  \r\r\n  a\rb\r"
+    assert format_text(text) == "Note:\n  hello\n\n  a\rb\n"
+    assert format_text(format_text(text)) == format_text(text)
+    with pytest.raises(layout.LayoutError, match="empty block"):
+        format_text("Note:\n  \r\r\n")
+
+
+def test_leading_zeros_do_not_make_a_number_long():
+    text = f'{IMPORTS}Flow "F":\n  Hold at most {"0" * 5000}5 requests.\n'
+    before, after = compile_text(text), compile_text(format_text(text))
+    assert before.ok and content_hash(before.model) == content_hash(after.model)
+
+
 def test_nesting_depth_is_unbounded():
     text = "".join(" " * n + "A:\n" for n in range(2000)) + " " * 2000 + "B."
     assert format_text(text).endswith("\n" + " " * 4000 + "B.\n")
@@ -90,13 +104,23 @@ def test_the_examples_are_in_canonical_form(path):
 # Properties ------------------------------------------------------------------------------
 
 
+def note_text(text):
+    """The lines of a note without the indentation they share."""
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    lines = [line if line.strip(" ") else "" for line in lines]
+    while lines and not lines[-1]:
+        lines.pop()
+    margin = min((len(x) - len(x.lstrip(" ")) for x in lines if x), default=0)
+    return [line[margin:] for line in lines]
+
+
 def shape(items):
     """What formatting must keep: the tree, its tokens and the words of notes."""
     return [
         (
             item.kind,
-            [canonical_digits(t.text) if t.kind == "NUMBER" else t.text for t in item.tokens],
-            [line.strip(" ") for line in item.text.split("\n")],
+            [parse_number(t.text) if t.kind == "NUMBER" else t.text for t in item.tokens],
+            note_text(item.text),
             shape(item.children),
         )
         for item in items
@@ -155,12 +179,15 @@ WORDS = ["a", "Pool", "it's", "KV-cache", '"x  y"', '""', '"é. :"', "7", "2048"
 WORDS += ["0010", "99%", "1000.5%", ",", "/", "[", "]", "(", ")"]
 
 
+NOTE_LINES = ["x. ", "  1_000 :", "", '"\\ ', "y\r", " \r", "\rz\r\r"]
+
+
 def random_items(random, depth=0):
     out = []
     for _ in range(random.randint(1, 4)):
         kind = random.choice(("sentence", "sentence", "block", "note"))
         if kind == "note":
-            body = "\n".join(random.choice(("x.", "  1_000 :", "", '"\\ ')) for _ in range(3))
+            body = "\n".join(random.choices(NOTE_LINES, k=3))
             tokens, body = [layout.Token("WORD", "Note", 1, 1)], f"t\n{body}\nt"
             out.append(layout.Item("note", 1, 0, tokens, text=body))
             continue

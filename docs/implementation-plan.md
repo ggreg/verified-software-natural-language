@@ -72,7 +72,7 @@ Each decision is a recommendation. The task that implements it may overturn it w
 - **Unit tests** per stage, one case per spec rule, named after the rule.
 - **Conformance tests** driven by `conformance/`: `forms.json` (#28) says which form each example sentence matches, `reject.json` says which class each bad text gets, `golden.json` holds the calculations, `outcomes.json` holds the verdicts.
 - **Accounting test**: for each example, modeled sentences plus `Unsupported` sentences plus diagnostics equals the item count.
-- **Property tests** for the formatter and the hash, over documents generated from the productions.
+- **Property tests** for the formatter and the hash, over random layouts, and over documents built from the example sentences.
 - **Snapshot tests** for accepted listings. A snapshot changes only in a pull request that says why.
 - **Reject cases come with the rule.** A task that implements a rule adds the reject cases for it to `conformance/reject.json` in the same pull request. A case may carry a `context`: declarations placed before its text, so that it is rejected for the intended reason and not for an unresolved name.
 

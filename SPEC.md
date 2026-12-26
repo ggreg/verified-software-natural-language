@@ -115,7 +115,7 @@ The body of a `Note` block is raw text up to the next line at or left of the hea
 - A number has commas between thousands and no leading zeros: `2,048`. Its decimals stay as written.
 - A blank line stands before and after each block at the top level. Elsewhere the formatter keeps a blank line between two items and reduces several to one. None stands at the start of a block or of the file.
 - Lines end with a line feed. The last line does too.
-- Strings stay as written. The body of a `Note` moves as a whole to two spaces deeper than its header. Its text and its own indentation stay. A line that holds only spaces becomes empty.
+- Strings stay as written. The body of a `Note` moves as a whole to two spaces deeper than its header. Its text and its own indentation stay. A line that holds only spaces becomes empty, and a carriage return at the end of a line is dropped.
 
 Formatting twice equals formatting once, and it does not change the content hash (section 8).
 

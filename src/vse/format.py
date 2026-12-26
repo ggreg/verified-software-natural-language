@@ -2,7 +2,8 @@
 
 The formatter needs only the layout stage, so it also formats a document that has other problems.
 It changes indentation, spacing, blank lines and the form of numbers. It never changes a word, a
-string, the text of a note, the order of items or where a sentence breaks across lines.
+string, the text of a note or the order of items. A line break inside a sentence stays, unless it
+stands where the canonical form has no space.
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ def _item(item: layout.Item, depth: int) -> list[str]:
         lines[-1] += canonical_digits(token.text) if token.kind == "NUMBER" else token.text
         previous = token
     lines[-1] += "." if item.kind == "sentence" else ":"
-    return lines + _note(item.text, STEP * (depth + 1)) if item.kind == "note" else lines
+    return lines + _note(item, STEP * (depth + 1)) if item.kind == "note" else lines
 
 
 def _joined(left: layout.Token, right: layout.Token) -> bool:
@@ -65,8 +66,13 @@ def _joined(left: layout.Token, right: layout.Token) -> bool:
     )
 
 
-def _note(text: str, indent: int) -> list[str]:
+def _note(note: layout.Item, indent: int) -> list[str]:
     """The body of a note, moved as a whole. Its own indentation and spacing stay."""
-    lines = text.split("\n")
+    # A carriage return at the end of a line would become a part of the line ending.
+    lines = [line.rstrip("\r") for line in note.text.split("\n")]
+    while lines and not lines[-1].strip(" "):
+        lines.pop()
+    if not lines:
+        raise layout.LayoutError(note.line, note.tokens[0].column, "empty block")
     margin = min(len(line) - len(line.lstrip(" ")) for line in lines if line.strip(" "))
     return [" " * indent + line[margin:] if line.strip(" ") else "" for line in lines]

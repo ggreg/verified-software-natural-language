@@ -355,7 +355,7 @@ NUMBER_WORDS = {
 def parse_number(text: str) -> Quantity:
     """The value of a NUMBER token (SPEC.md 4.1). `99%` is 99 percent."""
     percent = text.endswith("%")
-    digits = text.removesuffix("%").replace(",", "").replace("_", "")
+    digits = canonical_digits(text).removesuffix("%").replace(",", "")
     return Quantity(Fraction(digits), PERCENT if percent else ONE)
 
 

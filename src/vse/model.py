@@ -337,7 +337,7 @@ class _Builder:
 
     def later(self, node: Node, what: str) -> None:
         ident = self.paths.of(node) if what == "header" else self.sentence_id(node, "unparsed")
-        # Two ways to write one number give one hash, as in the sentences that are modeled.
+        # In the form that the formatter gives them, so that formatting keeps the hash.
         text = " ".join(
             canonical_digits(t.text) if t.kind == "NUMBER" else t.text for t in node.item.tokens
         )
