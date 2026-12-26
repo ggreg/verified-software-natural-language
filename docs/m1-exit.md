@@ -24,7 +24,7 @@ Written 2026-12-25 for issue #42. M1 is the language core ([PLAN.md](../PLAN.md)
 
 - Section 6.4 is new. It gives the productions of the M1 forms and says when a sentence is `Unsupported`.
 - Section 4.4 is new. It gives the canonical form.
-- Section 4.2 says that every layout violation is reported.
+- Section 13 says that every layout violation is reported, and that the later stages wait for a clean layout.
 - Section 14 has corrections 17 to 30. Most are sentences of the examples that no form could read, or two rules that disagreed.
 
 ## Not verified, and known gaps
