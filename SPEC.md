@@ -476,6 +476,11 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 - An attribute has the value that the document states for its owner. When the document states none, the formula of the attribute gives the value (section 9).
 - A stated attribute that has a formula is checked against it. A difference is a `Conflict`. Nothing is compared when the formula has no value, or when the stated value holds only under a condition. Other stated values are not checked yet.
 - An attribute without an owner in the expression is that of the only entity that can have it. When there are several, or none, the value is missing. An expression in a specification does not see the entities of a profile.
+- The workload of an expression is the one around it, or the one in the scope of its block, or the only one there is. An attribute of a workload without an owner is that of this workload.
+- An attribute of a request, or of a request class, has one value for each class of the workload when the expression names no owner. An expression with it is computed for each class. In a block whose scope is one class, only that class counts.
+- `the mean of X over P` weights the value of each class with its probability. P is `requests`, `offered requests` or `admitted requests`, perhaps with the name of a class or a workload. `requests` alone means offered requests. The mean over admitted requests of several classes assumes that admission does not change their shares. Every other population is a missing input. So is the number of members that a sum needs.
+- A measure is not computed, unless its vocabulary entry has a formula with an assumption (section 9). `admitted request rate` is the arrival rate if every offered request is admitted.
+- Each result lists the assumptions that it uses, also those of the definitions it depends on.
 - A value stated in a `Scenario` or `Regression` block, or in a block with a scope, holds only there. No definition uses it until scenarios are evaluated (issue #86).
 - An expression has no value when an input is missing. The result names every missing input: a measure, an attribute that nothing states and no formula gives, an attribute stated only under a condition, an attribute without an owner, or the members of a population.
 - A division by zero is undefined. So is a number that is too long to compute.
@@ -498,7 +503,7 @@ A module declares terms. `Import "inference" version "0.4".` imports one by pinn
 |---|---|---|
 | `type` | `plural`, `is` (a more general type), `count` (its name is also a count unit, section 7) | worker, output token |
 | `attribute` | `of` (the types that have it), and either `value` (a unit or `number`) or `symbols` (the permitted values). With `value` perhaps a `formula`, with `symbols` perhaps `quantities` | layer count, prefix caching |
-| `measure` | `of`, `value` | TTFT, goodput |
+| `measure` | `of`, `value`, and perhaps `formula` with `assumes` | TTFT, goodput |
 | `aggregate` | `plural` | p99 |
 | `verb` | `finite`, `passive`, `past`, `gerund`, `subject` and `object` (types), `objects` (`one` or `many`), `prepositions` (each with the type of its object) | serve, belong to |
 | `event` | `plural`, `of` | cancellation |
@@ -521,7 +526,9 @@ join = { finite = "joins", subject = ["player"], object = ["entity"], definition
 
 **Definitions.** `{player}` in a definition refers to another term by its base form. `{type:request}` adds the kind, which is needed when two kinds share the word. A reference must resolve in the module itself, in `core` or in a module it requires. The terms of a required module are not added to the specification, which imports what it writes.
 
-**Formulas.** An attribute may have a `formula` that computes it from other attributes of the same owner: `formula = "2 * {layer count} * {KV-cache precision} / 1 token"`. It has numbers of at most 1000 digits, each perhaps with a unit, names in braces, `*`, `/`, `+`, `-` and parentheses. `*` and `/` come first, and equal operators apply from left to right. The result is converted to the `value` unit of the attribute. An attribute with `symbols` can stand in a formula when its `quantities` say what each symbol stands for: `quantities = { BF16 = "2 bytes" }`.
+**Formulas.** An attribute may have a `formula` that computes it from other attributes of the same owner: `formula = "2 * {layer count} * {KV-cache precision} / 1 token"`. It has numbers of at most 1000 digits, each perhaps with a unit, names in braces, `*`, `/`, `+`, `-` and parentheses. `*` and `/` come first, and equal operators apply from left to right. The result is converted to the `value` unit of the attribute. An attribute with `symbols` can stand in a formula when its `quantities` say what each symbol stands for: `quantities = { BF16 = "2 bytes" }`. A request has the attributes of its class, so the formula of an attribute of `request` may use them.
+
+A measure may have a `formula` over attributes of the workload. It must then have `assumes`, a sentence that says when the formula holds. The value is analytical and never evidence of what was measured.
 
 **Rejected modules.** These are errors at the `Import` sentence:
 
@@ -530,6 +537,7 @@ join = { finite = "joins", subject = ["player"], object = ["entity"], definition
 - A collision: two imported terms of one class with the same words, or a term that is a function word, a number word, a variable or a core unit. The modules that one module requires may not define the same base form in one kind either. VSE 0.4 has no syntax to qualify a term by its module.
 - A cycle: a definition or a formula that depends on itself, or modules that require each other.
 - A formula that does not parse, divides by the number zero, uses an attribute of another owner, or has another unit than the `value` of its entry. More than 32 formulas that use each other in a row.
+- A measure with a `formula` and no `assumes`, or the reverse.
 - `quantities` that leave out a symbol, or that have several dimensions.
 
 Modules for 0.4:

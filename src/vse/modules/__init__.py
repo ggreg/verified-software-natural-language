@@ -25,6 +25,9 @@ from vse.layout import TOKEN
 from vse.units import NUMBER_WORDS, ONE, PERCENT, Base, Quantity, Registry, Unit, UnitError
 
 SHIPPED = Path(__file__).parent
+# Types with a meaning in the language: (module, base form).
+REQUEST, WORKLOAD = ("core", "request"), ("core", "workload")
+CLASS = ("performance", "class")
 CORE = ("core", "0.4")
 
 
@@ -60,7 +63,13 @@ KINDS: dict[str, dict[str, tuple[type, bool]]] = {
         "formula": (str, False),
         "quantities": (dict, False),
     },
-    "measure": {"of": (list, True), "value": (str, True), "plural": (str, False)},
+    "measure": {
+        "of": (list, True),
+        "value": (str, True),
+        "plural": (str, False),
+        "formula": (str, False),
+        "assumes": (str, False),
+    },
     "aggregate": {"plural": (str, False)},
     "verb": {
         "finite": (str, True),
@@ -226,6 +235,8 @@ def _entry(module: str, kind: str, ident: str, raw: object) -> Entry:
             raise InvalidModule(f"{where}: '{name}' is empty")
     if kind == "attribute" and ("value" in raw) == ("symbols" in raw):
         raise InvalidModule(f"{where} needs either 'value' or 'symbols'")
+    if kind == "measure" and ("formula" in raw) != ("assumes" in raw):
+        raise InvalidModule(f"{where} needs both 'formula' and 'assumes', or neither")
     if "formula" in raw and "value" not in raw:
         raise InvalidModule(f"{where} has a 'formula' but no 'value'")
     if "quantities" in raw and set(raw["quantities"]) != set(raw.get("symbols", ())):
@@ -354,7 +365,7 @@ class Vocabulary:
         self.registry = self._registry(self.imported)
         self._value_units: dict[tuple[str, str], Unit] = {}
         self._check_values()
-        self._formulas: dict[tuple[str, str], formula.Formula] = {}
+        self._formulas: dict[tuple[str, str, str], formula.Formula] = {}
         self._quantities: dict[tuple[str, str], dict[str, Quantity]] = {}
         self._check_formulas()
         self.longest = max(len(words) for words in self.terms)
@@ -589,7 +600,7 @@ class Vocabulary:
                     raise InvalidModule(f"{entry}: {error}") from None
 
     def formula(self, entry: Entry) -> formula.Formula | None:
-        return self._formulas.get((entry.module, entry.id))
+        return self._formulas.get((entry.module, entry.kind, entry.id))
 
     def symbol_quantity(self, entry: Entry, symbol: str) -> Quantity | None:
         """What a symbol stands for in a formula: BF16 is 2 bytes."""
@@ -614,15 +625,16 @@ class Vocabulary:
                         if len({(u.dimension, u is PERCENT) for u in units}) > 1:
                             raise formula.FormulaError("'quantities' have several dimensions")
                     if "formula" in entry.fields:
-                        self._formulas[key] = formula.parse(entry.fields["formula"], registry)
+                        parsed = formula.parse(entry.fields["formula"], registry)
+                        self._formulas[(entry.module, entry.kind, entry.id)] = parsed
                         found.append(entry)
                 except formula.FormulaError as error:
                     raise InvalidModule(f"{entry}: {error}") from None
-        depths: dict[tuple[str, str], int] = {}
+        depths: dict[tuple[str, str, str], int] = {}
         for entry in found:
             try:
                 unit = formula.unit_of(
-                    self._formulas[(entry.module, entry.id)],
+                    self._formulas[(entry.module, entry.kind, entry.id)],
                     lambda name, entry=entry: self._input_unit(entry, name),
                 )
                 wanted = self.value_unit(entry)
@@ -633,9 +645,14 @@ class Vocabulary:
 
     def _input_unit(self, entry: Entry, name: str) -> Unit:
         used = self.resolve(entry.module, name, "attribute")
-        for ident in entry.fields["of"]:
-            if not self.accepts(used, "of", self.resolve(entry.module, ident, "type")):
-                raise formula.FormulaError(f"'{name}' is not an attribute of {ident}")
+        # The formula of a measure uses attributes of the workload.
+        owners = self.owner_types(entry)
+        if entry.kind == "measure":
+            owners = [self.resolve(CORE[0], WORKLOAD[1], "type")]
+        for owner in owners:
+            of_class = (owner.module, owner.id) == REQUEST and self.describes_class(used)
+            if not of_class and not self.accepts(used, "of", owner):
+                raise formula.FormulaError(f"'{name}' is not an attribute of {owner.id}")
         if "value" in used.fields:
             return self.value_unit(used)
         quantities = self._quantities.get((used.module, used.id))
@@ -643,9 +660,17 @@ class Vocabulary:
             raise formula.FormulaError(f"the symbols of '{name}' have no 'quantities'")
         return next(iter(quantities.values())).unit
 
-    def _formula_depth(self, entry: Entry, above: int, depths: dict[tuple[str, str], int]) -> int:
+    def owner_types(self, entry: Entry) -> list[Entry]:
+        return [self.resolve(entry.module, i, "type") for i in entry.fields["of"]]
+
+    def describes_class(self, attribute: Entry) -> bool:
+        """Whether a class of requests can have the attribute. Then each of its requests has it."""
+        types = self.owner_types(attribute)
+        return any((t.module, t.id) == CLASS for own in types for t in (own, *self.ancestors(own)))
+
+    def _formula_depth(self, entry: Entry, above: int, depths: dict[tuple, int]) -> int:
         """How many formulas use each other in a row. There are no cycles at this point."""
-        key = (entry.module, entry.id)
+        key = (entry.module, entry.kind, entry.id)
         if key not in depths:
             names = formula.references(entry.fields.get("formula", ""))
             if above > DEEPEST:

@@ -21,7 +21,7 @@ from vse.definitions import Definitions, Draft
 from vse.diagnostics import Diagnostic, Span
 from vse.document import HANDLERS, PROFILE, Document, Node, span_of
 from vse.force import DECLARATION, LATER, OBLIGATION, force
-from vse.modules import Module, Vocabulary
+from vse.modules import CLASS, WORKLOAD, Module, Vocabulary
 from vse.names import Declaration, Names
 from vse.relations import Block, Population, Problem, Reader, Statement, population
 from vse.thresholds import Attainment, Place, Stop, Threshold, Under
@@ -29,9 +29,8 @@ from vse.thresholds import Reader as Limits
 from vse.units import Unit, canonical_digits
 from vse.values import Operand, Value, canonical
 
-# Types with a meaning in the language: (module, base form).
-WORKLOAD, SCENARIO = ("core", "workload"), ("core", "scenario")
-CLASS = ("performance", "class")
+# A type with a meaning in the language: (module, base form).
+SCENARIO = ("core", "scenario")
 
 
 @dataclass(frozen=True)

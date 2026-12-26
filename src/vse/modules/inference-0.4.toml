@@ -53,7 +53,7 @@ architecture = { of = ["model"], symbols = ["DecoderOnlyTransformer"], definitio
 "weight shard per GPU" = { of = ["placement"], value = "bytes", definition = "The bytes of {model weights} that one GPU holds." }
 "KV-cache arena per GPU" = { of = ["placement"], value = "bytes", definition = "The bytes that one GPU sets aside for {KV-cache memory}." }
 "KV head sharding" = { of = ["placement"], symbols = ["EvenWithoutReplication", "Replicated"], definition = "How the key-value heads are divided over the GPUs of a {worker}." }
-"input token count" = { of = ["request"], value = "prompt tokens/request", definition = "The {input length} of one request, stated per request so that a request rate multiplied by it gives a token rate." }
+"input token count" = { of = ["request"], value = "prompt tokens/request", formula = "{input length} / 1 request", definition = "The {input length} of one request, stated per request so that a request rate multiplied by it gives a token rate." }
 "logical KV-cache bytes per token" = { of = ["model"], value = "bytes/token", formula = "2 * {layer count} * {key-value head count} * {head dimension} * {KV-cache precision} / 1 token", definition = "2 × {layer count} × {key-value head count} × {head dimension} × bytes of one value in {KV-cache precision}. Logical bytes, not memory use." }
 "cache capacity" = { of = ["worker"], value = "bytes", definition = "The {KV-cache memory} that a {worker} may allocate." }
 "worker count" = { plural = "worker counts", aliases = ["worker-count"], of = ["pool"], value = "workers", definition = "How many workers a {pool} has." }

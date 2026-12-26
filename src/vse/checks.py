@@ -9,8 +9,8 @@ from __future__ import annotations
 from vse.derive import Evaluator
 from vse.diagnostics import Diagnostic
 from vse.formula import references
-from vse.model import CLASS, WORKLOAD, Entity, Model
-from vse.modules import Vocabulary
+from vse.model import Entity, Model
+from vse.modules import CLASS, WORKLOAD, Vocabulary
 from vse.units import Quantity, format_number
 
 

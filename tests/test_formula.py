@@ -106,6 +106,20 @@ def test_a_module_with_a_wrong_formula_is_rejected(tmp_path, text, message):
         load(tmp_path, text)
 
 
+def test_the_formula_of_a_measure_says_what_it_assumes(tmp_path):
+    def measure(more):
+        text = 'load = { of = ["workload"], value = "bytes", definition = "It." }\n[measure]\n'
+        text += f'cost = {{ of = ["box"], value = "bytes", {more} definition = "It." }}'
+        return load(tmp_path, entry("size") + text)
+
+    measure('formula = "2 * {load}", assumes = "Nothing is lost.",')
+    for more in ('formula = "{load}",', 'assumes = "Nothing is lost.",'):
+        with pytest.raises(InvalidModule, match="or neither"):
+            measure(more)
+    with pytest.raises(InvalidModule, match="not an attribute of workload"):
+        measure('formula = "{size}", assumes = "Nothing is lost.",')
+
+
 def test_formulas_that_use_each_other(tmp_path):
     with pytest.raises(Cycle):
         load(tmp_path, entry("one", formula="{two}") + entry("two", formula="{one}"))
@@ -162,6 +176,7 @@ def test_a_formula_gives_the_declared_unit(path, name, expected):
     result = compile_text(f'{BOX}The x share equals {name} of "B".\n', path)
     assert result.ok, result.diagnostics
     [found] = derive(result.model, result.document.vocabulary).values()
+    found = found.value
     assert str(found) == expected
     [definition] = result.model.definitions
     if definition.unit is PERCENT:

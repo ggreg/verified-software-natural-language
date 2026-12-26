@@ -55,7 +55,7 @@ throughput = { of = ["entity"], value = "requests/second", definition = "Complet
 goodput = { of = ["entity"], value = "requests/second", definition = "Successful completions that meet every objective of their own request, for each second." }
 utilization = { of = ["resource"], value = "percent", definition = "The part of a {resource} in use divided by the part that could be used, averaged over a stated time." }
 "network utilization" = { of = ["resource"], value = "percent", definition = "Payload bytes carried in the preceding interval, divided by its length and the configured budget." }
-"admitted request rate" = { of = ["entity"], value = "requests/second", definition = "Requests that the system accepts for each second." }
+"admitted request rate" = { of = ["entity"], value = "requests/second", formula = "{arrival rate}", assumes = "Every offered request is admitted.", definition = "Requests that the system accepts for each second." }
 "sustainable capacity" = { of = ["entity"], value = "requests/second", definition = "The highest offered rate at which every contract holds and the {queue stability criterion} is met." }
 "available serving capacity" = { of = ["entity"], value = "requests/second", definition = "The rate that the parts able to take work now could serve." }
 attainment = { aliases = ["class attainment"], of = ["class"], value = "percent", definition = "The share of offers that meet every condition together." }
