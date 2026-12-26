@@ -15,7 +15,7 @@ The project succeeds at M5 if all four hold:
 
 ## Status
 
-Updated 2026-12-15. M0 is open and waits on people. M1 has started.
+Updated 2026-12-25. M0 is open and waits on people. The exit conditions of M1 pass. Its rules stay Provisional until M0 exits (issue #78). See the [M1 exit report](docs/m1-exit.md).
 
 | M0 deliverable | State |
 |---|---|
@@ -31,7 +31,7 @@ Updated 2026-12-15. M0 is open and waits on people. M1 has started.
 
 M0 cannot exit until the reading test has been run and the owner has decided Q1 to Q8.
 
-M1 is broken into tasks #28 to #42. Done so far: #29 (diagnostics and `vse check`), #30 (quantities and units), #28 (productions and the expected form of every example sentence), #31 (vocabulary modules), #32 (document structure), #33 (names and terms), #34 (parser, S1 and S16), #35 (model, hash and `vse model`), #36 (definitions), #37 (relations and state constraints), #38 (thresholds and attainment), #39 (force and rejected words), #40 (`Unsupported` for later forms), #41 (formatter and `vse format`), #46 (every layout violation is reported). The architecture, the design decisions and the task order are in [docs/implementation-plan.md](docs/implementation-plan.md). M1 tasks start before M0 exits, for the reason given in section 5 of that file. No M1 sentence form is marked Frozen until the reading test has run.
+M1 was broken into tasks #28 to #42, and #46. Done: #29 (diagnostics and `vse check`), #30 (quantities and units), #28 (productions and the expected form of every example sentence), #31 (vocabulary modules), #32 (document structure), #33 (names and terms), #34 (parser, S1 and S16), #35 (model, hash and `vse model`), #36 (definitions), #37 (relations and state constraints), #38 (thresholds and attainment), #39 (force and rejected words), #40 (`Unsupported` for later forms), #41 (formatter and `vse format`), #46 (every layout violation is reported), #42 (accept corpus and exit report). The architecture, the design decisions and the task order are in [docs/implementation-plan.md](docs/implementation-plan.md). M1 tasks start before M0 exits, for the reason given in section 5 of that file. No M1 sentence form is marked Frozen until the reading test has run.
 
 ## 2. What changed from the original roadmap
 
@@ -211,7 +211,7 @@ SPEC.html            design proposal (unchanged)
 SPEC.md              language definition
 PLAN.md              this plan
 examples/            reference specification and profile
-conformance/         listings/, manifest.json, reject.json, golden.json (M0); accept files with model snapshots (M1)
+conformance/         listings/, manifest.json, reject.json, golden.json (M0); models/ of the accepted documents (M1)
 src/vse/             compiler and backends                           (M1 onward)
 src/vse/modules/     core, performance, systems, inference           (M1)
 tests/

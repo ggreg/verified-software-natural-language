@@ -604,7 +604,7 @@ The reference protocol for the inference example is `SPEC.html` L3. It is one pr
 
 ## 13. Diagnostics and conformance
 
-Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, `terms.json` gives the term classes of words from the 0.4 modules, and `golden.json` holds the reference calculations. The field `checked_by` of a reject case says which compiler stage decides it. The cases of sentence forms wait for their milestone. Accept files with model snapshots are added in M1.
+Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, `terms.json` gives the term classes of words from the 0.4 modules, and `golden.json` holds the reference calculations. The field `checked_by` of a reject case says which compiler stage decides it. The cases of sentence forms wait for their milestone. `manifest.json` also lists the accepted documents, and `models/` holds the model of each.
 
 | Class | Condition | Example |
 |---|---|---|

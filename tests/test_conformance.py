@@ -19,6 +19,7 @@ REJECT = json.loads((CORPUS / "reject.json").read_text(encoding="utf-8"))["cases
 GOLDEN = json.loads((CORPUS / "golden.json").read_text(encoding="utf-8"))["values"]
 CLASSES = {"NoParse", "Ambiguous", "Incomplete", "TypeError", "Conflict", "Finding", "Unsupported"}
 MILESTONES = {"M1", "M2", "M3", "M4", "M5"}
+DECIDED = {"M1"}  # milestones whose listings are accepted or rejected
 
 
 def test_listings_match_spec_html():
@@ -45,9 +46,12 @@ def test_listing(entry):
             layout.parse(text)
         return
     if entry["status"] == "reject":
-        assert entry["class"] in CLASSES and "error" in entry["layout"]
+        assert entry["class"] in CLASSES
+        assert "error" in entry["layout"] or entry["decided_in"] in DECIDED
+    elif entry["status"] == "accept":
+        assert entry["decided_in"] in DECIDED
     else:
-        assert entry["status"] == "provisional" and entry["decided_in"] in MILESTONES
+        assert entry["status"] == "provisional" and entry["decided_in"] in MILESTONES - DECIDED
     expected = entry["layout"]
     if "items" in expected:
         assert layout.count(layout.parse(text)) == expected["items"]
@@ -57,6 +61,7 @@ def test_listing(entry):
         error = expected["error"]
         assert (caught.value.line, caught.value.column) == (error["line"], error["column"])
         assert error["message"] in caught.value.message
+        assert {d.cls for d in compile_text(text).diagnostics} == {entry["class"]}
 
 
 def test_reject_case_ids_are_unique_and_classes_known():
@@ -79,6 +84,7 @@ def test_reject_case(case):
         with pytest.raises(layout.LayoutError) as caught:
             layout.parse(case["text"])
         assert case["message"] in caught.value.message
+        assert {d.cls for d in compile_text(case["text"]).diagnostics} == {case["class"]}
         return
     result = compile_text(case.get("context", "") + "\n" + case["text"])
     found = result.diagnostics

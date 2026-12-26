@@ -1,5 +1,5 @@
 {
- "about": "The sentence form that each item of the example files is expected to match (SPEC.md 5.2, 6.3 and 6.4), written by hand before any parser existed. \"form\" is root, import, header, declaration, note or S1 to S16. \"milestone\" is the PLAN.md milestone whose compiler models the item; before that it is reported as Unsupported. A null form means the production is not written yet, and \"shape\" says what the sentence is. \"line\" and \"text\" tie each entry to the file; a test fails when they drift. \"listings\" predicts what M1 reports for the listings of SPEC.html that manifest.json says M1 decides; issue #42 confirms or corrects each. A listing is checked with its \"context\" placed before it, and with the three 0.4 modules imported when it has no Import of its own.",
+ "about": "The sentence form that each item of the example files is expected to match (SPEC.md 5.2, 6.3 and 6.4), written by hand before any parser existed. \"form\" is root, import, header, declaration, note or S1 to S16. \"milestone\" is the PLAN.md milestone whose compiler models the item; before that it is reported as Unsupported. A null form means the production is not written yet, and \"shape\" says what the sentence is. \"line\" and \"text\" tie each entry to the file; a test fails when they drift. \"listings\" gives what M1 reports for the listings of SPEC.html that manifest.json says M1 decides. It was predicted before the parser existed. Issue #42 confirmed four and corrected listing 04. A listing is checked with its \"context\" placed before it, and with the three 0.4 modules imported when it has no Import of its own.",
  "files": {
   "examples/inference-platform.vse": [
    {
@@ -1467,8 +1467,8 @@
   },
   "listings/04.txt": {
    "expect": "reject",
-   "class": "NoParse",
-   "because": "\"mean payload per request\" is not an operand of an S6 expression (correction 22).",
+   "class": "Incomplete",
+   "because": "Contract \"NetworkCapacity\" states no workload (correction 6). \"mean payload per request\" (correction 22) is not an operand of S6, but it stands in a Dependency block, whose forms come in M2, so its sentence is Unsupported and not NoParse (issue #74).",
    "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nResource \"KVFabric\":\n  Sustained payload budget is 40 GiB/second."
   },
   "listings/16.txt": {

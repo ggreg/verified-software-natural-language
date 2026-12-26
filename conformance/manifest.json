@@ -1,5 +1,19 @@
 {
-  "about": "Conformance corpus for VSE 0.4. \"listings\" are the code listings of SPEC.html, extracted unchanged by scripts/harvest_corpus.py. status: \"provisional\" means no compiler has judged the sentences yet, and \"decided_in\" names the PLAN.md milestone that freezes the last sentence form or block kind the listing needs, at which point it becomes accept or reject. \"reject\" with a \"class\" is already decided. \"layout\" is what vse.layout must report today.",
+  "about": "Conformance corpus for VSE 0.4. \"listings\" are the code listings of SPEC.html, extracted unchanged by scripts/harvest_corpus.py. status: \"provisional\" means no compiler has judged the sentences yet, and \"decided_in\" names the PLAN.md milestone that freezes the last sentence form or block kind the listing needs, at which point it becomes accept or reject. \"accept\" and \"reject\" are decided; a rejected listing has the \"class\" of its diagnostics, and a listing with \"decided_in\" is compiled after the context that forms.json gives it. \"layout\" is what vse.layout must report today. \"accept\" lists every document that has a model, with the snapshot of that model. scripts/snapshot_models.py writes the snapshots.",
+  "accept": [
+    {
+      "file": "listings/16.txt",
+      "model": "models/listing-16.json"
+    },
+    {
+      "file": "../examples/inference-platform.vse",
+      "model": "models/inference-platform.json"
+    },
+    {
+      "file": "../examples/inference-platform.eval.vse",
+      "model": "models/inference-platform.eval.json"
+    }
+  ],
   "listings": [
     {
       "file": "listings/00.txt",
@@ -8,9 +22,10 @@
       "layout": {
         "items": 30
       },
-      "status": "provisional",
+      "status": "reject",
       "decided_in": "M1",
-      "note": "Contains \"GB means 1_000_000_000 bytes.\" (SPEC.md section 14, correction 2)."
+      "note": "Contains \"GB means 1_000_000_000 bytes.\" (SPEC.md section 14, correction 2).",
+      "class": "NoParse"
     },
     {
       "file": "listings/01.txt",
@@ -30,9 +45,10 @@
       "layout": {
         "items": 17
       },
-      "status": "provisional",
+      "status": "reject",
       "decided_in": "M1",
-      "note": "Warmup and measurement durations belong to the profile (correction 4)."
+      "note": "Warmup and measurement durations belong to the profile (correction 4).",
+      "class": "TypeError"
     },
     {
       "file": "listings/03.txt",
@@ -41,9 +57,10 @@
       "layout": {
         "items": 9
       },
-      "status": "provisional",
+      "status": "reject",
       "decided_in": "M1",
-      "note": "\"ResourceEfficiency\" names no workload (correction 6)."
+      "note": "\"ResourceEfficiency\" names no workload (correction 6).",
+      "class": "Incomplete"
     },
     {
       "file": "listings/04.txt",
@@ -52,8 +69,10 @@
       "layout": {
         "items": 6
       },
-      "status": "provisional",
-      "decided_in": "M1"
+      "status": "reject",
+      "decided_in": "M1",
+      "class": "Incomplete",
+      "note": "Contract \"NetworkCapacity\" names no workload (correction 6). \"mean payload per request\" (correction 22) is in a Dependency block, so M1 reports its sentence as Unsupported (issue #74). M2 adds the forms of that block and will revise this entry."
     },
     {
       "file": "listings/05.txt",
@@ -158,7 +177,7 @@
       "layout": {
         "items": 3
       },
-      "status": "provisional",
+      "status": "accept",
       "decided_in": "M1"
     },
     {
