@@ -29,6 +29,7 @@ TOKEN = re.compile(
 
 
 NO_SPACE = "a period must be followed by a space"
+UNTERMINATED = "unterminated string"
 
 
 class LayoutError(Exception):
@@ -89,7 +90,7 @@ def scan_line(line: str, number: int) -> tuple[list[Token], list[LayoutError]]:
             continue
         if kind == "BAD":
             if text == '"':
-                errors.append(LayoutError(number, column, "unterminated string"))
+                errors.append(LayoutError(number, column, UNTERMINATED))
                 # The string hides the rest of the line. Its last character may end the item.
                 rest = line.rstrip(" ")
                 if rest[-1] in ".:":
@@ -130,6 +131,10 @@ class _Reader:
         self.items: list[Item] = []
         self.current: Item | None = None
         self.errors: list[LayoutError] = []
+        # About the last line that was read:
+        self.damaged = False  # it has a violation of its own
+        self.cut = False  # a violation at its end may hide the terminator
+        self.open_string = False  # a string of the current item has no end yet
 
     def report(self, line: int, column: int, message: str, length: int = 1) -> None:
         self.errors.append(LayoutError(line, column, message, length))
@@ -156,18 +161,32 @@ class _Reader:
 
     def unended(self, line: int, message: str) -> None:
         start = self.current.line
-        # A period without a space after it may have been the terminator. It is reported.
-        if not any(e.line >= start and e.message == NO_SPACE for e in self.errors):
+        if not self.cut:
             self.report(line, 1, message.format(start))
         self.end(broken=True)
 
     def line(self, line: str, number: int) -> None:
         tokens, errors = scan_line(line, number)
+        self.damaged = bool(errors)
+        self.cut = bool(errors) and (
+            not tokens
+            or errors[-1].column > tokens[-1].column
+            or (errors[-1].column == tokens[-1].column and errors[-1].message == NO_SPACE)
+        )
+        opened = bool(errors) and errors[-1].message == UNTERMINATED
+        if opened and self.open_string and self.current is not None:
+            errors.pop()  # the other end of a string that spans lines, which is reported
+            self.current.broken = True
+            opened = False
+        elif self.current is None:
+            self.open_string = False
         self.errors += errors
         wrong = [e.column for e in errors]  # each belongs to the item of the token after it
         for position, token in enumerate(tokens):
             if self.current is None:
-                self.start(token, position == 0, "\t" in line[: token.column - 1])
+                self.open_string = False
+                hidden = wrong[:1] == [token.column - 1] and line[token.column - 2] != "\t"
+                self.start(token, position == 0, "\t" in line[: token.column - 1], hidden)
             while wrong and wrong[0] <= token.column:
                 wrong.pop(0)
                 self.current.broken = True
@@ -180,8 +199,10 @@ class _Reader:
                 self.current.tokens.append(token)
         if wrong and self.current is not None:
             self.current.broken = True
+        self.open_string = self.open_string or opened
 
-    def start(self, token: Token, first_on_line: bool, after_tab: bool) -> None:
+    def start(self, token: Token, first_on_line: bool, after_tab: bool, hidden: bool) -> None:
+        """Begin an item. `hidden` says that a wrong character stands right before the token."""
         previous = self.items[-1] if self.items else None
         # Only an item can stand before this token on its line, unless a violation hides it.
         indent = token.column - 1 if first_on_line or previous is None else previous.indent
@@ -197,8 +218,9 @@ class _Reader:
                 return
             if not first_on_line:
                 previous.broken = True  # both are parts of one sentence
-        message = "the first word of an item is capitalized"
-        self.report(token.line, token.column, message, len(token.text))
+        if not hidden:
+            message = "the first word of an item is capitalized"
+            self.report(token.line, token.column, message, len(token.text))
         self.current.broken = True
 
     def period(self, token: Token) -> None:
@@ -219,6 +241,8 @@ class _Reader:
             message = "a colon may only end a block header line"
         elif not item.tokens:
             message = "empty block header"
+        elif item.line != token.line and self.open_string:
+            item.broken = True  # the string that spans lines is reported
         elif item.line != token.line:
             message = "a block header must fit on one line"
         if message is not None:
@@ -239,8 +263,7 @@ class _Reader:
             return
         before = Item("sentence", item.line, item.indent, item.tokens[: -len(last)], broken=True)
         self.items.append(before)
-        damaged = any(e.line == colon.line for e in self.errors[:-1])
-        self.current = Item("block", colon.line, last[0].column - 1, last, broken=damaged)
+        self.current = Item("block", colon.line, last[0].column - 1, last, broken=self.damaged)
 
     def note(self, header: Item) -> None:
         header.kind = "note"
@@ -272,7 +295,9 @@ def read(text: str) -> tuple[list[Item], list[LayoutError]]:
     errors = reader.errors
     root = Item("block", 0, -1)
     stack = [root]
-    # The indentations seen in each block. A second one is reported once.
+    # For each block, the indentation of its first item and every one that needs no report:
+    # that one, those already reported, and those under an item that may be a damaged header.
+    first: dict[int, int] = {}
     known: dict[int, set[int]] = {}
     for item in reader.items:
         while item.indent <= stack[-1].indent:
@@ -286,14 +311,13 @@ def read(text: str) -> tuple[list[Item], list[LayoutError]]:
         if item.broken:
             continue  # its place may be wrong too
         indents = known.setdefault(id(parent), set())
-        if item.indent not in indents and not above.broken:
+        if item.indent not in indents and (above is parent or not above.broken):
             message = None
             if above is not parent:
                 message = f"an item cannot be nested under a {above.kind}"
-            elif indents:
-                first = next(c for c in parent.children if not c.broken)
+            elif item.indent != first.setdefault(id(parent), item.indent):
                 message = f"indentation of {item.indent} does not match its siblings "
-                message += f"at {first.indent}"
+                message += f"at {first[id(parent)]}"
             if message is not None:
                 errors.append(LayoutError(item.line, item.indent + 1, message))
         indents.add(item.indent)

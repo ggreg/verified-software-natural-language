@@ -94,7 +94,6 @@ header   = token , { token } , COLON ;      (* the COLON is the last token on it
 - A block's body is the run of following items indented deeper than its header. Sibling items share one indentation. An item cannot be nested under a sentence. An empty block is an error.
 - The formatter uses two spaces per level and four for continuation lines.
 
-- Every violation in a file is reported. After one, reading goes on at the next item. An item that has a violation is not reported again for its indentation or its missing body. The later stages of the compiler wait until the file has no layout violation.
 
 ### 4.3 Commentary
 
@@ -618,6 +617,8 @@ Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.j
 | `Unsupported` | Valid, but outside what this compiler version evaluates. | A sentence form frozen in a later milestone. |
 
 Each diagnostic carries a span, a class, a message in plain English and, where possible, a suggested rewrite or question.
+
+The compiler does not stop at the first violation of a layout rule of section 4. It reads on and reports the others. It does not report what may be only a consequence of a reported one, such as the place of an item under a damaged header. The later stages wait until the file has no layout violation.
 
 An implementation conforms to VSE 0.4 when:
 

@@ -7,6 +7,7 @@ const TOKEN =
   /(?<STRING>"[^"\n]*")|(?<NUMBER>[0-9]+(?:(?:_[0-9]+)+|(?:,[0-9]{3}(?![0-9]))+)?(?:\.[0-9]+)?%?)|(?<WORD>[A-Za-z][A-Za-z0-9]*(?:['\-][A-Za-z0-9]+)*)|(?<PERIOD>\.)|(?<COLON>:)|(?<PUNCT>[,\[\]()/])|(?<WS>[ ]+)|(?<BAD>.)/gsu;
 
 const NO_SPACE = "a period must be followed by a space";
+const UNTERMINATED = "unterminated string";
 const layoutError = (line, column, message) => ({ line, column, message });
 const codePoints = (text) => [...text].length; // columns count code points, as Python does
 const tabError = (line, number) =>
@@ -30,7 +31,7 @@ function scanLine(line, number) {
     if (kind === "WS") continue;
     if (kind === "BAD") {
       if (text === '"') {
-        errors.push(layoutError(number, column, "unterminated string"));
+        errors.push(layoutError(number, column, UNTERMINATED));
         // The string hides the rest of the line. Its last character may end the item.
         const rest = line.replace(/ +$/, "");
         const last = rest[rest.length - 1];
@@ -75,6 +76,10 @@ class LayoutReader {
     this.items = [];
     this.current = null;
     this.errors = [];
+    // About the last line that was read:
+    this.damaged = false; // it has a violation of its own
+    this.cut = false; // a violation at its end may hide the terminator
+    this.openString = false; // a string of the current item has no end yet
   }
 
   report(line, column, message) {
@@ -104,21 +109,35 @@ class LayoutReader {
   }
 
   unended(line, message) {
-    // A period without a space after it may have been the terminator. It is reported.
-    const start = this.current.line;
-    if (!this.errors.some((e) => e.line >= start && e.message === NO_SPACE)) this.report(line, 1, message);
+    if (!this.cut) this.report(line, 1, message);
     this.end(true);
   }
 
   line(line, number) {
     const { tokens, errors } = scanLine(line, number);
-    this.errors.push(...errors);
+    const lastError = errors[errors.length - 1];
+    const lastToken = tokens[tokens.length - 1];
+    this.damaged = errors.length > 0;
+    this.cut =
+      this.damaged &&
+      (!lastToken ||
+        lastError.column > lastToken.column ||
+        (lastError.column === lastToken.column && lastError.message === NO_SPACE));
+    let opened = this.damaged && lastError.message === UNTERMINATED;
+    if (opened && this.openString && this.current) {
+      errors.pop(); // the other end of a string that spans lines, which is reported
+      this.current.broken = true;
+      opened = false;
+    } else if (!this.current) this.openString = false;
+    for (const error of errors) this.errors.push(error);
     const wrong = errors.map((e) => e.column); // each belongs to the item of the token after it
     for (let position = 0; position < tokens.length; position += 1) {
       const token = tokens[position];
       if (!this.current) {
         const before = [...line].slice(0, token.column - 1);
-        this.start(token, position === 0, before.includes("\t"));
+        this.openString = false;
+        const hidden = wrong[0] === token.column - 1 && before[before.length - 1] !== "\t";
+        this.start(token, position === 0, before.includes("\t"), hidden);
       }
       while (wrong.length && wrong[0] <= token.column) {
         wrong.shift();
@@ -131,9 +150,11 @@ class LayoutReader {
       } else this.current.tokens.push(token);
     }
     if (wrong.length && this.current) this.current.broken = true;
+    this.openString = this.openString || opened;
   }
 
-  start(token, firstOnLine, afterTab) {
+  /* `hidden` says that a wrong character stands right before the token. */
+  start(token, firstOnLine, afterTab, hidden) {
     const previous = this.items[this.items.length - 1];
     let indent = firstOnLine || !previous ? token.column - 1 : previous.indent;
     if (firstOnLine && afterTab && previous) {
@@ -149,7 +170,7 @@ class LayoutReader {
       }
       if (!firstOnLine) previous.broken = true; // both are parts of one sentence
     }
-    this.report(token.line, token.column, "the first word of an item is capitalized");
+    if (!hidden) this.report(token.line, token.column, "the first word of an item is capitalized");
     this.current.broken = true;
   }
 
@@ -169,6 +190,7 @@ class LayoutReader {
     let message = null;
     if (hasRest) message = "a colon may only end a block header line";
     else if (!item.tokens.length) message = "empty block header";
+    else if (item.line !== token.line && this.openString) item.broken = true; // the string is reported
     else if (item.line !== token.line) message = "a block header must fit on one line";
     if (message) {
       this.report(token.line, token.column, message);
@@ -187,8 +209,7 @@ class LayoutReader {
     if (item.line === colon.line || !last.length || /^[a-z]/.test(last[0].text)) return;
     const before = item.tokens.slice(0, item.tokens.length - last.length);
     this.items.push(newItem("sentence", item.line, item.indent, before, true));
-    const damaged = this.errors.slice(0, -1).some((e) => e.line === colon.line);
-    this.current = newItem("block", colon.line, last[0].column - 1, last, damaged);
+    this.current = newItem("block", colon.line, last[0].column - 1, last, this.damaged);
   }
 
   note(header) {
@@ -219,7 +240,10 @@ function readLayout(text) {
   const root = newItem("block", 0, -1);
   const stack = [root];
   const top = () => stack[stack.length - 1];
-  const known = new Map(); // the indentations seen in each block; a second one is reported once
+  // For each block, the indentation of its first item and every one that needs no report:
+  // that one, those already reported, and those under an item that may be a damaged header.
+  const first = new Map();
+  const known = new Map();
   for (const item of reader.items) {
     while (item.indent <= top().indent) stack.pop();
     const above = top();
@@ -230,12 +254,12 @@ function readLayout(text) {
     if (item.broken) continue; // its place may be wrong too
     if (!known.has(parent)) known.set(parent, new Set());
     const indents = known.get(parent);
-    if (!indents.has(item.indent) && !above.broken) {
+    if (!indents.has(item.indent) && (above === parent || !above.broken)) {
+      if (above === parent && !first.has(parent)) first.set(parent, item.indent);
       if (above !== parent) {
         errors.push(layoutError(item.line, item.indent + 1, `an item cannot be nested under a ${above.kind}`));
-      } else if (indents.size) {
-        const first = parent.children.find((c) => !c.broken).indent;
-        const message = `indentation of ${item.indent} does not match its siblings at ${first}`;
+      } else if (item.indent !== first.get(parent)) {
+        const message = `indentation of ${item.indent} does not match its siblings at ${first.get(parent)}`;
         errors.push(layoutError(item.line, item.indent + 1, message));
       }
     }

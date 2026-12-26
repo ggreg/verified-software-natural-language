@@ -19,6 +19,10 @@ def _read(path: Path) -> str:
         return source.read()
 
 
+def _place(error: layout.LayoutError) -> tuple[int, int]:
+    return error.line, error.column
+
+
 def _layout(files: list[Path]) -> int:
     failures = 0  # files
     for path in files:
@@ -29,7 +33,7 @@ def _layout(files: list[Path]) -> int:
             print(f"{path}: cannot read: {error}", file=sys.stderr)
             continue
         failures += bool(errors)
-        for error in sorted(errors, key=lambda e: (e.line, e.column)):
+        for error in sorted(errors, key=_place):
             print(f"{path}:{error}", file=sys.stderr)
         if not errors:
             print(f"{path}: ok, {layout.count(items)} items")
@@ -118,7 +122,8 @@ def _format(files: list[Path], only_check: bool) -> int:
                     target.write(result)
         except layout.LayoutError as error:
             status = max(status, 1)
-            print(f"{path}:{error}", file=sys.stderr)
+            for found in sorted(layout.read(text)[1], key=_place) or [error]:
+                print(f"{path}:{found}", file=sys.stderr)
         except (OSError, UnicodeDecodeError) as error:
             status = 2
             print(f"{path}: cannot format: {error}", file=sys.stderr)

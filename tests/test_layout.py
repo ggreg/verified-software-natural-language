@@ -282,12 +282,34 @@ def test_two_violations_are_reported_and_the_items_between_them_are_read():
         ("$ $\nA is 1.", [1, 1]),
         ("b is 1.\nA is 1.\nc is 1.", [1, 3]),
         (". .\nA is 1.\n:", [1, 1, 3]),
+        # Correct items after a damaged first header or sentence
+        ('Pool "P";\n  B is 1.\n  C is 1.\nD is 1.\nE is 1.', [1]),
+        ('Sys:\n  Pool "P"\n\n    B is 1.\n    C is 1.\n  D is 1.', [3]),
+        ('Pool "P\n  B is 1.\n  C is 1.\nD is 1.', [1]),
+        ("A is $1.\n   B is 1.\nC is 1.\n  D is 1.", [1, 4]),
+        # A violation in the place of the terminator hides it. One further left does not.
+        ("A is 80;\n\nB is 1.", [1]),
+        ("A is 80\t\n\nB is 1.", [1]),
+        ("TTFT P99.5 is 3 ms\n\nB is 1.", [1, 2]),
+        ("A is 1.2.3. B is 1\n\nC is 1.", [1, 2]),
+        ("A is 1.2\n\nB is 1.", [2]),
+        # A string on two lines
+        ('Import "infer\n  ence" version "0.4".\nA is 1.', [1]),
+        ('Pool "infer\n  ence":\n  A is 1.', [1]),
+        ('System "S.\nPool "P.\nA is 1.', [1, 2]),
+        ('$nable "X" is 1.\nA is 1.', [1]),
     ],
 )
 def test_one_mistake_is_one_violation(text, lines):
     items, found = problems(text)
     assert [line for line, _, _ in found] == lines, found
     assert all(i.tokens for i in layout.walk(items))
+
+
+def test_many_violations_take_linear_time():
+    for text in ("A $\n\n", "A $ b\n\n", "A is 1\nP:\n  B is 1.\n", 'A "b\n', "A.\n  B.\n"):
+        items, errors = layout.read(text * 20000)  # quadratic code needs more than a minute
+        assert errors
 
 
 def test_a_header_after_a_missing_period_keeps_its_body():
