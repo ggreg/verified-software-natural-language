@@ -26,7 +26,7 @@ from vse.names import Declaration, Names
 from vse.relations import Block, Population, Problem, Reader, Statement, population
 from vse.thresholds import Attainment, Place, Stop, Threshold, Under
 from vse.thresholds import Reader as Limits
-from vse.units import Unit
+from vse.units import Unit, canonical_digits
 from vse.values import Operand, Value, canonical
 
 # Types with a meaning in the language: (module, base form).
@@ -337,7 +337,11 @@ class _Builder:
 
     def later(self, node: Node, what: str) -> None:
         ident = self.paths.of(node) if what == "header" else self.sentence_id(node, "unparsed")
-        self.unparsed.append(Unparsed(ident or "", what, node.item.words(), _source(node)))
+        # Two ways to write one number give one hash, as in the sentences that are modeled.
+        text = " ".join(
+            canonical_digits(t.text) if t.kind == "NUMBER" else t.text for t in node.item.tokens
+        )
+        self.unparsed.append(Unparsed(ident or "", what, text, _source(node)))
 
     # S1 --------------------------------------------------------------------------------
 

@@ -12,7 +12,7 @@ Import "inference" version "0.4".
 
 Model "Transformer70B":
   Architecture is DecoderOnlyTransformer.
-  Parameter count is 70_000_000_000.
+  Parameter count is 70,000,000,000.
   Layer count is 80.
   Key-value head count is 8.
   Head dimension is 128.
@@ -50,13 +50,13 @@ Workload "ProductionMix":
 
   Request class "Interactive":
     Probability is 75 percent.
-    Input length is 2048 tokens.
+    Input length is 2,048 tokens.
     Output length is 256 tokens.
 
   Request class "LongContext":
     Probability is 25 percent.
-    Input length is 10240 tokens.
-    Output length is 1024 tokens.
+    Input length is 10,240 tokens.
+    Output length is 1,024 tokens.
 
   Output length policy is FixedLength.
   Prefix reuse is Disabled.
@@ -103,7 +103,7 @@ Flow "Generate" for each request R:
   Process the input tokens of R.
   Reserve a destination slot and sufficient destination blocks.
   Transfer the prompt KV-cache of R to "Decode"
-    through "KVFabric".
+      through "KVFabric".
   Acknowledge completion of the KV-cache transfer.
   Transfer authoritative scheduling ownership atomically.
   Release the source copy after safe handoff.
@@ -122,18 +122,18 @@ Flow "Generate" for each request R:
   On cancellation of R:
     Stop scheduling new operations for R.
     Release resources after outstanding operations
-      have completed or been safely aborted.
+        have completed or been safely aborted.
 
 Concurrency "Generate":
   Requests may execute concurrently.
   Each GPU executes at most one model batch
-    at a time.
+      at a time.
   KV-cache allocations may persist between batches.
   Transfers may overlap with model execution.
 
 Termination "Generate":
   A request succeeds only on correct delivery of its fixed output length
-    and a successful terminal response by its client deadline.
+      and a successful terminal response by its client deadline.
   The first committed terminal transition wins.
   Cancellation, delivery error, worker loss and timeout end the request.
   Do not retry client requests or failed transfers.
@@ -151,84 +151,84 @@ Contract "InteractiveServing":
   Applies to "Interactive" in "ProductionMix".
 
   At least 99 percent of offered requests
-    must complete successfully
-    with TTFT at most 500 milliseconds
-    and TPOT at most 40 milliseconds.
+      must complete successfully
+      with TTFT at most 500 milliseconds
+      and TPOT at most 40 milliseconds.
 
   The interval-weighted p99 of client-observed ITL
-    over successful Interactive requests
-    must be at most 100 milliseconds.
+      over successful Interactive requests
+      must be at most 100 milliseconds.
 
 Contract "LongContextServing":
   Applies to "LongContext" in "ProductionMix".
 
   At least 99 percent of offered requests
-    must complete successfully
-    with TTFT at most 2000 milliseconds
-    and TPOT at most 50 milliseconds.
+      must complete successfully
+      with TTFT at most 2,000 milliseconds
+      and TPOT at most 50 milliseconds.
 
 Contract "ResourceEfficiency":
   Applies to "ProductionMix".
 
   Cost per million successful output tokens
-    must be at most 5 USD.
+      must be at most 5 USD.
 
 Dependency "KVTransfer":
   The payload per request equals
-    input token count multiplied by
-    logical KV-cache bytes per token.
+      input token count multiplied by
+      logical KV-cache bytes per token.
 
   In the failure-free analytical scenario,
-    each admitted request transfers the payload
-    exactly once through "KVFabric".
+      each admitted request transfers the payload
+      exactly once through "KVFabric".
 
   The sustained demand of "KVFabric" equals
-    admitted request rate multiplied by
-    the mean of the payload per request over admitted requests.
+      admitted request rate multiplied by
+      the mean of the payload per request over admitted requests.
 
 Contract "NetworkCapacity":
   Applies to "ProductionMix".
 
   The sustained demand of "KVFabric"
-    must not exceed its sustained payload budget.
+      must not exceed its sustained payload budget.
 
 Invariant "KVCacheSafety":
   Every allocated KV-cache block
-    has a valid owner or a valid shared reference.
+      has a valid owner or a valid shared reference.
 
   No worker may allocate more KV-cache memory
-    than its configured cache capacity.
+      than its configured cache capacity.
 
   No operation may access a released block.
 
 Invariant "RequestOwnership":
   Every active request has exactly one
-    authoritative scheduler.
+      authoritative scheduler.
 
 Invariant "PlacementSafety":
   Every GPU assigned to a worker
-    belongs to an allowed placement domain.
+      belongs to an allowed placement domain.
 
 Invariant "ResourceConservation":
   No GPU may belong to more than one exclusive allocation.
 
 Liveness "RequestCompletion":
   Every admitted request eventually completes
-    or enters a terminal state of failure or cancellation,
-    assuming bounded execution steps,
-    eventual resource availability,
-    fair scheduling and enforced deadlines.
+      or enters a terminal state of failure or cancellation,
+      assuming bounded execution steps,
+      eventual resource availability,
+      fair scheduling and enforced deadlines.
 
 Contract "CancellationRecovery":
   Following cancellation of any request,
-    all resources exclusively owned by that request
-    must be released within 5 seconds.
+      all resources exclusively owned by that request
+      must be released within 5 seconds.
 
 Contract "TenantIsolation":
   Increasing "BatchTenant" load by 100 percent
-    must not increase "InteractiveTenant"
-    TTFT p99 by more than 10 percent,
-    in scenario "BatchInterference" relative to "ProductionMix".
+      must not increase "InteractiveTenant"
+      TTFT p99 by more than 10 percent,
+      in scenario "BatchInterference" relative to "ProductionMix".
 
 Policy "PrefillAutoscaler":
   Evaluate every 10 seconds.
@@ -237,22 +237,22 @@ Policy "PrefillAutoscaler":
   Observe the utilization of "KVFabric".
 
   If the oldest request age exceeds
-    200 milliseconds for 3 consecutive evaluations,
-    and network utilization is below 70 percent,
-    request one additional prefill worker.
+      200 milliseconds for 3 consecutive evaluations,
+      and network utilization is below 70 percent,
+      request one additional prefill worker.
 
   Permit at most one pending scale-up action.
   Permit at most 16 prefill workers, including pending workers.
   Wait 60 seconds after a completed scale-up
-    before requesting another scale-up.
+      before requesting another scale-up.
 
   Pending workers do not contribute
-    to available serving capacity.
+      to available serving capacity.
 
 Contract "ScalingEfficiency":
   As the worker count of both pools doubles,
-    sustainable capacity must increase
-    by at least 70 percent.
+      sustainable capacity must increase
+      by at least 70 percent.
 
   Evaluate under "ProductionMix".
   Preserve all serving contracts.
@@ -266,9 +266,9 @@ Regression "ServingReleaseB":
   Allow TTFT p99 to increase by at most 5 percent.
   Allow ITL p99 to increase by at most 5 percent.
   Allow sustainable capacity to decrease
-    by at most 3 percent.
+      by at most 3 percent.
   Allow cost per successful output token
-    to increase by at most 2 percent.
+      to increase by at most 2 percent.
 
   Require all absolute serving contracts.
   Require output quality equivalence.

@@ -36,7 +36,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Class probabilities built, #35. Others with each form. |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Built, #35 |
 
-Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. It keeps its own word lists, because `site/viz.js` and the editor grammar repeat them. A test checks that they agree with the `core` module.
+Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31), `vse.format` (built, #41; it needs only the layout stage), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. It keeps its own word lists, because `site/viz.js` and the editor grammar repeat them. A test checks that they agree with the `core` module.
 
 ### 2.2 Consumers of the model
 
