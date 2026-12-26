@@ -561,16 +561,19 @@ def test_recombined_documents_have_valid_models():
     ]
     built = 0
     for _ in range(1000):
-        text, depth = [], 0
-        for line in random.choices(lines, k=random.randint(1, 3)):
+        # Half of the documents stand in a Flow. There a line of a later form is `Unsupported`
+        # and the document keeps its model. At the top level it is `NoParse`.
+        text, low = (['Flow "Recombined":'], 1) if random.random() < 0.5 else ([], 0)
+        depth = low
+        for line in random.choices(lines, k=random.randint(1, 5)):
             text.append("  " * depth + line)
-            depth = depth + 1 if line.endswith(":") else random.randint(0, depth)
+            depth = depth + 1 if line.endswith(":") else random.randint(low, depth)
         result = compile_text(IMPORTS + WORLD + "\n".join(text))
         if result.model is not None:
             built += 1
             printed = {"hash": content_hash(result.model), **to_json(result.model)}
             VALIDATOR.validate(printed)
-    assert built > 30
+    assert built > 60
 
 
 WORLD = """Workload "ProductionMix":

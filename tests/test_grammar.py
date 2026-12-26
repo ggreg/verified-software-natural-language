@@ -302,7 +302,8 @@ def test_check_says_how_much_it_did_not_parse(tmp_path, capsys):
     assert capsys.readouterr().out == f"{path}: {end}"
     assert main(["check", str(path)]) == 1
     out = capsys.readouterr().out
-    assert f"{path}:6:1: Unsupported: " in out and "planned for M5" in out and out.endswith(end)
+    assert f"{path}:6:1: Unsupported: " in out and "planned for M5" in out
+    assert out.endswith(f"{path}: 6 items, 1 sentence not supported yet\n")
     for flags, status in ((["--json"], 1), (["--json", "--allow-unsupported"], 0)):
         assert main(["check", *flags, str(path)]) == status
         [entry] = json.loads(capsys.readouterr().out)

@@ -65,9 +65,11 @@ def _check(files: list[Path], as_json: bool, allow_unsupported: bool = False) ->
         for diagnostic in sorted(shown, key=lambda d: (d.span.line, d.span.column)):
             print(render(diagnostic, text, str(path)))
         count = len(result.diagnostics)
-        summary = f"ok, {layout.count(result.items)} items"
+        summary = f"{layout.count(result.items)} items"
         if count:
             summary = f"{count} {'problem' if count == 1 else 'problems'}"
+        elif allow_unsupported or not unsupported:
+            summary = f"ok, {summary}"
         for number, what in ((len(unsupported), "not supported yet"), (unchecked, "not checked")):
             if number:
                 summary += f", {number} {'sentence' if number == 1 else 'sentences'} {what}"

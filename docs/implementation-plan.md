@@ -132,7 +132,7 @@ graph LR
 | #41 | Canonical formatter and `vse format`. | #36, #39 | #40 |
 | #42 | Exit: accept corpus, uniqueness test, report. Freezing also waits for #14 and #15. | all | — |
 
-**`Unsupported` against `NoParse`.** A sentence is `Unsupported` when it sits in a block kind whose forms are frozen later (`Flow`, `On`, `Repeat`, `Policy`, `Liveness`, `Regression`, the profile kinds), or when it begins with the fixed words of a later form ("As", "When", "If two", "Increasing", "Allow"). Any other sentence that matches no M1 form is `NoParse`. So "Increase throughput." at the top level is `NoParse`, and "Schedule R on one worker." inside a `Flow` is `Unsupported`.
+**`Unsupported` against `NoParse`.** A sentence that matches no M1 form is `Unsupported` when it stands in a profile, when it sits in a block kind whose forms are frozen later (`Flow`, `On`, `Repeat`, `Policy`, `Termination`, `Concurrency`, `Invariant`, `Liveness`, `Scenario`, `Dependency`, `Regression`), when it begins with the fixed words of a later form ("As", "Increasing", "Preserve", "When", "If two", "Following", "Allow", "Require"), or when it begins with the base form of a vocabulary verb in a block that declares an entity. SPEC.md section 6.4 is the rule. Any other sentence that matches no M1 form is `NoParse`. So "Increase throughput." at the top level is `NoParse`, and "Schedule R on one worker." inside a `Flow` is `Unsupported`.
 
 The longest chain is #28, #32, #33, #34, #35, a form task, #39, #40, #42: nine pull requests. PLAN.md estimates M1 at three to four weeks. That estimate is unverified.
 
