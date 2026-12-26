@@ -19,6 +19,7 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest -q
       - run: uv run vse check --allow-unsupported examples/*.vse
+      - run: uv run vse format --check examples/*.vse
 
   site:
     runs-on: ubuntu-latest

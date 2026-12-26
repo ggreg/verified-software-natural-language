@@ -10,6 +10,7 @@ from pathlib import Path
 from vse import __version__, highlight, layout, serialize
 from vse.compile import compile_text
 from vse.diagnostics import render
+from vse.format import format_text
 
 
 def _read(path: Path) -> str:
@@ -99,6 +100,38 @@ def _model(path: Path, only_hash: bool) -> int:
     return 0
 
 
+def _format(files: list[Path], only_check: bool) -> int:
+    """Rewrite each file in canonical form, or with `only_check` say which files are not in it.
+
+    Exit 0 when every file is in canonical form at the end, 1 when one is not, 2 when a file
+    cannot be read or written. A file with a layout problem is left as it is.
+    """
+    status = 0
+    for path in files:
+        try:
+            text = _read(path)
+            result = format_text(text)
+            if result != text and not only_check:
+                # newline="" writes line feeds on every platform.
+                with path.open("w", encoding="utf-8", newline="") as target:
+                    target.write(result)
+        except layout.LayoutError as error:
+            status = max(status, 1)
+            print(f"{path}:{error}", file=sys.stderr)
+        except (OSError, UnicodeDecodeError) as error:
+            status = 2
+            print(f"{path}: cannot format: {error}", file=sys.stderr)
+        else:
+            if result == text:
+                print(f"{path}: already formatted")
+            elif only_check:
+                status = max(status, 1)
+                print(f"{path}: not formatted")
+            else:
+                print(f"{path}: formatted")
+    return status
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="vse", description="Verifiable Systems English tools")
     parser.add_argument("--version", action="version", version=__version__)
@@ -114,6 +147,11 @@ def main(argv: list[str] | None = None) -> int:
     model = commands.add_parser("model", help="print the semantic model as JSON")
     model.add_argument("file", type=Path)
     model.add_argument("--hash", action="store_true", help="print only the content hash")
+    form = commands.add_parser("format", help="rewrite files in canonical form")
+    form.add_argument("files", nargs="+", type=Path)
+    form.add_argument(
+        "--check", action="store_true", help="change no file; fail when one is not in that form"
+    )
     color = commands.add_parser("highlight", help="print a file with syntax highlighting")
     color.add_argument("file", type=Path)
     color.add_argument("--html", action="store_true", help="print an HTML <pre> element")
@@ -128,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
         return _check(args.files, args.json, args.allow_unsupported)
     if args.command == "model":
         return _model(args.file, args.hash)
+    if args.command == "format":
+        return _format(args.files, args.check)
     if args.command == "highlight":
         try:
             text = _read(args.file)

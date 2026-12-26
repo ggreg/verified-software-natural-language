@@ -70,7 +70,7 @@ PUNCT    = "," | "[" | "]" | "(" | ")" | "/" ;
 - A `.` between digits belongs to the number. Any other `.` outside a string is a `PERIOD`.
 - A `,` followed by exactly three digits and preceded by a digit, with no spaces, is a thousands separator. Any other `,` directly before a digit is an error, so list separators need a following space: `[2, 4, 8]`. The two separator styles cannot be mixed in one number.
 - A `PERIOD` is followed by a space or the end of the line. `1.2.3` and `P99.5` are errors.
-- `50,000` and `50_000` denote the same number. The formatter emits the comma form.
+- `50,000` and `50_000` denote the same number. The formatter emits the comma form (section 4.4).
 - Letters are `A` to `Z` and `a` to `z`. Digits are `0` to `9`. Words may contain internal hyphens and apostrophes (`KV-cache`, `fleet's`). A word cannot start with a digit, so `120-second` does not lex (D9).
 - A number is followed by a space, punctuation or the end of the line. `500ms` is an error.
 - The first word of a sentence or header starts with a capital letter. An item may instead start with a string or a number.
@@ -104,6 +104,20 @@ Note:
 The body of a `Note` block is raw text up to the next line at or left of the header's indentation.
 
 <!-- figure: layout -->
+
+### 4.4 Canonical form
+
+`vse format` rewrites a file in canonical form. `vse format --check` changes nothing and fails when a file is not in that form. The formatter needs only the rules of this section, so it also formats a file that has other problems. It does not touch a file that breaks a layout rule.
+
+- Each item starts its own line, two spaces deeper than the header it belongs to.
+- A continuation line is indented four spaces more than the first line of its sentence. The formatter keeps the line breaks inside a sentence and adds none.
+- One space separates two tokens. No space stands before `,`, `]`, `)`, `/`, a `PERIOD` or a `COLON`, and none after `[`, `(` or `/`. No line breaks there either.
+- A number has commas between thousands and no leading zeros: `2,048`. Its decimals stay as written.
+- A blank line stands before and after each block at the top level. Elsewhere the formatter keeps a blank line between two items and reduces several to one. None stands at the start of a block or of the file.
+- Lines end with a line feed. The last line does too.
+- Strings stay as written. The body of a `Note` moves as a whole to two spaces deeper than its header. Its text and its own indentation stay. A line that holds only spaces becomes empty, and a carriage return at the end of a line is dropped.
+
+Formatting twice equals formatting once, and it does not change the content hash (section 8).
 
 ## 5. Documents, blocks and names
 
@@ -449,7 +463,7 @@ The compiler produces one typed model. Every other tool reads it.
 
 Every node records the source sentence, its span and the IDs of the nodes it depends on. The model has a canonical serialization and a content hash. `vse model` prints both. `src/vse/schema/model-0.1.json` describes the output.
 
-- Built so far: Entity, Quantity, Attribute, Relation, Definition, Scope and Requirement. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text.
+- Built so far: Entity, Quantity, Attribute, Relation, Definition, Scope and Requirement. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text, with its numbers in canonical form.
 - Only a file without diagnostics has a model.
 - A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`. In the model of a profile, the IDs of its specification begin with `specification/`.
 - The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.

@@ -133,7 +133,7 @@ class Recognizer:
             return self._quoted(token, before)
         if token.kind == "NUMBER":
             term = Recognized((token,), (Reading("NUMBER", "digits"),))
-            if sum(c.isdigit() for c in token.text) > LONGEST_NUMBER:
+            if sum(c.isdigit() for c in token.text.lstrip("0_,")) > LONGEST_NUMBER:
                 message = f"a number with more than {LONGEST_NUMBER} digits is not supported"
                 return term, _Problem("Unsupported", (token,), message)
             return term, None

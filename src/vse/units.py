@@ -355,8 +355,19 @@ NUMBER_WORDS = {
 def parse_number(text: str) -> Quantity:
     """The value of a NUMBER token (SPEC.md 4.1). `99%` is 99 percent."""
     percent = text.endswith("%")
-    digits = text.removesuffix("%").replace(",", "").replace("_", "")
+    digits = canonical_digits(text).removesuffix("%").replace(",", "")
     return Quantity(Fraction(digits), PERCENT if percent else ONE)
+
+
+def canonical_digits(text: str) -> str:
+    """A NUMBER token with commas between thousands (SPEC.md 4.4). The fraction stays as written."""
+    whole, point, rest = text.replace(",", "").replace("_", "").partition(".")
+    percent = "%" if whole.endswith("%") else ""
+    whole = whole.removesuffix("%").lstrip("0") or "0"
+    # Grouped as text, because Python refuses to convert a very long number.
+    head = len(whole) % 3
+    groups = [whole[:head]] * bool(head) + [whole[i : i + 3] for i in range(head, len(whole), 3)]
+    return ",".join(groups) + percent + point + rest
 
 
 def format_number(value: Fraction) -> str:

@@ -36,7 +36,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Class probabilities built, #35. Others with each form. |
 | 9 | Serialization | model → canonical JSON and hash | 8 | `vse.serialize` | Built, #35 |
 
-Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31), `vse.format` (#41), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. It keeps its own word lists, because `site/viz.js` and the editor grammar repeat them. A test checks that they agree with the `core` module.
+Supporting modules: `vse.diagnostics` and `vse.compile`, the entry point (built, #29), `vse.units` (built, #30), `vse.modules` with the vocabulary files (built, #31), `vse.format` (built, #41; it needs only the layout stage), `vse.cli`. `vse.highlight` (built, #45) colors source text from tokens and word lists alone. It is outside the pipeline and reads no model. It keeps its own word lists, because `site/viz.js` and the editor grammar repeat them. A test checks that they agree with the `core` module.
 
 ### 2.2 Consumers of the model
 
@@ -72,7 +72,7 @@ Each decision is a recommendation. The task that implements it may overturn it w
 - **Unit tests** per stage, one case per spec rule, named after the rule.
 - **Conformance tests** driven by `conformance/`: `forms.json` (#28) says which form each example sentence matches, `reject.json` says which class each bad text gets, `golden.json` holds the calculations, `outcomes.json` holds the verdicts.
 - **Accounting test**: for each example, modeled sentences plus `Unsupported` sentences plus diagnostics equals the item count.
-- **Property tests** for the formatter and the hash, over documents generated from the productions.
+- **Property tests** for the formatter and the hash, over random layouts, and over documents built from the example sentences.
 - **Snapshot tests** for accepted listings. A snapshot changes only in a pull request that says why.
 - **Reject cases come with the rule.** A task that implements a rule adds the reject cases for it to `conformance/reject.json` in the same pull request. A case may carry a `context`: declarations placed before its text, so that it is rejected for the intended reason and not for an unresolved name.
 

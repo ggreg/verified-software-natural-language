@@ -48,7 +48,7 @@
     "line": 15,
     "form": "S1",
     "milestone": "M1",
-    "text": "Parameter count is 70_000_000_000"
+    "text": "Parameter count is 70,000,000,000"
    },
    {
     "line": 16,
@@ -234,7 +234,7 @@
     "line": 53,
     "form": "S1",
     "milestone": "M1",
-    "text": "Input length is 2048 tokens"
+    "text": "Input length is 2,048 tokens"
    },
    {
     "line": 54,
@@ -258,13 +258,13 @@
     "line": 58,
     "form": "S1",
     "milestone": "M1",
-    "text": "Input length is 10240 tokens"
+    "text": "Input length is 10,240 tokens"
    },
    {
     "line": 59,
     "form": "S1",
     "milestone": "M1",
-    "text": "Output length is 1024 tokens"
+    "text": "Output length is 1,024 tokens"
    },
    {
     "line": 61,
@@ -746,7 +746,7 @@
     "line": 165,
     "form": "S4",
     "milestone": "M1",
-    "text": "At least 99 percent of offered requests must complete successfully with TTFT at most 2000 milliseconds and TPOT at most 50 milliseconds"
+    "text": "At least 99 percent of offered requests must complete successfully with TTFT at most 2,000 milliseconds and TPOT at most 50 milliseconds"
    },
    {
     "line": 170,
