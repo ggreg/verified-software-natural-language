@@ -45,7 +45,7 @@ FIGURES = {
     "layout": (
         "Try the layout rules",
         "Edit the text. The checker applies section 4 as you type and shows the item tree "
-        "or the first error.",
+        "or every error.",
     ),
     "attainment": (
         "Joint attainment over 1,000 requests",

@@ -237,6 +237,67 @@ def test_note_at_end_of_file():
     assert items[1].kind == "note" and items[1].text == "  last words"
 
 
+# Every violation is reported
+
+
+def problems(text):
+    items, errors = layout.read(text)
+    return items, sorted((e.line, e.column, e.message) for e in errors)
+
+
+def test_two_violations_are_reported_and_the_items_between_them_are_read():
+    text = "Layer count is $80.\nHead dimension is 128.\nX is 1.\nLoad is 500ms.\n"
+    items, found = problems(text)
+    assert [(line, column) for line, column, _ in found] == [(1, 16), (4, 12)]
+    assert [(i.words(), i.broken) for i in items] == [
+        ("Layer count is 80", True),
+        ("Head dimension is 128", False),
+        ("X is 1", False),
+        ("Load is 500 ms", True),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "lines"),
+    [
+        ("A is $1 and 5ms.\nB is 1.", [1, 1]),
+        ("A is 1.2.3.\nB is 1.", [1]),
+        ("Use e.g. five.\nB is 1.", [1]),
+        ("Use approx. five.\nB is 1.", [1]),
+        ('System "S.\nB is 1.', [1]),
+        ('Pool "P:\n  B is 1.', [1]),
+        ('Pool "P": A is 1.\n  B is 1.\n  C is 2.', [1]),
+        ("Note: a remark.\n  It costs $5.\nB is 1.", [1]),
+        ("A is 1\n\nB is 1.\n\nC is 1", [2, 5]),
+        ("A is 1\nPool:\n  B is 1.", [2]),
+        ('Flow "F"\n  for each request R:\n  B is 1.', [2]),
+        ("A is 80 GB.x\n\nB is 1.", [1]),
+        ("A is 80 GB.x", [1]),
+        ("A:\n  B is 1.\n   C is 1.\n   D is 1.\n  E is 1.", [3]),
+        ("A:\n    B is 1.\n  C is 1.\n  D is 1.\n    E is 1.", [3]),
+        ("A:\n  B:\n\t\tC is 1.\n\t\tD is 1.\n  E is 1.", [3, 4]),
+        ("A is 1.\n\tB is 1.\nC is 1.", [2]),
+        ("Note:\n  \ta\n\tb\n  c\nB is 1.", [2, 3]),
+        ("A:\nB:\nC is 1.", [1, 2]),
+        ("$ $\nA is 1.", [1, 1]),
+        ("b is 1.\nA is 1.\nc is 1.", [1, 3]),
+        (". .\nA is 1.\n:", [1, 1, 3]),
+    ],
+)
+def test_one_mistake_is_one_violation(text, lines):
+    items, found = problems(text)
+    assert [line for line, _, _ in found] == lines, found
+    assert all(i.tokens for i in layout.walk(items))
+
+
+def test_a_header_after_a_missing_period_keeps_its_body():
+    items, [_] = problems('A is 1\nPool "P":\n  B is 1.')
+    assert [(i.kind, i.broken, len(i.children)) for i in items] == [
+        ("sentence", True, 0),
+        ("block", False, 1),
+    ]
+
+
 # The reference examples
 
 

@@ -76,7 +76,7 @@ def test_render_pads_by_display_width():
 
 def test_render_keeps_control_characters_out_of_the_terminal():
     text = "Layer \x1b[31mcount."
-    [diagnostic] = compile_text(text).diagnostics
+    diagnostic = compile_text(text).diagnostics[0]
     shown = render(diagnostic, text)
     assert "\x1b" not in shown and "<U+001B>" in shown
 
@@ -93,13 +93,27 @@ def test_every_layout_case_has_an_expected_span():
 @pytest.mark.parametrize("case", LAYOUT_CASES, ids=lambda c: c["id"])
 def test_layout_case_is_one_noparse_diagnostic_at_the_right_place(case):
     result = compile_text(case["text"])
-    assert not result.ok and result.items == []
+    assert not result.ok and result.model is None and result.document is None
     [diagnostic] = result.diagnostics
     assert diagnostic.cls == case["class"] == "NoParse"
     assert case["message"] in diagnostic.message
     span = diagnostic.span
     assert (span.line, span.column, span.end_column) == SPANS[case["id"]]
     assert span.end_line == span.line
+
+
+def test_check_reports_every_layout_violation(tmp_path, capsys):
+    path = tmp_path / "a.vse"
+    text = "Layer count is $80.\nHead dimension is 128.\nLoad is 500ms.\n"
+    path.write_text(text, encoding="utf-8")
+    assert [d.cls for d in compile_text(text).diagnostics] == ["NoParse", "NoParse"]
+    assert len(compile_text(text).items) == 3
+    assert main(["check", str(path)]) == 1
+    out = capsys.readouterr().out
+    assert f"{path}:1:16: NoParse" in out and f"{path}:3:12: NoParse" in out
+    assert out.endswith(f"{path}: 2 problems\n")
+    assert main(["layout", str(path)]) == 1
+    assert len(capsys.readouterr().err.splitlines()) == 2
 
 
 def test_a_valid_document_has_no_diagnostics():
@@ -161,7 +175,7 @@ def test_check_json(tmp_path, capsys):
     bad.write_text("Use a codec, e.g. BF16.\n", encoding="utf-8")
     assert main(["check", "--json", str(bad)]) == 1
     [entry] = json.loads(capsys.readouterr().out)
-    assert entry["file"] == str(bad) and entry["items"] == 0
+    assert entry["file"] == str(bad) and entry["items"] == 2
     [diagnostic] = entry["diagnostics"]
     assert diagnostic == {
         "class": "NoParse",

@@ -20,17 +20,18 @@ def _read(path: Path) -> str:
 
 
 def _layout(files: list[Path]) -> int:
-    failures = 0
+    failures = 0  # files
     for path in files:
         try:
-            items = layout.parse(_read(path))
-        except layout.LayoutError as error:
-            failures += 1
-            print(f"{path}:{error}", file=sys.stderr)
+            items, errors = layout.read(_read(path))
         except (OSError, UnicodeDecodeError) as error:
             failures += 1
             print(f"{path}: cannot read: {error}", file=sys.stderr)
-        else:
+            continue
+        failures += bool(errors)
+        for error in sorted(errors, key=lambda e: (e.line, e.column)):
+            print(f"{path}:{error}", file=sys.stderr)
+        if not errors:
             print(f"{path}: ok, {layout.count(items)} items")
     return 1 if failures else 0
 

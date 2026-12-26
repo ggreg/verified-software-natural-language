@@ -94,6 +94,8 @@ header   = token , { token } , COLON ;      (* the COLON is the last token on it
 - A block's body is the run of following items indented deeper than its header. Sibling items share one indentation. An item cannot be nested under a sentence. An empty block is an error.
 - The formatter uses two spaces per level and four for continuation lines.
 
+- Every violation in a file is reported. After one, reading goes on at the next item. An item that has a violation is not reported again for its indentation or its missing body. The later stages of the compiler wait until the file has no layout violation.
+
 ### 4.3 Commentary
 
 ```vse

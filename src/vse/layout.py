@@ -1,7 +1,10 @@
 """Lexical and layout rules of SPEC.md section 4.
 
 This module turns source text into a tree of items (sentences and blocks). It does not
-interpret sentences. Sentence forms (SPEC.md section 6) are a later milestone.
+interpret sentences.
+
+`read` reports every violation. After one it goes on at the next item. An item whose own tokens
+are in doubt is marked `broken`, so that its place is not reported as well.
 """
 
 from __future__ import annotations
@@ -23,6 +26,9 @@ TOKEN = re.compile(
     """,
     re.VERBOSE,
 )
+
+
+NO_SPACE = "a period must be followed by a space"
 
 
 class LayoutError(Exception):
@@ -52,19 +58,30 @@ class Item:
     tokens: list[Token] = field(default_factory=list)
     children: list[Item] = field(default_factory=list)
     text: str = ""  # raw body, for notes only
+    broken: bool = False  # a violation was reported, so its tokens may be wrong or missing
 
     def words(self) -> str:
         return " ".join(t.text for t in self.tokens)
 
 
 def tokenize_line(line: str, number: int) -> list[Token]:
-    """Tokenize one source line. Terminators are returned as PERIOD and COLON tokens."""
+    """Tokenize one source line. Raises its first violation."""
+    tokens, errors = scan_line(line, number)
+    if errors:
+        raise errors[0]
+    return tokens
+
+
+def scan_line(line: str, number: int) -> tuple[list[Token], list[LayoutError]]:
+    """The tokens of one source line and its violations. Terminators are tokens too."""
     tokens: list[Token] = []
+    errors: list[LayoutError] = []
     previous_end = -1
     previous_kind = ""
     previous_text = ""
     if "\t" in line:
-        raise LayoutError(number, line.index("\t") + 1, "tab character; use spaces")
+        errors.append(_tab(line, number))
+        line = line.replace("\t", " ")
     for match in TOKEN.finditer(line):
         kind, text, start = match.lastgroup, match.group(), match.start()
         column = start + 1
@@ -72,126 +89,226 @@ def tokenize_line(line: str, number: int) -> list[Token]:
             continue
         if kind == "BAD":
             if text == '"':
-                raise LayoutError(number, column, "unterminated string")
-            raise LayoutError(number, column, f"unexpected character '{text}' (U+{ord(text):04X})")
+                errors.append(LayoutError(number, column, "unterminated string"))
+                # The string hides the rest of the line. Its last character may end the item.
+                rest = line.rstrip(" ")
+                if rest[-1] in ".:":
+                    end = "PERIOD" if rest[-1] == "." else "COLON"
+                    tokens.append(Token(end, rest[-1], number, len(rest)))
+                break
+            message = f"unexpected character '{text}' (U+{ord(text):04X})"
+            errors.append(LayoutError(number, column, message))
+            continue
         if previous_end == start:  # no space since the previous token
+            message = None
             if previous_kind == "NUMBER" and kind in ("WORD", "NUMBER", "STRING"):
-                raise LayoutError(
-                    number, column, "a number must be followed by a space before its unit"
-                )
-            if previous_kind == "PERIOD":
-                raise LayoutError(number, column, "a period must be followed by a space")
-            if previous_text == "," and kind == "NUMBER":
-                raise LayoutError(
-                    number, column, "a comma must be followed by a space, or by three digits"
-                )
+                message = "a number must be followed by a space before its unit"
+            elif previous_kind == "PERIOD":
+                message = NO_SPACE
+                tokens.pop()  # it ends no item
+            elif previous_text == "," and kind == "NUMBER":
+                message = "a comma must be followed by a space, or by three digits"
+            if message is not None:
+                errors.append(LayoutError(number, column, message))
         tokens.append(Token(kind, text, number, column))
         previous_end, previous_kind, previous_text = match.end(), kind, text
-    return tokens
+    return tokens, errors
 
 
-def _flat_items(text: str) -> list[Item]:
-    lines = text.replace("\r\n", "\n").split("\n")
-    if lines[-1] == "":
-        lines.pop()  # the newline that ends the last line does not start another
-    items: list[Item] = []
-    current: Item | None = None
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        number = index + 1
-        index += 1
-        if not line.strip(" "):
-            if current is not None:
-                raise LayoutError(
-                    number, 1, f"blank line inside the item that starts on line {current.line}"
-                )
-            continue
-        tokens = tokenize_line(line, number)
+def _tab(line: str, number: int) -> LayoutError:
+    return LayoutError(number, line.index("\t") + 1, "tab character; use spaces")
+
+
+class _Reader:
+    """Splits the text into items without nesting."""
+
+    def __init__(self, text: str) -> None:
+        self.lines = text.replace("\r\n", "\n").split("\n")
+        if self.lines[-1] == "":
+            self.lines.pop()  # the newline that ends the last line does not start another
+        self.index = 0  # of the next line
+        self.items: list[Item] = []
+        self.current: Item | None = None
+        self.errors: list[LayoutError] = []
+
+    def report(self, line: int, column: int, message: str, length: int = 1) -> None:
+        self.errors.append(LayoutError(line, column, message, length))
+
+    def end(self, broken: bool = False) -> Item:
+        item = self.current
+        assert item is not None
+        item.broken = item.broken or broken
+        self.items.append(item)
+        self.current = None
+        return item
+
+    def run(self) -> None:
+        while self.index < len(self.lines):
+            line = self.lines[self.index]
+            self.index += 1
+            if line.strip(" "):
+                self.line(line, self.index)
+            elif self.current is not None:
+                self.unended(self.index, "blank line inside the item that starts on line {}")
+        if self.current is not None:
+            at = len(self.lines)
+            self.unended(at, "the item that starts on line {} has no terminator")
+
+    def unended(self, line: int, message: str) -> None:
+        start = self.current.line
+        # A period without a space after it may have been the terminator. It is reported.
+        if not any(e.line >= start and e.message == NO_SPACE for e in self.errors):
+            self.report(line, 1, message.format(start))
+        self.end(broken=True)
+
+    def line(self, line: str, number: int) -> None:
+        tokens, errors = scan_line(line, number)
+        self.errors += errors
+        wrong = [e.column for e in errors]  # each belongs to the item of the token after it
         for position, token in enumerate(tokens):
-            if current is None:
-                first_on_line = position == 0
-                indent = token.column - 1 if first_on_line else items[-1].indent
-                if token.kind == "WORD" and token.text[0].islower():
-                    raise LayoutError(
-                        token.line,
-                        token.column,
-                        "the first word of an item is capitalized",
-                        len(token.text),
-                    )
-                current = Item("sentence", token.line, indent)
+            if self.current is None:
+                self.start(token, position == 0, "\t" in line[: token.column - 1])
+            while wrong and wrong[0] <= token.column:
+                wrong.pop(0)
+                self.current.broken = True
             if token.kind == "PERIOD":
-                if not current.tokens:
-                    raise LayoutError(token.line, token.column, "empty sentence")
-                items.append(current)
-                current = None
+                self.period(token)
             elif token.kind == "COLON":
-                if position != len(tokens) - 1:
-                    raise LayoutError(
-                        token.line, token.column, "a colon may only end a block header line"
-                    )
-                if not current.tokens:
-                    raise LayoutError(token.line, token.column, "empty block header")
-                if current.line != token.line:
-                    raise LayoutError(
-                        token.line, token.column, "a block header must fit on one line"
-                    )
-                current.kind = "block"
-                items.append(current)
-                header = current
-                current = None
-                if [t.text for t in header.tokens] == ["Note"]:
-                    header.kind = "note"
-                    body: list[str] = []
-                    while index < len(lines):
-                        raw = lines[index]
-                        if "\t" in raw:
-                            raise LayoutError(
-                                index + 1, raw.index("\t") + 1, "tab character; use spaces"
-                            )
-                        if raw.strip(" ") and len(raw) - len(raw.lstrip(" ")) <= header.indent:
-                            break
-                        body.append(raw)
-                        index += 1
-                    while body and not body[-1].strip(" "):
-                        body.pop()
-                    if not body:
-                        raise LayoutError(header.line, header.indent + 1, "empty block")
-                    header.text = "\n".join(body)
+                self.colon(token, tokens[position + 1 :])
+                return
             else:
-                current.tokens.append(token)
-    if current is not None:
-        raise LayoutError(
-            len(lines), 1, f"the item that starts on line {current.line} has no terminator"
-        )
-    return items
+                self.current.tokens.append(token)
+        if wrong and self.current is not None:
+            self.current.broken = True
+
+    def start(self, token: Token, first_on_line: bool, after_tab: bool) -> None:
+        previous = self.items[-1] if self.items else None
+        # Only an item can stand before this token on its line, unless a violation hides it.
+        indent = token.column - 1 if first_on_line or previous is None else previous.indent
+        if first_on_line and after_tab and previous is not None:
+            # Its indentation is unknown. Take the nearest place that it can have.
+            indent = previous.indent + (previous.kind == "block")
+        self.current = Item("sentence", token.line, indent)
+        if token.kind != "WORD" or not token.text[0].islower():
+            return
+        if previous is not None and previous.kind != "note":
+            if previous.broken and (not first_on_line or indent > previous.indent):
+                self.current = self.items.pop()  # the rest of an item that ended too early
+                return
+            if not first_on_line:
+                previous.broken = True  # both are parts of one sentence
+        message = "the first word of an item is capitalized"
+        self.report(token.line, token.column, message, len(token.text))
+        self.current.broken = True
+
+    def period(self, token: Token) -> None:
+        self.current.kind = "sentence"
+        if self.current.tokens:
+            self.end()
+            return
+        if not self.current.broken:
+            self.report(token.line, token.column, "empty sentence")
+        self.current = None
+
+    def colon(self, token: Token, rest: list[Token]) -> None:
+        """End a block header. What follows on its line is no item."""
+        item = self.current
+        item.kind = "block"
+        message = None
+        if rest:
+            message = "a colon may only end a block header line"
+        elif not item.tokens:
+            message = "empty block header"
+        elif item.line != token.line:
+            message = "a block header must fit on one line"
+        if message is not None:
+            self.report(token.line, token.column, message)
+            self.split(token)
+            self.current.broken = self.current.broken or item is self.current
+        if not self.current.tokens:
+            self.current.tokens.append(token)  # an item has a first token
+        header = self.end()
+        if [t.text for t in header.tokens] == ["Note"]:
+            self.note(header)
+
+    def split(self, colon: Token) -> None:
+        """A header after a sentence without a period: two items, and only the first is broken."""
+        item = self.current
+        last = [t for t in item.tokens if t.line == colon.line]
+        if item.line == colon.line or not last or last[0].text[0].islower():
+            return
+        before = Item("sentence", item.line, item.indent, item.tokens[: -len(last)], broken=True)
+        self.items.append(before)
+        damaged = any(e.line == colon.line for e in self.errors[:-1])
+        self.current = Item("block", colon.line, last[0].column - 1, last, broken=damaged)
+
+    def note(self, header: Item) -> None:
+        header.kind = "note"
+        body: list[str] = []
+        while self.index < len(self.lines):
+            raw = self.lines[self.index]
+            before = raw[: len(raw) - len(raw.lstrip(" \t"))]
+            if raw.strip(" ") and "\t" not in before and len(before) <= header.indent:
+                break
+            self.index += 1
+            if "\t" in raw:
+                self.errors.append(_tab(raw, self.index))
+                header.broken = True
+            body.append(raw)
+        while body and not body[-1].strip(" "):
+            body.pop()
+        if not body and not header.broken:
+            self.report(header.line, header.indent + 1, "empty block")
+        header.text = "\n".join(body)
+
+
+def read(text: str) -> tuple[list[Item], list[LayoutError]]:
+    """The top-level items of a document, with block bodies nested, and every violation.
+
+    The violations are in the order in which they were found.
+    """
+    reader = _Reader(text)
+    reader.run()
+    errors = reader.errors
+    root = Item("block", 0, -1)
+    stack = [root]
+    # The indentations seen in each block. A second one is reported once.
+    known: dict[int, set[int]] = {}
+    for item in reader.items:
+        while item.indent <= stack[-1].indent:
+            stack.pop()
+        above = stack[-1]
+        while stack[-1].kind != "block":
+            stack.pop()
+        parent = stack[-1]
+        parent.children.append(item)
+        stack.append(item)
+        if item.broken:
+            continue  # its place may be wrong too
+        indents = known.setdefault(id(parent), set())
+        if item.indent not in indents and not above.broken:
+            message = None
+            if above is not parent:
+                message = f"an item cannot be nested under a {above.kind}"
+            elif indents:
+                first = next(c for c in parent.children if not c.broken)
+                message = f"indentation of {item.indent} does not match its siblings "
+                message += f"at {first.indent}"
+            if message is not None:
+                errors.append(LayoutError(item.line, item.indent + 1, message))
+        indents.add(item.indent)
+    for item in walk(root.children):
+        if item.kind == "block" and not item.children and not item.broken:
+            errors.append(LayoutError(item.line, item.indent + 1, "empty block"))
+    return root.children, errors
 
 
 def parse(text: str) -> list[Item]:
-    """Return the top-level items of a document, with block bodies nested."""
-    root = Item("block", 0, -1)
-    stack = [root]
-    for item in _flat_items(text):
-        while item.indent <= stack[-1].indent:
-            stack.pop()
-        parent = stack[-1]
-        if parent.kind != "block":
-            raise LayoutError(
-                item.line, item.indent + 1, f"an item cannot be nested under a {parent.kind}"
-            )
-        if parent.children and parent.children[0].indent != item.indent:
-            raise LayoutError(
-                item.line,
-                item.indent + 1,
-                f"indentation of {item.indent} does not match its siblings "
-                f"at {parent.children[0].indent}",
-            )
-        parent.children.append(item)
-        stack.append(item)
-    for item in walk(root.children):
-        if item.kind == "block" and not item.children:
-            raise LayoutError(item.line, item.indent + 1, "empty block")
-    return root.children
+    """The items of a document that breaks no layout rule. Raises the first violation."""
+    items, errors = read(text)
+    if errors:
+        raise errors[0]
+    return items
 
 
 def walk(items: list[Item]) -> Iterator[Item]:

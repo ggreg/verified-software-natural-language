@@ -6,40 +6,51 @@
 const TOKEN =
   /(?<STRING>"[^"\n]*")|(?<NUMBER>[0-9]+(?:(?:_[0-9]+)+|(?:,[0-9]{3}(?![0-9]))+)?(?:\.[0-9]+)?%?)|(?<WORD>[A-Za-z][A-Za-z0-9]*(?:['\-][A-Za-z0-9]+)*)|(?<PERIOD>\.)|(?<COLON>:)|(?<PUNCT>[,\[\]()/])|(?<WS>[ ]+)|(?<BAD>.)/gsu;
 
-class LayoutError extends Error {
-  constructor(line, column, message) {
-    super(`${line}:${column}: ${message}`);
-    this.line = line;
-    this.column = column;
-    this.detail = message;
-  }
-}
+const NO_SPACE = "a period must be followed by a space";
+const layoutError = (line, column, message) => ({ line, column, message });
+const codePoints = (text) => [...text].length; // columns count code points, as Python does
+const tabError = (line, number) =>
+  layoutError(number, codePoints(line.slice(0, line.indexOf("\t"))) + 1, "tab character; use spaces");
+const isBlank = (line) => !line.replaceAll(" ", "");
 
-function tokenizeLine(line, number) {
+function scanLine(line, number) {
   const tokens = [];
+  const errors = [];
   let previousEnd = -1;
   let previousKind = "";
   let previousText = "";
   if (line.includes("\t")) {
-    throw new LayoutError(number, [...line.slice(0, line.indexOf("\t"))].length + 1, "tab character; use spaces");
+    errors.push(tabError(line, number));
+    line = line.replaceAll("\t", " ");
   }
   for (const match of line.matchAll(TOKEN)) {
     const kind = Object.keys(match.groups).find((k) => match.groups[k] !== undefined);
     const text = match[0];
-    const column = [...line.slice(0, match.index)].length + 1; // count code points, as Python does
+    const column = codePoints(line.slice(0, match.index)) + 1;
     if (kind === "WS") continue;
     if (kind === "BAD") {
-      if (text === '"') throw new LayoutError(number, column, "unterminated string");
+      if (text === '"') {
+        errors.push(layoutError(number, column, "unterminated string"));
+        // The string hides the rest of the line. Its last character may end the item.
+        const rest = line.replace(/ +$/, "");
+        const last = rest[rest.length - 1];
+        if (last === "." || last === ":") {
+          tokens.push({ kind: last === "." ? "PERIOD" : "COLON", text: last, line: number, column: codePoints(rest) });
+        }
+        break;
+      }
       const code = text.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
-      throw new LayoutError(number, column, `unexpected character '${text}' (U+${code})`);
+      errors.push(layoutError(number, column, `unexpected character '${text}' (U+${code})`));
+      continue;
     }
     if (previousEnd === match.index) {
       if (previousKind === "NUMBER" && ["WORD", "NUMBER", "STRING"].includes(kind)) {
-        throw new LayoutError(number, column, "a number must be followed by a space before its unit");
-      }
-      if (previousKind === "PERIOD") throw new LayoutError(number, column, "a period must be followed by a space");
-      if (previousText === "," && kind === "NUMBER") {
-        throw new LayoutError(number, column, "a comma must be followed by a space, or by three digits");
+        errors.push(layoutError(number, column, "a number must be followed by a space before its unit"));
+      } else if (previousKind === "PERIOD") {
+        errors.push(layoutError(number, column, NO_SPACE));
+        tokens.pop(); // it ends no item
+      } else if (previousText === "," && kind === "NUMBER") {
+        errors.push(layoutError(number, column, "a comma must be followed by a space, or by three digits"));
       }
     }
     tokens.push({ kind, text, line: number, column });
@@ -47,107 +58,195 @@ function tokenizeLine(line, number) {
     previousKind = kind;
     previousText = text;
   }
-  return tokens;
+  return { tokens, errors };
 }
 
-function flatItems(text) {
-  const lines = text.replaceAll("\r\n", "\n").split("\n");
-  if (lines[lines.length - 1] === "") lines.pop();
-  const items = [];
-  let current = null;
-  let index = 0;
-  while (index < lines.length) {
-    const line = lines[index];
-    const number = index + 1;
-    index += 1;
-    if (!line.replaceAll(" ", "")) {
-      if (current) {
-        throw new LayoutError(number, 1, `blank line inside the item that starts on line ${current.line}`);
+const newItem = (kind, line, indent, tokens = [], broken = false) => ({
+  kind, line, indent, tokens, children: [], text: "", broken,
+});
+const startsLower = (token) => token.kind === "WORD" && /^[a-z]/.test(token.text);
+
+/* Splits the text into items without nesting. The methods follow _Reader in layout.py. */
+class LayoutReader {
+  constructor(text) {
+    this.lines = text.replaceAll("\r\n", "\n").split("\n");
+    if (this.lines[this.lines.length - 1] === "") this.lines.pop();
+    this.index = 0;
+    this.items = [];
+    this.current = null;
+    this.errors = [];
+  }
+
+  report(line, column, message) {
+    this.errors.push(layoutError(line, column, message));
+  }
+
+  end(broken = false) {
+    const item = this.current;
+    item.broken = item.broken || broken;
+    this.items.push(item);
+    this.current = null;
+    return item;
+  }
+
+  run() {
+    while (this.index < this.lines.length) {
+      const line = this.lines[this.index];
+      this.index += 1;
+      if (!isBlank(line)) this.line(line, this.index);
+      else if (this.current) {
+        this.unended(this.index, `blank line inside the item that starts on line ${this.current.line}`);
       }
-      continue;
     }
-    const tokens = tokenizeLine(line, number);
+    if (this.current) {
+      this.unended(this.lines.length, `the item that starts on line ${this.current.line} has no terminator`);
+    }
+  }
+
+  unended(line, message) {
+    // A period without a space after it may have been the terminator. It is reported.
+    const start = this.current.line;
+    if (!this.errors.some((e) => e.line >= start && e.message === NO_SPACE)) this.report(line, 1, message);
+    this.end(true);
+  }
+
+  line(line, number) {
+    const { tokens, errors } = scanLine(line, number);
+    this.errors.push(...errors);
+    const wrong = errors.map((e) => e.column); // each belongs to the item of the token after it
     for (let position = 0; position < tokens.length; position += 1) {
       const token = tokens[position];
-      if (!current) {
-        const indent = position === 0 ? token.column - 1 : items[items.length - 1].indent;
-        if (token.kind === "WORD" && /^[a-z]/.test(token.text)) {
-          throw new LayoutError(token.line, token.column, "the first word of an item is capitalized");
-        }
-        current = { kind: "sentence", line: token.line, indent, tokens: [], children: [], text: "" };
+      if (!this.current) {
+        const before = [...line].slice(0, token.column - 1);
+        this.start(token, position === 0, before.includes("\t"));
       }
-      if (token.kind === "PERIOD") {
-        if (!current.tokens.length) throw new LayoutError(token.line, token.column, "empty sentence");
-        items.push(current);
-        current = null;
-      } else if (token.kind === "COLON") {
-        if (position !== tokens.length - 1) {
-          throw new LayoutError(token.line, token.column, "a colon may only end a block header line");
-        }
-        if (!current.tokens.length) throw new LayoutError(token.line, token.column, "empty block header");
-        if (current.line !== token.line) {
-          throw new LayoutError(token.line, token.column, "a block header must fit on one line");
-        }
-        current.kind = "block";
-        items.push(current);
-        const header = current;
-        current = null;
-        if (header.tokens.length === 1 && header.tokens[0].text === "Note") {
-          header.kind = "note";
-          const body = [];
-          while (index < lines.length) {
-            const raw = lines[index];
-            if (raw.includes("\t")) {
-              throw new LayoutError(index + 1, [...raw.slice(0, raw.indexOf("\t"))].length + 1, "tab character; use spaces");
-            }
-            if (raw.replaceAll(" ", "") && raw.length - raw.replace(/^ +/, "").length <= header.indent) break;
-            body.push(raw);
-            index += 1;
-          }
-          while (body.length && !body[body.length - 1].replaceAll(" ", "")) body.pop();
-          if (!body.length) throw new LayoutError(header.line, header.indent + 1, "empty block");
-          header.text = body.join("\n");
-        }
-      } else {
-        current.tokens.push(token);
+      while (wrong.length && wrong[0] <= token.column) {
+        wrong.shift();
+        this.current.broken = true;
       }
+      if (token.kind === "PERIOD") this.period(token);
+      else if (token.kind === "COLON") {
+        this.colon(token, position < tokens.length - 1);
+        return;
+      } else this.current.tokens.push(token);
     }
+    if (wrong.length && this.current) this.current.broken = true;
   }
-  if (current) {
-    throw new LayoutError(lines.length, 1, `the item that starts on line ${current.line} has no terminator`);
+
+  start(token, firstOnLine, afterTab) {
+    const previous = this.items[this.items.length - 1];
+    let indent = firstOnLine || !previous ? token.column - 1 : previous.indent;
+    if (firstOnLine && afterTab && previous) {
+      // Its indentation is unknown. Take the nearest place that it can have.
+      indent = previous.indent + (previous.kind === "block" ? 1 : 0);
+    }
+    this.current = newItem("sentence", token.line, indent);
+    if (!startsLower(token)) return;
+    if (previous && previous.kind !== "note") {
+      if (previous.broken && (!firstOnLine || indent > previous.indent)) {
+        this.current = this.items.pop(); // the rest of an item that ended too early
+        return;
+      }
+      if (!firstOnLine) previous.broken = true; // both are parts of one sentence
+    }
+    this.report(token.line, token.column, "the first word of an item is capitalized");
+    this.current.broken = true;
   }
-  return items;
+
+  period(token) {
+    this.current.kind = "sentence";
+    if (this.current.tokens.length) {
+      this.end();
+      return;
+    }
+    if (!this.current.broken) this.report(token.line, token.column, "empty sentence");
+    this.current = null;
+  }
+
+  colon(token, hasRest) {
+    const item = this.current;
+    item.kind = "block";
+    let message = null;
+    if (hasRest) message = "a colon may only end a block header line";
+    else if (!item.tokens.length) message = "empty block header";
+    else if (item.line !== token.line) message = "a block header must fit on one line";
+    if (message) {
+      this.report(token.line, token.column, message);
+      this.split(token);
+      this.current.broken = this.current.broken || item === this.current;
+    }
+    if (!this.current.tokens.length) this.current.tokens.push(token); // an item has a first token
+    const header = this.end();
+    if (header.tokens.length === 1 && header.tokens[0].text === "Note") this.note(header);
+  }
+
+  /* A header after a sentence without a period: two items, and only the first is broken. */
+  split(colon) {
+    const item = this.current;
+    const last = item.tokens.filter((t) => t.line === colon.line);
+    if (item.line === colon.line || !last.length || /^[a-z]/.test(last[0].text)) return;
+    const before = item.tokens.slice(0, item.tokens.length - last.length);
+    this.items.push(newItem("sentence", item.line, item.indent, before, true));
+    const damaged = this.errors.slice(0, -1).some((e) => e.line === colon.line);
+    this.current = newItem("block", colon.line, last[0].column - 1, last, damaged);
+  }
+
+  note(header) {
+    header.kind = "note";
+    const body = [];
+    while (this.index < this.lines.length) {
+      const raw = this.lines[this.index];
+      const before = raw.match(/^[ \t]*/)[0];
+      if (!isBlank(raw) && !before.includes("\t") && before.length <= header.indent) break;
+      this.index += 1;
+      if (raw.includes("\t")) {
+        this.errors.push(tabError(raw, this.index));
+        header.broken = true;
+      }
+      body.push(raw);
+    }
+    while (body.length && isBlank(body[body.length - 1])) body.pop();
+    if (!body.length && !header.broken) this.report(header.line, header.indent + 1, "empty block");
+    header.text = body.join("\n");
+  }
 }
 
-function parseLayout(text) {
-  const root = { kind: "block", line: 0, indent: -1, children: [] };
+/* The items of a document and every violation, in the order in which they were found. */
+function readLayout(text) {
+  const reader = new LayoutReader(text);
+  reader.run();
+  const errors = reader.errors;
+  const root = newItem("block", 0, -1);
   const stack = [root];
-  for (const item of flatItems(text)) {
-    while (item.indent <= stack[stack.length - 1].indent) stack.pop();
-    const parent = stack[stack.length - 1];
-    if (parent.kind !== "block") {
-      throw new LayoutError(item.line, item.indent + 1, `an item cannot be nested under a ${parent.kind}`);
-    }
-    if (parent.children.length && parent.children[0].indent !== item.indent) {
-      throw new LayoutError(
-        item.line,
-        item.indent + 1,
-        `indentation of ${item.indent} does not match its siblings at ${parent.children[0].indent}`,
-      );
-    }
+  const top = () => stack[stack.length - 1];
+  const known = new Map(); // the indentations seen in each block; a second one is reported once
+  for (const item of reader.items) {
+    while (item.indent <= top().indent) stack.pop();
+    const above = top();
+    while (top().kind !== "block") stack.pop();
+    const parent = top();
     parent.children.push(item);
     stack.push(item);
-  }
-  const check = (item) => {
-    for (const child of item.children) {
-      if (child.kind === "block" && !child.children.length) {
-        throw new LayoutError(child.line, child.indent + 1, "empty block");
+    if (item.broken) continue; // its place may be wrong too
+    if (!known.has(parent)) known.set(parent, new Set());
+    const indents = known.get(parent);
+    if (!indents.has(item.indent) && !above.broken) {
+      if (above !== parent) {
+        errors.push(layoutError(item.line, item.indent + 1, `an item cannot be nested under a ${above.kind}`));
+      } else if (indents.size) {
+        const first = parent.children.find((c) => !c.broken).indent;
+        const message = `indentation of ${item.indent} does not match its siblings at ${first}`;
+        errors.push(layoutError(item.line, item.indent + 1, message));
       }
-      check(child);
     }
-  };
-  check(root);
-  return root.children;
+    indents.add(item.indent);
+  }
+  for (const item of reader.items) {
+    if (item.kind === "block" && !item.children.length && !item.broken) {
+      errors.push(layoutError(item.line, item.indent + 1, "empty block"));
+    }
+  }
+  return { items: root.children, errors };
 }
 
 function countItems(items) {
@@ -311,7 +410,7 @@ function highlightSegments(text) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { parseLayout, countItems, LayoutError, highlightSegments };
+  module.exports = { readLayout, countItems, highlightSegments };
 }
 
 /* ---------- Figures ---------- */
@@ -439,6 +538,7 @@ if (typeof document !== "undefined") {
         name: "Valid",
         text: 'Contract "InteractiveServing":\n  Applies to "Interactive" in "ProductionMix".\n\n  At least 99 percent of offered requests\n    must complete successfully\n    with TTFT at most 500 milliseconds.\n\nNote:\n  Free text: never parsed.\n',
       },
+      { name: "Two mistakes", text: 'Pool "Prefill":\n  Contains $2 workers.\n  Tensor parallelism is 4.\n  Load is 500ms.\n' },
       { name: "Missing period", text: 'Pool "Prefill":\n  Contains 2 workers\n\n  Tensor parallelism is 4.\n' },
       { name: "Hyphenated quantity", text: "Follow each offer through its 120-second deadline.\n" },
       { name: "Colon mid-line", text: 'Pool "Prefill": Contains 2 workers.\n' },
@@ -491,16 +591,16 @@ if (typeof document !== "undefined") {
       );
     const run = () => {
       paint();
-      try {
-        const items = parseLayout(input.value);
+      const { items, errors } = readLayout(input.value);
+      if (errors.length) {
+        errors.sort((a, b) => a.line - b.line || a.column - b.column);
+        const found = errors.map((e) => `Line ${e.line}, column ${e.column}: ${e.message}.`);
+        result.set("fail", "NoParse", found.join(" "));
+      } else {
         const n = countItems(items);
         result.set("pass", "Layout accepted", `${n} item${n === 1 ? "" : "s"}. Sentences are not interpreted here.`);
-        tree.replaceChildren(renderItems(items));
-      } catch (error) {
-        if (!(error instanceof LayoutError)) throw error;
-        result.set("fail", "NoParse", `Line ${error.line}, column ${error.column}: ${error.detail}.`);
-        tree.replaceChildren();
       }
+      tree.replaceChildren(...(errors.length ? [] : [renderItems(items)]));
     };
     input.addEventListener("input", () => {
       picks.mark("");

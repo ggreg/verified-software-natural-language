@@ -5,8 +5,8 @@ term recognition (5.3), sentence parsing (6.4) for the forms built so far, the s
 (8) and the checks that need several sentences. Later stages are
 added here as they are built, so that every tool runs the same pipeline.
 
-Known gap: the layout stage stops at its first violation, so a document with a layout error
-yields one diagnostic and no items. Later stages report per item and do not stop.
+The layout stage reports every violation. The later stages run only on a document without one.
+They report per item and do not stop.
 """
 
 from __future__ import annotations
@@ -74,11 +74,11 @@ def parse_text(text: str, path: Path | None = None) -> Result:
     for a profile, where its specification is. The sentences of a profile without a path are
     not checked against names and vocabulary.
     """
-    try:
-        items = layout.parse(text)
-    except layout.LayoutError as error:
-        # The layout stage stops at the first violation, so there is one diagnostic.
-        return Result(diagnostics=[Diagnostic("NoParse", _span(error), error.message)])
+    items, errors = layout.read(text)
+    if errors:
+        # The later stages do not run. One damaged header makes them report every sentence in it.
+        errors.sort(key=lambda e: (e.line, e.column))
+        return Result(items, [Diagnostic("NoParse", _span(e), e.message) for e in errors])
     structure, diagnostics = document.build(items, path)
     specification = None
     if structure.layer == document.PROFILE:
