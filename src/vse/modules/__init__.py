@@ -616,6 +616,12 @@ class Vocabulary:
                     registry.lookup(value)
                 except UnitError as error:
                     raise InvalidModule(f"{entry}: {error}") from None
+                if "demand" in entry.fields:
+                    verb = self.resolve(entry.module, entry.fields["demand"], "verb")
+                    wanted = self.rate_unit(verb.module, verb.id)
+                    if registry.lookup(value).dimension != wanted.dimension:
+                        message = f"'{value}' is not a rate of the operations of '{verb.id}'"
+                        raise InvalidModule(f"{entry}: {message}")
 
     def formula(self, entry: Entry) -> formula.Formula | None:
         return self._formulas.get((entry.module, entry.kind, entry.id))
@@ -686,7 +692,7 @@ class Vocabulary:
             for entry in module.entries
             if entry.kind == "attribute"
             and entry.fields.get("value") in (noun.id, noun.fields.get("plural"))
-            and (entry.module == noun.module or noun.module in dict(module.requires))
+            and noun.module in (CORE[0], module.name, *dict(module.requires))
             and any(self.accepts(entry, "of", own) for own in self.nouns(owner))
         ]
         return found[0] if len(found) == 1 else None

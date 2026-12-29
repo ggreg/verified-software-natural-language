@@ -748,6 +748,11 @@ def _finite(found: Recognized) -> tuple[Entry, bool] | None:
     return (reading.entries[0], reading.role == "passive") if reading is not None else None
 
 
+def _active(found: Recognized) -> tuple[Entry, bool] | None:
+    verb = _finite(found)
+    return verb if verb is not None and not verb[1] else None
+
+
 _rest = seq(term(_finite, "a verb"), object_, _arguments)
 S2_ELIDED = build(
     _rest,
@@ -923,7 +928,7 @@ S17 = build(
                 seq(word("every", "each", "any"), nouns),
                 lambda tokens, _, found: Members(tokens, None, found),
             ),
-            term(_finite, "a verb"),
+            term(_active, "a verb in its active form"),
             opt(alt(_whole_object, _parts)),
             multiplicity,
             _arguments,

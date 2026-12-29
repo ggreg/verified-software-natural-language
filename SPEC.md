@@ -409,7 +409,7 @@ Rules for these productions:
 - **Pronouns in S2 and S5.** Only the types that the verb takes decide whether an earlier entity is compatible. Every name counts, also one in a list, after `of type` or before a type noun. One entity named twice counts once. Two compatible ones make the sentence `Ambiguous`. None makes it `Incomplete`. A pronoun means the enclosing block only when that block declares an entity. An elided subject is not named, so it does not count: `Transfers a queue to it.` means the queue.
 - **Variables in S2 and S5.** A variable means what its own sentence binds, or else what the nearest flow binds.
 - **Not decided yet** (issue #66): which verbs need an object, and whether the order of names or a passive form may change the hash.
-- **Where S17 stands.** It is a form of the `Dependency` block only. Its status is Provisional, frozen in M2. A sentence there that matches neither S17 nor another form is `NoParse`. A relation (S2) in that block states no multiplicity.
+- **Where S17 stands.** It is a form of the `Dependency` block only. Its status is Provisional, frozen in M2. A sentence there that matches neither S17 nor another form is `NoParse`. A relation (S2) in that block states no multiplicity. The verb of S17 has its active form.
 - **Destination of S17.** An edge has one destination: the one entity that the sentence names after its verb, as the object or after a preposition. Without one the sentence is `Incomplete`. With several it is `Ambiguous`.
 - **Parts of the destination.** `calls each partition of "Shard" once` means once for each partition. An attribute of the destination says how many there are: `Partition count is 8 partitions.` When the vocabulary has no such attribute, or several, the sentence is a `TypeError`.
 - **`the` in S17.** `the payload` is the one payload that each member of the population has. It means the same as `one payload`. It does not mean a defined term.
@@ -494,8 +494,8 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 - A measure is not computed, unless its vocabulary entry has a formula with an assumption (section 9). `admitted request rate` is the arrival rate if every offered request is admitted. Without an owner it has a value only for a whole workload: not in the scope of one class, and not inside a block for a part of the system, such as a pool or a resource.
 - A measure whose vocabulary entry has a `demand` (section 9) is computed from the edges. `read rate of "IndexStore"` is the rate at which requests of the workload cause reads there. An edge adds the rate of its population, times its multiplicity, times the number of parts. The edges to one destination add up.
 - The rate of offered requests is the arrival rate. Admitted requests have the same rate, with the assumption of the measure `admitted request rate`. Requests of one class have the share that its probability gives. Requests of another workload add nothing.
-- The `retry share` of a service is the largest share of the calls to it that are sent once more. The calls that reach it are then those of its edges times one plus that share. The value is a demand at that limit, and this is one of its assumptions. Without a retry share, the stated multiplicity is the whole count.
-- The rate from edges is missing when no edge leads to the entity, when a relation of the same verb in a `Dependency` block has no multiplicity, when the edge stands in a block with a scope, or when the expression holds for one class only.
+- The `retry share` of a service is the largest share of the calls to it that are sent once more. The calls that reach it are then those of its edges times one plus that share. The value is a demand at that limit, and this is one of its assumptions. A share above 100 percent is a `TypeError`. Without a retry share, the stated multiplicity is the whole count.
+- The rate from edges is missing when no edge leads to the entity, when a sentence with the same verb in a `Dependency` block has no multiplicity (a prohibition does not count), when the edge stands in a block with a scope or inside a workload or a class, or when the expression holds for one class only.
 - A definition that writes a rate out itself, such as the demand of `KVFabric` in the example, is not checked against the edges.
 - Each result lists the assumptions that it uses, also those of the definitions it depends on. It also lists its inputs: definitions, stated values with their sentences, and vocabulary formulas with their own inputs. A definition with a value for each class is listed with all of them, also when only some of the classes count. `vse derive` prints these chains, and `vse derive --json` gives them to tools.
 - A value stated in a `Scenario` or `Regression` block, or in a block with a scope, holds only there. No definition uses it until scenarios are evaluated (issue #86).
@@ -547,7 +547,7 @@ join = { finite = "joins", subject = ["player"], object = ["entity"], definition
 
 A measure may have a `formula` over attributes of the workload. It must then have `assumes`, a sentence that says when the formula holds. The value is analytical and never evidence of what was measured.
 
-A measure may have a `demand` in place of a formula: the verb whose operations it counts, as in `demand = "read"`. Its value comes from the edges with that verb to its owner (section 8). It must have `assumes` too.
+A measure may have a `demand` in place of a formula: the verb whose operations it counts, as in `demand = "read"`. Its value comes from the edges with that verb to its owner (section 8). It must have `assumes` too. Its `value` is a rate of these operations, such as `reads/minute`. This needs a type noun with the base form of the verb and `count = true`.
 
 **Rejected modules.** These are errors at the `Import` sentence:
 
@@ -556,7 +556,7 @@ A measure may have a `demand` in place of a formula: the verb whose operations i
 - A collision: two imported terms of one class with the same words, or a term that is a function word, a number word, a variable or a core unit. The modules that one module requires may not define the same base form in one kind either. VSE 0.4 has no syntax to qualify a term by its module.
 - A cycle: a definition or a formula that depends on itself, or modules that require each other.
 - A formula that does not parse, divides by the number zero, uses an attribute of another owner, or has another unit than the `value` of its entry. More than 32 formulas that use each other in a row.
-- A measure with a `formula` or a `demand` and no `assumes`, with both a `formula` and a `demand`, or with `assumes` alone.
+- A measure with a `formula` or a `demand` and no `assumes`, with both a `formula` and a `demand`, or with `assumes` alone. A `demand` whose `value` is not a rate of the operations of its verb.
 - `quantities` that leave out a symbol, or that have several dimensions.
 
 Modules for 0.4:

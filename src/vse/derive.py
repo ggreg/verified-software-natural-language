@@ -13,10 +13,11 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from vse.edges import Link, links, ordered
+from vse.force import PROHIBITION
 from vse.formula import Formula, Reference, combine, evaluate
 from vse.model import ABOVE, Definition, Expression, Load, Model, Scope, Source, Total
 from vse.modules import CLASS, CORE, REQUEST, WORKLOAD, Entry, Vocabulary
-from vse.relations import Entities, Population
+from vse.relations import Entities, Population, Statement
 from vse.units import Quantity, Registry, Unit
 from vse.values import Operand, Value, canonical
 
@@ -210,17 +211,26 @@ class Evaluator:
                 self.sources[key] = prefix + ident, sources[ident]
                 if under.get(ident.rpartition("/")[0] or None, False):
                     self.conditional.add(key)
-            for relation in part.relations:
-                block = prefix + relation.id.rpartition("/")[0]
-                if self.types.get(block) == "dependency":
-                    said = relation.statement
-                    ends = (said.object, *(argument for _, argument in said.arguments))
-                    for end in ends:
-                        for ident in end.ids if isinstance(end, Entities) else ():
-                            load = self.reference(prefix, ident), said.verb
-                            self.uncounted.setdefault(load, []).append(prefix)
+            # Sentences of a Dependency block about a use, without how often it happens.
+            said = [(r.id, r.statement) for r in part.relations]
+            said += [
+                (r.id, r.predicate)
+                for r in part.requirements
+                if isinstance(r.predicate, Statement) and r.force != PROHIBITION
+            ]
+            for ident, statement in said:
+                block = prefix + ident.rpartition("/")[0]
+                if self.types.get(block) != "dependency":
+                    continue
+                used = statement.subject if statement.passive else statement.object
+                for end in (used, *(argument for _, argument in statement.arguments)):
+                    for name in end.ids if isinstance(end, Entities) else ():
+                        load = self.reference(prefix, name), statement.verb
+                        self.uncounted.setdefault(load, []).append(prefix)
             for edge in part.edges:
-                if under.get(edge.id.rpartition("/")[0] or None, False):
+                block = prefix + edge.id.rpartition("/")[0]
+                inside = any(self.enclosing(block, kind) for kind in (WORKLOAD, CLASS))
+                if inside or under.get(edge.id.rpartition("/")[0] or None, False):
                     self.conditional_edges.add(prefix + edge.id)
 
     def enclosing(self, block: str | None, kind: tuple[str, str]) -> str | None:
@@ -444,7 +454,8 @@ class Evaluator:
         value = self.record(given)
         if isinstance(value, Quantity):
             self.used.update(dict.fromkeys((*used, entry.fields["assumes"])))
-            return Quantity(value.base, self.vocabulary.value_unit(entry))
+            unit = self.vocabulary.value_unit(entry)
+            return Quantity(value.base / unit.factor, unit)
         return value
 
     def reached(self, prefix: str, workload: str) -> dict[Load, tuple[Input, tuple[str, ...]]]:
@@ -494,7 +505,9 @@ class Evaluator:
             text += f" * (1 + {{{RETRIES[1]}}})"
             if isinstance(retries, Quantity) and isinstance(total, Quantity):
                 total = bounded(Quantity(total.value * (1 + retries.base), unit))
-            elif isinstance(retries, Gap):
+            elif isinstance(retries, Gap) and not (
+                isinstance(total, Quantity) and total.value == 0
+            ):
                 total = self.apply("plus", [total, retries])
         name = f"{owner}/{module}:load:{verb}@{workload}"
         by = "the Dependency blocks"
@@ -512,7 +525,8 @@ class Evaluator:
             value = self.arriving(link, workload, known)
         factor = Quantity(edge.multiplicity)
         parts: Result = Quantity(1)
-        if edge.each is not None:
+        nothing = isinstance(value, Quantity) and value.value == 0
+        if edge.each is not None and not nothing:
             each = self.vocabulary.resolve(*edge.each, "type")
             counting = self.vocabulary.counting(each, self.types[owner])
             assert counting is not None  # the model stage checked it
@@ -544,15 +558,19 @@ class Evaluator:
             self.used.update(dict.fromkeys(used))
             return self.record(given)
         unknown = Gap((Missing("population", self.population(of), name),))
-        if of.type != REQUEST or of.qualifiers not in POPULATIONS:
+        if of.type != REQUEST:
+            return unknown
+        is_class = name is not None and self.vocabulary.is_kind(self.types[name], *CLASS)
+        if name is not None:
+            own = self.enclosing(name, WORKLOAD) if is_class else name
+            if own not in self.classes:  # another entity, or a class that no workload declares
+                return unknown
+            if own != workload:
+                return Quantity(0)
+        if of.qualifiers not in POPULATIONS:
             return unknown
         if "performance" not in self.vocabulary.modules:
             return Gap((Missing("attribute", ARRIVALS[1], workload),))
-        is_class = name is not None and self.vocabulary.is_kind(self.types[name], *CLASS)
-        if name is not None and name not in self.classes and not is_class:
-            return unknown
-        if name is not None and workload != (self.enclosing(name, WORKLOAD) if is_class else name):
-            return Quantity(0)
         rate = self.attribute(self.vocabulary.resolve(*ARRIVALS, "attribute"), workload)
         if POPULATIONS[of.qualifiers] is not None:  # admitted requests
             self.used[self.vocabulary.resolve(*ADMITTED, "measure").fields["assumes"]] = None

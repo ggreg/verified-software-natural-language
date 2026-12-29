@@ -237,3 +237,81 @@ The measured demand of "IndexStore" equals read rate of "IndexStore".
     assert compile_text(text, path).ok
     values = [d.value.base for d in found(text, path).derived.values()]
     assert values == [12080, 10080]
+
+
+# Found in the review of #94 --------------------------------------------------------------------
+
+MODULE = """name = "mine"
+version = "1.0"
+requires = { systems = "0.4" }
+[type]
+"fetch" = { plural = "fetches", count = true, definition = "F." }
+[attribute]
+"request capacity" = { of = ["service"], value = "requests", definition = "C." }
+[measure]
+"fetch rate" = { of = ["entity"], value = "fetches/minute", demand = "fetch", assumes = "All.", definition = "R." }
+[verb]
+fetch = { finite = "fetches", passive = "fetched by", subject = ["entity"], object = ["entity"], definition = "V." }
+"""  # noqa: E501
+
+
+def fetched(tmp_path, *edges):
+    (tmp_path / "modules").mkdir()
+    (tmp_path / "modules" / "mine-1.0.toml").write_text(MODULE, encoding="utf-8")
+    lines = "".join(f"  {edge}\n" for edge in edges)
+    text = f'Import "mine" version "1.0".\n{WORLD}{LOAD}Request capacity of "A" is 6 requests.\n'
+    text += f'Dependency "E":\n{lines}The demand of "D" equals fetch rate of "D".\n'
+    text += 'The other demand of "A" equals fetch rate of "A".\n'
+    return [d.value for d in found(text, tmp_path / "x.vse").derived.values()]
+
+
+def test_a_demand_in_another_unit_is_converted(tmp_path):
+    first, _ = fetched(tmp_path, 'Each request fetches "D" 3 times.')
+    assert str(first) == "18,000 fetches/minute"
+
+
+def test_parts_may_be_counted_in_a_unit_of_core(tmp_path):
+    _, second = fetched(tmp_path, 'Each request fetches each request of "A" once.')
+    assert str(second) == "36,000 fetches/minute"
+
+
+def test_a_passive_relation_is_about_its_subject(tmp_path):
+    edges = (
+        'Each request fetches "D" once.',
+        'Each request fetches "A" once.',
+        '"D" fetched by "A".',
+    )
+    first, second = fetched(tmp_path, *edges)
+    assert isinstance(first, Gap) and first.missing[0].kind == "times"
+    assert not isinstance(second, Gap)
+
+
+def test_what_another_workload_lacks_does_not_matter():
+    other = LOAD.replace('"W"', '"V"').replace('"X"', '"P"').replace('"Y"', '"Q"')
+    scoped = 'Contract "C":\n  Applies to "W".\n  ' + READS.strip()
+    for edges in (
+        ['Each successful "V" request reads "D" once.'],
+        ['Each "V" request calls each partition of "B" once.', 'Each "B" call reads "D" once.'],
+    ):
+        edges.append('Each "W" request reads "D" once.')
+        assert rate(*edges, before=LOAD + other, after=scoped) == 100
+
+
+def test_a_class_without_a_workload_has_no_rate():
+    alone = 'Class "Z":\n  Contains 2 replicas.\n'
+    edges = 'Each "Z" request reads "D" 9 times.', 'Each request reads "D" once.'
+    assert reasons(*edges, before=LOAD + alone) == [("population", "requests")]
+
+
+@pytest.mark.parametrize("indent", ["  ", "    "])
+def test_an_edge_inside_a_workload_or_a_class_holds_only_there(indent):
+    nested = f'{indent}Dependency "N":\n{indent}  Each request reads "D" 5 times.\n'
+    derived = found(WORLD + LOAD + nested + READS.lstrip())
+    [demand] = derived.derived.values()
+    assert [m.kind for m in demand.value.missing] == ["condition"]
+
+
+def test_a_permission_leaves_the_sum_open_and_a_prohibition_does_not():
+    once = 'Each request reads "D" once.'
+    assert reasons(once, 'Each request may read "D".') == [("times", "read")]
+    assert rate(once, 'No session may read "D".') == 100

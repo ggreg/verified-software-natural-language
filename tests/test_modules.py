@@ -583,6 +583,7 @@ def test_a_demand_names_a_verb_and_says_what_it_assumes(tmp_path):
             'demand = "use", formula = "1 request", assumes = "A."',
             "both a 'formula' and a 'demand'",
         ),
+        ('demand = "use", assumes = "A."', "is not a rate of the operations"),
         ('demand = "nothing", assumes = "A."', "'nothing' is not defined"),
     ):
         (tmp_path / "mine-1.0.toml").write_text(f"{head}rate = {{ {entry}, {fields} }}\n")

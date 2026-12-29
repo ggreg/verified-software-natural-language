@@ -790,6 +790,26 @@
       "source": "new",
       "message": "found 'at most'",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
+    },
+    {
+      "id": "retry-share-above-all-calls",
+      "text": "Retry share of \"A\" is 150 percent.",
+      "class": "TypeError",
+      "rule": "SPEC.md 8, retry share",
+      "checked_by": "model",
+      "source": "new",
+      "message": "between 0 and 100",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
+    },
+    {
+      "id": "edge-with-a-passive-verb",
+      "text": "Dependency \"D\":\n  Each request used by \"A\" once.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, S17 has an active verb",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "active form",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
     }
   ]
 }

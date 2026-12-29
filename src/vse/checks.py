@@ -6,7 +6,7 @@ a sum or a list look incomplete, and one mistake would be reported twice.
 
 from __future__ import annotations
 
-from vse.derive import Evaluator
+from vse.derive import RETRIES, Evaluator
 from vse.diagnostics import Diagnostic
 from vse.edges import links, ordered
 from vse.formula import references
@@ -16,7 +16,23 @@ from vse.units import Quantity, format_number
 
 
 def check(model: Model, vocabulary: Vocabulary) -> list[Diagnostic]:
-    return probabilities(model, vocabulary) + formulas(model, vocabulary) + cycles(model)
+    return (
+        probabilities(model, vocabulary)
+        + formulas(model, vocabulary)
+        + repeats(model)
+        + cycles(model)
+    )
+
+
+def repeats(model: Model) -> list[Diagnostic]:
+    """A retry share is a part of the calls, and a repeated call is not repeated again."""
+    nodes = {n.id: n for n in (*model.attributes, *model.requirements)}
+    message = "a retry share is between 0 and 100 percent"
+    return [
+        Diagnostic("TypeError", nodes[ident].source.span, message)
+        for ident, known in model.values()
+        if (known.module, known.name) == RETRIES and known.value.quantity.base > 1
+    ]
 
 
 def cycles(model: Model) -> list[Diagnostic]:
