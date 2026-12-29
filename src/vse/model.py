@@ -3,7 +3,7 @@
 The parser's trees become typed nodes that refer to each other by ID. Nodes are immutable.
 Every node knows the sentence it comes from. A kind of node is added with the sentence form
 that fills it: S1 gives Attribute, S2 gives Relation, S3, S4 and S5 give Requirement,
-S6 gives Definition, S16 gives Scope.
+S6 gives Definition, S16 gives Scope, S17 gives Edge.
 
 A node ID is the path of enclosing blocks, each as type and name, then the form and an ordinal
 among the sentences of that form in the block: `workload "Mix"/S1.2`. A name holds no double
@@ -14,23 +14,30 @@ specification begins with `specification/`.
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from vse import grammar
-from vse.definitions import Definitions, Draft
+from vse.definitions import Definitions, Draft, misdescribed
 from vse.diagnostics import Diagnostic, Span
 from vse.document import HANDLERS, PROFILE, Document, Node, span_of
 from vse.force import DECLARATION, LATER, OBLIGATION, force
 from vse.modules import CLASS, WORKLOAD, Module, Vocabulary
 from vse.names import Declaration, Names
-from vse.relations import Block, Population, Problem, Reader, Statement, population
+from vse.relations import (
+    Block,
+    Entities,
+    Population,
+    Problem,
+    Reader,
+    Statement,
+    population,
+)
 from vse.thresholds import Attainment, Place, Stop, Threshold, Under
 from vse.thresholds import Reader as Limits
 from vse.units import Unit, canonical_digits
 from vse.values import Operand, Value, canonical
 
-# A type with a meaning in the language: (module, base form).
-SCENARIO = ("core", "scenario")
+SCENARIO = grammar.SCENARIO
 
 
 @dataclass(frozen=True)
@@ -131,6 +138,38 @@ class Relation:
     source: Source = field(compare=False)
 
 
+# What an operation acts on, and its verb: the calls to a service.
+Load = tuple[str, tuple[str, str]]
+
+
+@dataclass(frozen=True)
+class Edge:
+    """S17: each member of the subject uses the destination this many times."""
+
+    id: str
+    statement: Statement
+    destination: str
+    multiplicity: int
+    each: tuple[str, str] | None  # the parts of the destination that each get it
+    conditions: tuple[tuple[str, str, str], ...]  # qualifiers of the scenario that it assumes
+    depends_on: tuple[str, ...]
+    source: Source = field(compare=False)
+
+    @property
+    def load(self) -> Load:
+        return self.destination, self.statement.verb
+
+    @property
+    def members(self) -> Population:
+        return self.statement.subject.of
+
+    @property
+    def follows(self) -> Load | None:
+        """The operations that cause this one: `Each "Shard" call reads ...`."""
+        of = self.members
+        return (of.name, of.type) if of.name is not None and not of.qualifiers else None
+
+
 @dataclass(frozen=True)
 class Equality:
     """S1 as an obligation: the attribute has this value in every reachable state."""
@@ -179,6 +218,7 @@ class Model:
     attributes: tuple[Attribute, ...]
     relations: tuple[Relation, ...]
     definitions: tuple[Definition, ...]
+    edges: tuple[Edge, ...]
     requirements: tuple[Requirement, ...]
     scopes: tuple[Scope, ...]
     unparsed: tuple[Unparsed, ...]
@@ -275,6 +315,9 @@ class _Builder:
         self.nodes: dict[str, Node] = {}  # sentences of the definitions, by ID
         self.definitions: list[Definition] = []
         self.relations: list[Relation] = []
+        self.edges: list[Edge] = []
+        self.counted: dict[str, tuple[str, grammar.Entry]] = {}  # attributes that edges use
+        self.loads: dict[Load, list[str]] = {}  # IDs of the edges, by what they use
         self.constraints: list[tuple[Node, str, str, Statement | Equality | None, list[str]]] = []
         self.limits: dict[str, grammar.ThresholdSentence | grammar.AttainmentSentence] = {}
         self.requirements: list[Requirement] = []
@@ -313,11 +356,14 @@ class _Builder:
                 self.definition(node, tree)
             elif isinstance(tree, grammar.ScopeSentence):
                 self.scope(node, tree)
+            elif isinstance(tree, grammar.EdgeSentence):
+                self.edge(node, tree)
             elif parsed.pending:
                 self.later(node, "sentence")
         for node in self.document.walk():
             if node.kind in HANDLERS and not node.rejected:
                 self.later(node, "header")
+        self.connect()
         for draft in self.terms.resolve():
             self.definitions.append(self.defined(draft))
         entities = self.entities()
@@ -418,6 +464,22 @@ class _Builder:
 
     def relation(self, node: Node, tree: grammar.RelationSentence) -> None:
         ident = self.sentence_id(node, tree.form)
+        read = self.statement(node, tree)
+        if read is None:
+            return
+        statement, needs = read
+        commits = self.force(node, tree)
+        if commits is None:
+            return
+        if commits == DECLARATION:
+            self.relations.append(Relation(ident, statement, tuple(needs), _source(node)))
+        else:
+            self.constraints.append((node, ident, commits, statement, needs))
+
+    def statement(
+        self, node: Node, tree: grammar.RelationSentence
+    ) -> tuple[Statement, list[str]] | None:
+        """The meaning of a relation and the IDs it names. None after a diagnostic."""
         around = node if node.form == "declaration" else named_block(node)
         block = None
         if around is not None:
@@ -439,15 +501,72 @@ class _Builder:
             statement = reader.read(tree)
         except Problem as problem:
             self.diagnostics.append(problem.diagnostic)
+            return None
+        return statement, list(reader.needs)
+
+    # S17 -------------------------------------------------------------------------------
+
+    def edge(self, node: Node, tree: grammar.EdgeSentence) -> None:
+        ident = self.sentence_id(node, tree.form)
+        if tree.conditions is not None:
+            message = misdescribed(self.vocabulary, tree.conditions)
+            if message is not None:
+                self.report("TypeError", tree.conditions.tokens, message)
+                return
+        read = self.statement(node, tree.relation)
+        if read is None:
             return
-        needs = list(reader.needs)
-        commits = self.force(node, tree)
-        if commits is None:
+        statement, needs = read
+        after = [statement.object, *(argument for _, argument in statement.arguments)]
+        named = [i for part in after if isinstance(part, Entities) for i in part.ids]
+        named = list(dict.fromkeys(named))
+        if not named:
+            message = "this sentence does not name what is used"
+            self.report("Incomplete", tuple(node.body), message, "Write a declared name.")
             return
-        if commits == DECLARATION:
-            self.relations.append(Relation(ident, statement, tuple(needs), _source(node)))
-        else:
-            self.constraints.append((node, ident, commits, statement, needs))
+        if len(named) > 1:
+            message = f"this sentence names several things that can be used: {', '.join(named)}"
+            hint = "Write one sentence for each."
+            self.report("Ambiguous", tuple(node.body), message, hint)
+            return
+        each = tree.each
+        if each is not None:
+            whole = tree.relation.object.refs[0].declaration
+            counting = self.vocabulary.counting(each, whole.type)
+            if counting is None:
+                plural = each.fields.get("plural", each.id)
+                message = f"no attribute says how many {plural} a {whole.type} has"
+                self.report("TypeError", tree.relation.object.tokens, message)
+                return
+            self.counted[ident] = (named[0], counting)
+        found = Edge(
+            ident,
+            statement,
+            named[0],
+            tree.times,
+            (each.module, each.id) if each is not None else None,
+            tuple((q.module, q.kind, q.id) for q in tree.conditions.qualifiers)
+            if tree.conditions is not None
+            else (),
+            tuple(needs),
+            _source(node),
+        )
+        self.edges.append(found)
+
+    def connect(self) -> None:
+        """Complete what each edge depends on, when every sentence has been read."""
+        for known in self.above.edges if self.above is not None else ():
+            load = (ABOVE + known.destination, known.statement.verb)
+            self.loads.setdefault(load, []).append(ABOVE + known.id)
+        for edge in self.edges:
+            self.loads.setdefault(edge.load, []).append(edge.id)
+        for at, edge in enumerate(self.edges):
+            needs = dict.fromkeys(edge.depends_on)
+            if edge.id in self.counted:
+                needs[self.stated(*self.counted[edge.id])] = None
+            needs.update(dict.fromkeys(self.loads.get(edge.follows, ())))
+            needs.pop(None, None)
+            self.edges[at] = replace(edge, depends_on=tuple(needs))
 
     def require(self) -> None:
         """The requirements, in the order of the document."""
@@ -637,6 +756,12 @@ class _Builder:
             stated = self.stated(owner, part.entry)
             if stated is not None:
                 needs[stated] = None
+            if "demand" in part.entry.fields:
+                verb = self.vocabulary.resolve(
+                    part.entry.module, part.entry.fields["demand"], "verb"
+                )
+                load = (owner, (verb.module, verb.id))
+                needs.update(dict.fromkeys(self.loads.get(load, ())))
         return Operand(part.entry.kind, None, part.entry.module, part.entry.id, owner)
 
     def stated(self, owner: str, entry: grammar.Entry) -> str | None:
@@ -765,6 +890,7 @@ def build(
         tuple(builder.attributes.values()),
         tuple(builder.relations),
         tuple(builder.definitions),
+        tuple(builder.edges),
         tuple(builder.requirements),
         tuple(builder.scopes.values()),
         tuple(builder.unparsed),

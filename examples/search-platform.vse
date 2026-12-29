@@ -1,0 +1,47 @@
+Note:
+  The read demand of example X2 in SPEC.html, in the syntax of VSE 0.4-draft.
+  All values are hypothetical. SPEC.md, section 14, lists what differs from X2.
+  Latency, failure behavior and the change from 8 to 12 partitions are left out.
+  Their sentence forms come later.
+
+System "SearchPlatform".
+
+Import "performance" version "0.4".
+Import "systems" version "0.4".
+
+Service "Gateway":
+  Contains 4 replicas.
+
+Service "Coordinator":
+  Contains 8 replicas.
+
+Service "Shard":
+  Partition count is 8 partitions.
+  Retry share is 5 percent.
+
+Service "Analytics":
+  Contains 2 replicas.
+  Background read rate is 2,000 reads/second.
+
+Database "IndexStore":
+  Read budget is 15,000 reads/second.
+
+Workload "Peak":
+  Arrival process is OpenLoopPoisson.
+  Arrival rate is 1,200 requests/second.
+
+Dependency "Search":
+  Each offered request calls "Gateway" once.
+  Each "Gateway" call calls "Coordinator" once.
+  Each "Coordinator" call calls each partition of "Shard" once.
+  Each "Shard" call reads "IndexStore" once.
+
+  The total read demand of "IndexStore" equals
+      read rate of "IndexStore" plus
+      background read rate of "Analytics".
+
+Contract "ReadCapacity":
+  Applies to "Peak".
+
+  The total read demand of "IndexStore"
+      must not exceed its read budget.

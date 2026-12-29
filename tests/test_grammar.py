@@ -26,7 +26,7 @@ WORLD = (
 )
 
 
-BUILT = ("S1", "S2", "S3", "S4", "S5", "S6", "S16", "declaration")
+BUILT = ("S1", "S2", "S3", "S4", "S5", "S6", "S16", "S17", "declaration")
 
 
 def last(text, world=WORLD):
@@ -110,7 +110,7 @@ def test_the_examples_parse_as_the_corpus_says(path):
             assert parsed.tree.form == ("S2" if one_line else form) and not parsed.pending
             # The stage reports a second parse. Check the count here without its help.
             source = Input(parsed.sentence.terms, result.document.vocabulary)
-            form_parser = grammar.S2_ELIDED if one_line else grammar.SENTENCE
+            form_parser = grammar.sentence_form(parsed.sentence.node)
             assert len(parses(form_parser, source)) == 1
         else:
             assert parsed.tree is None and parsed.pending
@@ -454,7 +454,7 @@ def test_are_is_an_attempt_and_the_end_is_marked():
 @pytest.mark.parametrize(
     "kind",
     ["Flow", "Policy", "Termination", "Concurrency", "Invariant", "Liveness", "Scenario",
-     "Dependency", "Regression"],
+     "Regression"],
 )  # fmt: skip
 def test_blocks_of_later_milestones_are_pending(kind):
     result = compile_text(f'{WORLD}{kind} "Z":\n  Layer count is the queue.')

@@ -222,7 +222,7 @@ def test_formatting_keeps_the_hash_of_the_examples(path, tmp_path):
 def test_formatting_keeps_the_hash_of_generated_documents():
     """Blocks of the specification with some of their items, in any order and layout."""
     random = Random(41)
-    [path] = [p for p in EXAMPLES if not p.name.endswith(".eval.vse")]
+    path = ROOT / "examples" / "inference-platform.vse"
     items = layout.parse(path.read_text(encoding="utf-8"))
     # What other blocks name is always there, so that most documents have a model.
     named = ("Model", "Hardware", "Pool", "Workload", "Resource", "Queue", "Tenant")

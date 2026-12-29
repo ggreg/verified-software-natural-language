@@ -325,12 +325,16 @@ def test_a_header_after_a_missing_period_keeps_its_body():
 
 @pytest.mark.parametrize("path", sorted((ROOT / "examples").glob("*.vse")), ids=lambda p: p.name)
 def test_reference_examples_satisfy_the_layout_rules(path):
-    expected = {"inference-platform.vse": 179, "inference-platform.eval.vse": 49}
+    expected = {
+        "inference-platform.vse": 179,
+        "inference-platform.eval.vse": 49,
+        "search-platform.vse": 28,
+    }
     assert layout.count(layout.parse(path.read_text(encoding="utf-8"))) == expected[path.name]
 
 
 def test_examples_exist():
-    assert len(list((ROOT / "examples").glob("*.vse"))) == 2
+    assert len(list((ROOT / "examples").glob("*.vse"))) == 3
 
 
 def test_cli_reports_success_and_failure(tmp_path, capsys):

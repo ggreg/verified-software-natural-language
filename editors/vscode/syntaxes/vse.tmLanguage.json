@@ -73,7 +73,7 @@
     },
     {
       "name": "keyword.operator.word.vse",
-      "match": "(?<![A-Za-z0-9'\\-])(?:Exactly one of|No faster than|exactly one of|no faster than|Concurrently|Greater than|concurrently|greater than|Increase by|increase by|Eventually|Fall below|eventually|fall below|Less than|More than|less than|more than|Assuming|At least|For each|assuming|at least|for each|At most|Exactly|Exceeds|at most|exactly|exceeds|Before|Equals|Exceed|Unless|Within|before|equals|exceed|unless|within|Above|After|Below|Every|Twice|Under|Until|While|above|after|below|every|twice|under|until|while|Each|Once|When|each|once|when|And|Any|and|any|As|If|No|Or|as|if|no|or)(?![A-Za-z0-9'\\-])"
+      "match": "(?<![A-Za-z0-9'\\-])(?:Exactly one of|No faster than|exactly one of|no faster than|Concurrently|Greater than|concurrently|greater than|Increase by|increase by|Eventually|Fall below|eventually|fall below|Less than|More than|less than|more than|Assuming|At least|For each|assuming|at least|for each|At most|Exactly|Exceeds|at most|exactly|exceeds|Before|Equals|Exceed|Unless|Within|before|equals|exceed|unless|within|Above|After|Below|Every|Times|Twice|Under|Until|While|above|after|below|every|times|twice|under|until|while|Each|Once|When|each|once|when|And|Any|and|any|As|If|No|Or|as|if|no|or)(?![A-Za-z0-9'\\-])"
     },
     {
       "name": "variable.parameter.vse",

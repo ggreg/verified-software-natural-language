@@ -6,8 +6,9 @@ a sum or a list look incomplete, and one mistake would be reported twice.
 
 from __future__ import annotations
 
-from vse.derive import Evaluator
+from vse.derive import RETRIES, Evaluator
 from vse.diagnostics import Diagnostic
+from vse.edges import links, ordered
 from vse.formula import references
 from vse.model import Entity, Model
 from vse.modules import CLASS, WORKLOAD, Vocabulary
@@ -15,7 +16,34 @@ from vse.units import Quantity, format_number
 
 
 def check(model: Model, vocabulary: Vocabulary) -> list[Diagnostic]:
-    return probabilities(model, vocabulary) + formulas(model, vocabulary)
+    return (
+        probabilities(model, vocabulary)
+        + formulas(model, vocabulary)
+        + repeats(model)
+        + cycles(model)
+    )
+
+
+def repeats(model: Model) -> list[Diagnostic]:
+    """A retry share is a part of the calls, and a repeated call is not repeated again."""
+    nodes = {n.id: n for n in (*model.attributes, *model.requirements)}
+    message = "a retry share is between 0 and 100 percent"
+    return [
+        Diagnostic("TypeError", nodes[ident].source.span, message)
+        for ident, known in model.values()
+        if (known.module, known.name) == RETRIES and known.value.quantity.base > 1
+    ]
+
+
+def cycles(model: Model) -> list[Diagnostic]:
+    """No operation causes itself through the edges (SPEC.md 6.4, S17)."""
+    _, cycle = ordered(links(model))
+    own = next((link for link in cycle if not link.prefix), None)
+    if own is None:
+        return []  # none, or one that the specification reports
+    owners = [link.load[0] for link in reversed(cycle)]
+    message = f"these operations cause themselves: {' → '.join([*owners, owners[0]])}"
+    return [Diagnostic("Conflict", own.edge.source.span, message)]
 
 
 def formulas(model: Model, vocabulary: Vocabulary) -> list[Diagnostic]:

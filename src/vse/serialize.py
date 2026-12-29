@@ -43,9 +43,13 @@ def _value(value: Value) -> dict[str, Any]:
     return {"quantity": quantity_json(value.quantity), "provenance": value.provenance}
 
 
+def _qualifiers(part: tuple[tuple[str, str, str], ...]) -> list[dict[str, str]]:
+    return [{"module": m, "kind": k, "name": n} for m, k, n in part]
+
+
 def _population(part: Population) -> dict[str, Any]:
     return {
-        "qualifiers": [{"module": m, "kind": k, "name": n} for m, k, n in part.qualifiers],
+        "qualifiers": _qualifiers(part.qualifiers),
         "name": part.name,
         "type": {"module": part.type[0], "name": part.type[1]},
     }
@@ -198,6 +202,22 @@ def to_json(model: Model, sources: bool = True) -> dict[str, Any]:
                 d.source,
             )
             for d in model.definitions
+        ],
+        "edges": [
+            node(
+                {
+                    "id": e.id,
+                    "kind": "configured",
+                    **_statement(e.statement),
+                    "to": e.destination,
+                    "multiplicity": str(e.multiplicity),
+                    "each": e.each and {"module": e.each[0], "name": e.each[1]},
+                    "conditions": _qualifiers(e.conditions),
+                    "depends_on": list(e.depends_on),
+                },
+                e.source,
+            )
+            for e in model.edges
         ],
         "requirements": [
             node(

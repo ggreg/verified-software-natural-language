@@ -70,6 +70,8 @@ def test_the_m1_listings_fail_only_where_the_corpus_says(name):
         text = text.replace('System "InferencePlatform".', "", 1)
         found = compile_text(f"{context}\n{text}").diagnostics
         assert [d.cls for d in found if "'means'" in d.message] == ["NoParse"]
+    elif name == "listings/04.txt":  # a mean without its population, which the parser finds
+        assert [d.cls for d in found] == ["NoParse"] and "'mean'" in found[0].message
     else:
         assert found == []
 

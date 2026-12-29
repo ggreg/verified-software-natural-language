@@ -1,5 +1,5 @@
 {
- "hash": "8cab0fda7c3384b2a1e2fbaafb1c195a863006050866538107b48cf301cd5e0b",
+ "hash": "44f2543c3163ed32c317c855800f6739a72088b6eb9861b72e6aeac8831dedb8",
  "schema": "0.1",
  "layer": "specification",
  "name": null,
@@ -9,7 +9,7 @@
   {
    "name": "core",
    "version": "0.4",
-   "digest": "f40a4850283fa5dde646aa5d62e0f03e2a8e2250bed48e97508318dba815651e"
+   "digest": "208a37c42b826014d73e955065adb832c71a67dcb9d9a9dfca1907b80572a9aa"
   },
   {
    "name": "inference",
@@ -24,7 +24,7 @@
   {
    "name": "systems",
    "version": "0.4",
-   "digest": "9be247fd3a9a5ae63cf4c6a05391b87c0d494036b5511648c7dd9d3020f2ce3b"
+   "digest": "984d36fac39e4e0219adc7e8c42a08e2fd2d19c7d603a50bf3eefb53164d07c3"
   }
  ],
  "entities": [
@@ -141,6 +141,7 @@
  ],
  "relations": [],
  "definitions": [],
+ "edges": [],
  "requirements": [
   {
    "id": "S3.1",
