@@ -5,8 +5,8 @@ is tried first and nothing wins: `parses` returns all distinct trees, so a sente
 readings is found and not guessed. Two parses differ when their trees differ.
 
 Forms built so far: S1 (attribute), S2 (relation), S3 (threshold), S4 (attainment), S5 (state
-constraint), S6 (definition) and S16 (scope). A sentence of another form is returned without a
-tree and without a diagnostic, because this stage cannot judge it yet.
+constraint), S6 (definition), S16 (scope) and S17 (edge). A sentence of another form is returned
+without a tree and without a diagnostic, because this stage cannot judge it yet.
 """
 
 from __future__ import annotations
@@ -17,13 +17,16 @@ from itertools import pairwise
 from typing import Any, ClassVar
 
 from vse.diagnostics import Diagnostic
-from vse.document import PROFILE, Document, span_of
+from vse.document import PROFILE, Document, Node, span_of
 from vse.layout import Token
 from vse.modules import Entry, Vocabulary
 from vse.names import LATER_WORDS, Declaration
 from vse.names import Names as Declared
 from vse.terms import Recognized, Sentence
 from vse.units import NUMBER_WORDS, PERCENT, Quantity, UnitError, parse_number
+
+# A type with a meaning in the language: (module, base form).
+SCENARIO = ("core", "scenario")
 
 # ---------------------------------------------------------------------------
 # Engine
@@ -424,6 +427,22 @@ class AttainmentSentence:
         return f"at least {self.share} of {self.of} must {' and '.join(map(str, self.criteria))}"
 
 
+@dataclass(frozen=True)
+class EdgeSentence:
+    """S17: how often each member of a population uses something."""
+
+    form: ClassVar[str] = "S17"
+    tokens: Tokens = field(compare=False, repr=False)
+    conditions: Nouns | None  # `In the failure-free analytical scenario,`
+    relation: RelationSentence  # without the multiplicity
+    each: Entry | None  # the parts of the object that each get it: `each partition of "Shard"`
+    times: int
+
+    def __str__(self) -> str:
+        each = f", for each {self.each.id}" if self.each else ""
+        return f"{self.relation} {self.times} times{each}"
+
+
 Tree = (
     ThresholdSentence
     | AttainmentSentence
@@ -431,6 +450,7 @@ Tree = (
     | RelationSentence
     | DefinitionSentence
     | ScopeSentence
+    | EdgeSentence
 )
 
 
@@ -761,8 +781,9 @@ S5 = alt(
     ),
 )
 
+_comma = term(lambda t: t.text if t.text == "," else None, "','")
 _under = build(
-    seq(word("under"), ref, term(lambda t: t.text if t.text == "," else None, "','")),
+    seq(word("under"), ref, _comma),
     lambda _, under, found, comma: found,
 )
 _aggregate = entry_of("AGGREGATE", "a statistic such as p99")
@@ -856,7 +877,73 @@ S4 = build(
         tokens, under, share, who, found
     ),
 )
+
+# S17. `the payload` is the one that each member of the source has.
+_the_one = build(
+    seq(word("the"), nouns), lambda tokens, _, found: Members(tokens, ("exactly", 1), found)
+)
+_parts = build(  # each partition of "Shard": the object is "Shard"
+    seq(word("every", "each"), entry_of("TYPE", "a type noun"), word("of"), ref),
+    lambda tokens, _, found, of, whole: (Names(whole.tokens, (whole,)), found),
+)
+_whole_object = build(seq(alt(object_, _the_one)), lambda _, found: (found, None))
+multiplicity = alt(
+    build(
+        seq(opt(word("exactly")), word("once", "twice")),
+        lambda _, exactly, found: {"once": 1, "twice": 2}[found],
+    ),
+    build(seq(opt(word("exactly")), cardinal, word("times")), lambda _, exactly, n, times: n),
+)
+
+
+def _conditions(source: Input, at: int) -> Iterator[tuple[Nouns, int]]:
+    """in the QUALIFIER {QUALIFIER} scenario, -- the qualifiers say when the edge holds."""
+    for _, start in seq(word("in"), word("the"))(source, at):
+        for found, end in nouns(source, start):
+            if found.name is not None or (found.type.module, found.type.id) != SCENARIO:
+                source.fail(end - 1, "the word 'scenario'")
+            elif not found.qualifiers:
+                source.fail(start, "a qualifier")
+            else:
+                yield from ((found, after) for _, after in _comma(source, end))
+
+
+def _edge(tokens: Tokens, conditions: Nouns | None, rest: tuple) -> EdgeSentence:
+    who, verb, target, times, others = rest
+    found, each = target if target is not None else (None, None)
+    relation = RelationSentence(tokens, None, who, *verb, found, others)
+    return EdgeSentence(tokens, conditions, relation, each, times)
+
+
+S17 = build(
+    seq(
+        opt(_conditions),
+        seq(
+            build(
+                seq(word("every", "each", "any"), nouns),
+                lambda tokens, _, found: Members(tokens, None, found),
+            ),
+            term(_finite, "a verb"),
+            opt(alt(_whole_object, _parts)),
+            multiplicity,
+            _arguments,
+        ),
+    ),
+    _edge,
+)
 SENTENCE = alt(S1, S2, S3, S4, S5, S6, S16)
+IN_DEPENDENCY = alt(SENTENCE, S17)
+
+
+def sentence_form(node: Node) -> Parser:
+    """What a sentence may be, by the place where it stands."""
+    if node.form == "declaration":
+        return S2_ELIDED  # an S2 without its subject
+    return IN_DEPENDENCY if in_dependency(node) else SENTENCE
+
+
+def in_dependency(node: Node) -> bool:
+    return node.parent is not None and node.parent.kind == "Dependency"
 
 
 # ---------------------------------------------------------------------------
@@ -868,7 +955,7 @@ SENTENCE = alt(S1, S2, S3, S4, S5, S6, S16)
 LATER_KINDS = {
     "Flow": "M4", "On": "M4", "Repeat": "M4", "Policy": "M4", "Termination": "M4",
     "Concurrency": "M4", "Invariant": "M4", "Liveness": "M4",
-    "Scenario": "M2", "Dependency": "M2", "Regression": "M5",
+    "Scenario": "M2", "Regression": "M5",
 }  # fmt: skip
 
 
@@ -904,7 +991,7 @@ def parse(
             continue
         source = Input(sentence.terms, document.vocabulary)
         one_line = sentence.node.form == "declaration"  # an S2 without its subject
-        trees = parses(S2_ELIDED if one_line else SENTENCE, source)
+        trees = parses(sentence_form(sentence.node), source)
         if len(trees) == 1:
             problem = _check(trees[0], document.vocabulary)
             out.append(Parsed(sentence, trees[0] if problem is None else None))
@@ -919,6 +1006,8 @@ def parse(
             out.append(Parsed(sentence, pending=True, later=later))
         else:
             form = S2_ELIDED if one_line else _form(sentence.terms)
+            if form in (None, S2) and in_dependency(sentence.node):
+                form = S17
             if form is not None:
                 source = Input(sentence.terms, document.vocabulary)
                 parses(form, source)  # again: the message names only what this form expects

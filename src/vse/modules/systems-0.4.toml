@@ -47,22 +47,35 @@ admission = { definition = "The decision to accept a request into a {queue}." }
 "round-robin order" = { is = "order", definition = "Each ready member gets one turn before any gets a second." }
 acknowledgment = { plural = "acknowledgments", definition = "A message that confirms an {operation} took effect." }
 delivery = { plural = "deliveries", definition = "The arrival of a response at the {client}." }
+call = { plural = "calls", count = true, is = "operation", definition = "One use of a {service} by another part, from its start to its answer." }
+"read" = { plural = "reads", count = true, is = "operation", definition = "One {operation} that gets stored values and changes none." }
+partition = { plural = "partitions", count = true, definition = "One of the parts of a {service} that each hold a different share of its data." }
 group = { plural = "groups", definition = "Parts that are placed and started together." }
 
 [attribute]
 "type" = { of = ["resource"], symbols = ["Network", "Storage", "Memory"], definition = "What kind of {resource} it is." }
 "sustained payload budget" = { of = ["resource"], value = "bytes/second", definition = "The rate of {payload} bytes that the {resource} is allowed to carry over a long time." }
+"read budget" = { of = ["database", "store"], value = "reads/second", definition = "The rate of reads that the owner is allowed to answer over a long time." }
+"background read rate" = { of = ["service"], value = "reads/second", definition = "Reads that the {service} sends for each second on its own, whatever requests arrive." }
+"partition count" = { of = ["service"], value = "partitions", definition = "How many partitions the {service} has." }
+"retry share" = { of = ["service"], value = "percent", definition = "The largest share of the calls to the {service} that are sent once more. A repeated {type:call} is not repeated again." }
 "GPU memory capacity" = { of = ["hardware"], value = "bytes", definition = "The bytes of memory on one {GPU}." }
 "runtime reserve per GPU" = { of = ["placement"], value = "bytes", definition = "The bytes of one {GPU} that are kept for uses other than weights and cache." }
 "client retries" = { of = ["workload"], symbols = ["Enabled", "Disabled"], definition = "Whether a {client} submits a request again after a {failure}." }
 "request deadline" = { plural = "request deadlines", aliases = ["client deadline"], of = ["workload", "request"], value = "seconds", definition = "The longest time from submission to the last byte of the response." }
 "hardware type" = { of = ["configuration"], symbols = ["GPU", "CPU"], definition = "The {hardware} that a configuration uses." }
 
+[measure]
+"read rate" = { of = ["database", "store"], value = "reads/second", demand = "read", assumes = "The Dependency blocks state every read that requests cause.", definition = "Reads that requests cause at the owner for each second." }
+"call rate" = { of = ["service"], value = "calls/second", demand = "call", assumes = "The Dependency blocks state every call that requests cause.", definition = "Calls that requests cause at the owner for each second, with the repeated ones." }
+
 [event]
 "delivery error" = { plural = "delivery errors", of = ["request"], definition = "The {client} cannot receive the response." }
 "worker loss" = { plural = "worker losses", of = ["host"], definition = "A worker process stops without releasing what it holds." }
 
 [verb]
+call = { finite = "calls", past = "called", gerund = "calling", subject = ["entity"], object = ["service"], definition = "The subject sends one {type:call} to the object." }
+read = { finite = "reads", subject = ["entity"], object = ["entity"], prepositions = { from = "entity" }, definition = "The subject gets stored values of the object and changes none." }
 occupy = { finite = "occupies", passive = "occupied by", past = "occupied", subject = ["entity"], object = ["resource"], prepositions = { on = "host" }, definition = "The subject holds the object for as long as it exists." }
 assign = { finite = "assigns", passive = "assigned by", past = "assigned", subject = ["scheduler"], object = ["resource"], prepositions = { to = "entity" }, definition = "The {scheduler} gives the object to one user." }
 allocate = { finite = "allocates", past = "allocated", gerund = "allocating", subject = ["entity"], object = ["resource"], prepositions = { for = "entity" }, definition = "The subject creates an {allocation} of the object." }

@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-The compiler builds a model (section 8). The sentence parser reads the seven forms of M1: S1 to S6 and S16 (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The sentences of these forms in `examples/` have been parsed. Every other sentence there is reported as `Unsupported` (section 6.4).
+The compiler builds a model (section 8). The sentence parser reads the seven forms of M1, S1 to S6 and S16, and form S17 of M2 (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The sentences of these forms in `examples/` have been parsed. Every other sentence there is reported as `Unsupported` (section 6.4).
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -299,6 +299,7 @@ A sentence is accepted only if it matches exactly one form. Each form maps to on
 | S14 | Step: *verb* *object* [*prepositional arguments*] | Schedule R on one worker of "Prefill". | M4 |
 | S15 | Relative to reference: `allow` *measure* `to` *change* `by at most` *p* | Allow ITL p99 to increase by at most 5 percent. | M5 |
 | S16 | Scope: `applies to` [*class* `in`] *workload* / `evaluate under` *workload* | Applies to "Interactive" in "ProductionMix". | M1 |
+| S17 | Edge: [`in the` *conditions* `scenario,`] `each` *population* *verb* [*object*] *multiplicity* [*prepositional arguments*] | Each "Shard" call reads "IndexStore" once. | M2 |
 
 Rules that apply across forms. Status: **Frozen**.
 
@@ -367,6 +368,11 @@ operand    = amount | [ "the" ] , ( TERM | ATTRIBUTE | MEASURE ) , [ owner ]
            | "the" , ( "sum" | "mean" ) , "of" , operand , "over" , nouns ;
 S16 = "applies" , "to" , [ reference , "in" ] , reference , "."
     | "evaluate" , "under" , reference , "." ;
+S17 = [ "in" , "the" , QUALIFIER , { QUALIFIER } , "scenario" , "," ]
+      , ( "every" | "each" | "any" ) , nouns , VERB , [ target ] , multiplicity
+      , { PREPOSITION , object } , "." ;
+target = object | "the" , nouns | ( "every" | "each" ) , TYPE , owner ;
+multiplicity = [ "exactly" ] , ( "once" | "twice" | cardinal , "times" ) ;
 ```
 
 Rules for these productions:
@@ -403,15 +409,21 @@ Rules for these productions:
 - **Pronouns in S2 and S5.** Only the types that the verb takes decide whether an earlier entity is compatible. Every name counts, also one in a list, after `of type` or before a type noun. One entity named twice counts once. Two compatible ones make the sentence `Ambiguous`. None makes it `Incomplete`. A pronoun means the enclosing block only when that block declares an entity. An elided subject is not named, so it does not count: `Transfers a queue to it.` means the queue.
 - **Variables in S2 and S5.** A variable means what its own sentence binds, or else what the nearest flow binds.
 - **Not decided yet** (issue #66): which verbs need an object, and whether the order of names or a passive form may change the hash.
+- **Where S17 stands.** It is a form of the `Dependency` block only. Its status is Provisional, frozen in M2. A sentence there that matches neither S17 nor another form is `NoParse`. A relation (S2) in that block states no multiplicity.
+- **Destination of S17.** An edge has one destination: the one entity that the sentence names after its verb, as the object or after a preposition. Without one the sentence is `Incomplete`. With several it is `Ambiguous`.
+- **Parts of the destination.** `calls each partition of "Shard" once` means once for each partition. An attribute of the destination says how many there are: `Partition count is 8 partitions.` When the vocabulary has no such attribute, or several, the sentence is a `TypeError`.
+- **`the` in S17.** `the payload` is the one payload that each member of the population has. It means the same as `one payload`. It does not mean a defined term.
+- **Clause in front of S17.** `In the failure-free analytical scenario,` names no `Scenario` block. Each of its qualifiers is an assumption of every value that uses the edge.
+- **Populations of S17.** An edge starts at requests, or at the operations of other edges. `Each "Shard" call` means the calls to Shard. The type noun has the base form of the verb and stands in the same module. Edges that cause themselves in a circle are a `Conflict`.
 - **`no X may`** is stored as `every X must not`.
 - **Force in the model.** A sentence with a modal is a Requirement with its force of section 6.2. So is a sentence without one in an `Invariant`, `Termination` or `Concurrency` block. The nearest block with a name decides, so a `Pool` block inside an `Invariant` still states facts. An attribute value in an `Invariant` is an obligation, and the checks of section 7 and the definitions use it like any other value. A sentence without a modal in a `Liveness` block is `Unsupported` until M4.
 - **Rejected words.** The first one in a sentence is reported, with its replacement, in every block.
 - **`and` with `or`.** The check of section 6.1 also covers a sentence that M1 does not parse. A clause in front ends at a comma, and so does a phrase that begins with `as`, `under`, `following`, `after`, `before`, `until`, `within` or `between`. Where there are several commas, the sentence is rejected only if every choice of that comma leaves a mixture. A list that ends in `or` uses the operator. The `and` that belongs to `between` is no operator. In a sentence that M1 does not parse, some mixtures with several commas are not found yet. Such a sentence is counted as not parsed (issue #71).
 - **Members inside a block.** Which workers `Each worker` means inside a `Pool` block is not decided yet (issue #64). The ID of the node names the block.
 
-What M1 reports for other sentences. A sentence that matches none of S1 to S6 and S16 is `Unsupported`, with the milestone that will decide it, when one of these holds:
+What M1 reports for other sentences. A sentence that matches none of S1 to S6, S16 and S17 is `Unsupported`, with the milestone that will decide it, when one of these holds:
 
-- It stands in a `Flow`, `On`, `Repeat`, `Policy`, `Termination`, `Concurrency`, `Invariant` or `Liveness` block (M4), a `Scenario` or `Dependency` block (M2), a `Regression` block or a profile block (M5).
+- It stands in a `Flow`, `On`, `Repeat`, `Policy`, `Termination`, `Concurrency`, `Invariant` or `Liveness` block (M4), a `Scenario` block (M2), a `Regression` block or a profile block (M5).
 - It begins with the fixed words of a later form: `as`, `increasing`, `preserve` (M2), `when`, `if two`, `following` (M4), `allow`, `require` (M5).
 - It begins with the base form of a vocabulary verb and stands in a block that declares an entity (S14, M4).
 
@@ -460,11 +472,11 @@ The compiler produces one typed model. Every other tool reads it.
 | Relation | subject, verb, object, prepositional arguments |
 | Requirement | ID, force, quantification, scope (workload, class, scenario), predicate, admissible evidence kinds, assumptions |
 | Step / Transition | guard, effect, ordering constraints, owner, atomicity |
-| Edge | source, destination, kind (configured, derived, empirical, hypothesis), multiplicity, dimensions |
+| Edge | subject (the population it starts at), verb, object, destination, kind (configured, derived, empirical, hypothesis), multiplicity, parts of the destination, conditions. Dimensions follow with the forms that state them. |
 
 Every node records the source sentence, its span and the IDs of the nodes it depends on. The model has a canonical serialization and a content hash. `vse model` prints both. `src/vse/schema/model-0.1.json` describes the output.
 
-- Built so far: Entity, Quantity, Attribute, Relation, Definition, Scope and Requirement. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text, with its numbers in canonical form.
+- Built so far: Entity, Quantity, Attribute, Relation, Definition, Scope, Requirement and Edge. An edge that a sentence states has the kind configured. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text, with its numbers in canonical form.
 - Only a file without diagnostics has a model.
 - A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`. In the model of a profile, the IDs of its specification begin with `specification/`.
 - The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.
@@ -480,6 +492,11 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 - An attribute of a request, or of a request class, has one value for each class of the workload when the expression names no owner. An expression with it is computed for each class. In a block whose scope is one class, only that class counts. A value that the workload states for all its requests holds for each class without another value.
 - `the mean of X over P` weights the value of each class with its probability. P is `requests`, `offered requests` or `admitted requests`, perhaps with the name of a class or a workload, which then holds for X too. `requests` alone means offered requests. The mean over admitted requests of several classes assumes that admission does not change their shares. Every other population is a missing input. So is the number of members that a sum needs.
 - A measure is not computed, unless its vocabulary entry has a formula with an assumption (section 9). `admitted request rate` is the arrival rate if every offered request is admitted. Without an owner it has a value only for a whole workload: not in the scope of one class, and not inside a block for a part of the system, such as a pool or a resource.
+- A measure whose vocabulary entry has a `demand` (section 9) is computed from the edges. `read rate of "IndexStore"` is the rate at which requests of the workload cause reads there. An edge adds the rate of its population, times its multiplicity, times the number of parts. The edges to one destination add up.
+- The rate of offered requests is the arrival rate. Admitted requests have the same rate, with the assumption of the measure `admitted request rate`. Requests of one class have the share that its probability gives. Requests of another workload add nothing.
+- The `retry share` of a service is the largest share of the calls to it that are sent once more. The calls that reach it are then those of its edges times one plus that share. The value is a demand at that limit, and this is one of its assumptions. Without a retry share, the stated multiplicity is the whole count.
+- The rate from edges is missing when no edge leads to the entity, when a relation of the same verb in a `Dependency` block has no multiplicity, when the edge stands in a block with a scope, or when the expression holds for one class only.
+- A definition that writes a rate out itself, such as the demand of `KVFabric` in the example, is not checked against the edges.
 - Each result lists the assumptions that it uses, also those of the definitions it depends on. It also lists its inputs: definitions, stated values with their sentences, and vocabulary formulas with their own inputs. A definition with a value for each class is listed with all of them, also when only some of the classes count. `vse derive` prints these chains, and `vse derive --json` gives them to tools.
 - A value stated in a `Scenario` or `Regression` block, or in a block with a scope, holds only there. No definition uses it until scenarios are evaluated (issue #86).
 - An expression has no value when an input is missing. The result names every missing input: a measure, an attribute that nothing states and no formula gives, an attribute stated only under a condition, an attribute without an owner, or the members of a population.
@@ -503,7 +520,7 @@ A module declares terms. `Import "inference" version "0.4".` imports one by pinn
 |---|---|---|
 | `type` | `plural`, `is` (a more general type), `count` (its name is also a count unit, section 7) | worker, output token |
 | `attribute` | `of` (the types that have it), and either `value` (a unit or `number`) or `symbols` (the permitted values). With `value` perhaps a `formula`, with `symbols` perhaps `quantities` | layer count, prefix caching |
-| `measure` | `of`, `value`, and perhaps `formula` with `assumes` | TTFT, goodput |
+| `measure` | `of`, `value`, and perhaps `formula` or `demand` with `assumes` | TTFT, goodput |
 | `aggregate` | `plural` | p99 |
 | `verb` | `finite`, `passive`, `past`, `gerund`, `subject` and `object` (types), `objects` (`one` or `many`), `prepositions` (each with the type of its object) | serve, belong to |
 | `event` | `plural`, `of` | cancellation |
@@ -530,6 +547,8 @@ join = { finite = "joins", subject = ["player"], object = ["entity"], definition
 
 A measure may have a `formula` over attributes of the workload. It must then have `assumes`, a sentence that says when the formula holds. The value is analytical and never evidence of what was measured.
 
+A measure may have a `demand` in place of a formula: the verb whose operations it counts, as in `demand = "read"`. Its value comes from the edges with that verb to its owner (section 8). It must have `assumes` too.
+
 **Rejected modules.** These are errors at the `Import` sentence:
 
 - A name and version for which there is no file.
@@ -537,7 +556,7 @@ A measure may have a `formula` over attributes of the workload. It must then hav
 - A collision: two imported terms of one class with the same words, or a term that is a function word, a number word, a variable or a core unit. The modules that one module requires may not define the same base form in one kind either. VSE 0.4 has no syntax to qualify a term by its module.
 - A cycle: a definition or a formula that depends on itself, or modules that require each other.
 - A formula that does not parse, divides by the number zero, uses an attribute of another owner, or has another unit than the `value` of its entry. More than 32 formulas that use each other in a row.
-- A measure with a `formula` and no `assumes`, or the reverse.
+- A measure with a `formula` or a `demand` and no `assumes`, with both a `formula` and a `demand`, or with `assumes` alone.
 - `quantities` that leave out a symbol, or that have several dimensions.
 
 Modules for 0.4:
@@ -685,6 +704,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 | 28 | T05, L2 | Class probabilities sum to 100 percent, but nothing says what a class without a probability means. | Section 7: all classes of a workload state one, or none does (issue #61). |
 | 29 | L2 | `Suppress scale-up and reset the age count on missing or stale data.` mixes `and` with `or`, which section 6.1 rejects. It does not say whether the condition holds for both actions. | Two sentences, each with the condition (issue #39). |
 | 30 | §6.1, §6.2 | Section 6.1 reads `must not exceed` and `must not fall below` as the comparisons ≤ and ≥. Section 6.2 gives every `must not` the force Prohibition. | The phrase is the comparison, and its `not` is no modal. A limit is an obligation, so `must not exceed` and `must be at most` have one model (issue #70). |
+| 31 | X2 | The listing uses forms and headers that VSE 0.4 does not have, and no attribute for its numbers. "At most 5 percent of original shard calls require one retry" gives a limit, while the table computes with 5 percent. "Analytics" does not say that its reads are independent of the requests. | `examples/search-platform.vse` states the part that the read demand needs. Four edges replace the flow. `Retry share is 5 percent.` is defined as a limit, so the demand is one at that limit. The other reads are the `background read rate` of Analytics. The latency requirements, timeouts and the scenario are left out until their forms exist (issue #83). |
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 

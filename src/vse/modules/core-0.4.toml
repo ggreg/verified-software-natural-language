@@ -11,7 +11,7 @@ function = [
   "at least", "at most", "exactly", "more than", "more", "less than", "greater than", "exactly one of",
   "no faster than", "below", "above", "within", "exceed", "exceeds", "equals", "fall below",
   "and", "or", "unless", "when", "if", "if two", "as", "while", "before", "after", "until",
-  "concurrently", "eventually", "assuming", "increase by", "once", "twice",
+  "concurrently", "eventually", "assuming", "increase by", "once", "twice", "times",
   "is", "are", "be", "been", "has been", "have been", "not", "do not",
   "it", "its", "that", "they", "this",
 ]

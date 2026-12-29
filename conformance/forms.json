@@ -1,5 +1,5 @@
 {
- "about": "The sentence form that each item of the example files is expected to match (SPEC.md 5.2, 6.3 and 6.4), written by hand before any parser existed. \"form\" is root, import, header, declaration, note or S1 to S16. \"milestone\" is the PLAN.md milestone whose compiler models the item; before that it is reported as Unsupported. A null form means the production is not written yet, and \"shape\" says what the sentence is. \"line\" and \"text\" tie each entry to the file; a test fails when they drift. \"listings\" gives what M1 reports for the listings of SPEC.html that manifest.json says M1 decides. It was predicted before the parser existed. Issue #42 confirmed four and corrected listing 04. A listing is checked with its \"context\" placed before it, and with the three 0.4 modules imported when it has no Import of its own.",
+ "about": "The sentence form that each item of the example files is expected to match (SPEC.md 5.2, 6.3 and 6.4), written by hand before any parser existed. \"form\" is root, import, header, declaration, note or S1 to S17. \"milestone\" is the PLAN.md milestone whose compiler models the item; before that it is reported as Unsupported. A null form means the production is not written yet, and \"shape\" says what the sentence is. \"line\" and \"text\" tie each entry to the file; a test fails when they drift. \"listings\" gives what M1 reports for the listings of SPEC.html that manifest.json says M1 decides. It was predicted before the parser existed. Issue #42 confirmed four and corrected listing 04. A listing is checked with its \"context\" placed before it, and with the three 0.4 modules imported when it has no Import of its own.",
  "files": {
   "examples/inference-platform.vse": [
    {
@@ -780,10 +780,9 @@
    },
    {
     "line": 181,
-    "form": null,
+    "form": "S17",
     "milestone": "M2",
-    "text": "In the failure-free analytical scenario , each admitted request transfers the payload exactly once through \"KVFabric\"",
-    "shape": "a relation with a scenario scope and a multiplicity"
+    "text": "In the failure-free analytical scenario , each admitted request transfers the payload exactly once through \"KVFabric\""
    },
    {
     "line": 185,
@@ -1445,6 +1444,176 @@
     "text": "Disable scale-down during this scenario",
     "shape": "instruction to an evaluation tool"
    }
+  ],
+  "examples/search-platform.vse": [
+   {
+    "line": 1,
+    "form": "note",
+    "milestone": "M1",
+    "text": "Note"
+   },
+   {
+    "line": 7,
+    "form": "root",
+    "milestone": "M1",
+    "text": "System \"SearchPlatform\""
+   },
+   {
+    "line": 9,
+    "form": "import",
+    "milestone": "M1",
+    "text": "Import \"performance\" version \"0.4\""
+   },
+   {
+    "line": 10,
+    "form": "import",
+    "milestone": "M1",
+    "text": "Import \"systems\" version \"0.4\""
+   },
+   {
+    "line": 12,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Service \"Gateway\""
+   },
+   {
+    "line": 13,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Contains 4 replicas"
+   },
+   {
+    "line": 15,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Service \"Coordinator\""
+   },
+   {
+    "line": 16,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Contains 8 replicas"
+   },
+   {
+    "line": 18,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Service \"Shard\""
+   },
+   {
+    "line": 19,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Partition count is 8 partitions"
+   },
+   {
+    "line": 20,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Retry share is 5 percent"
+   },
+   {
+    "line": 22,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Service \"Analytics\""
+   },
+   {
+    "line": 23,
+    "form": "S2",
+    "milestone": "M1",
+    "text": "Contains 2 replicas"
+   },
+   {
+    "line": 24,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Background read rate is 2,000 reads / second"
+   },
+   {
+    "line": 26,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Database \"IndexStore\""
+   },
+   {
+    "line": 27,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Read budget is 15,000 reads / second"
+   },
+   {
+    "line": 29,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Workload \"Peak\""
+   },
+   {
+    "line": 30,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Arrival process is OpenLoopPoisson"
+   },
+   {
+    "line": 31,
+    "form": "S1",
+    "milestone": "M1",
+    "text": "Arrival rate is 1,200 requests / second"
+   },
+   {
+    "line": 33,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Dependency \"Search\""
+   },
+   {
+    "line": 34,
+    "form": "S17",
+    "milestone": "M2",
+    "text": "Each offered request calls \"Gateway\" once"
+   },
+   {
+    "line": 35,
+    "form": "S17",
+    "milestone": "M2",
+    "text": "Each \"Gateway\" call calls \"Coordinator\" once"
+   },
+   {
+    "line": 36,
+    "form": "S17",
+    "milestone": "M2",
+    "text": "Each \"Coordinator\" call calls each partition of \"Shard\" once"
+   },
+   {
+    "line": 37,
+    "form": "S17",
+    "milestone": "M2",
+    "text": "Each \"Shard\" call reads \"IndexStore\" once"
+   },
+   {
+    "line": 39,
+    "form": "S6",
+    "milestone": "M1",
+    "text": "The total read demand of \"IndexStore\" equals read rate of \"IndexStore\" plus background read rate of \"Analytics\""
+   },
+   {
+    "line": 43,
+    "form": "header",
+    "milestone": "M1",
+    "text": "Contract \"ReadCapacity\""
+   },
+   {
+    "line": 44,
+    "form": "S16",
+    "milestone": "M1",
+    "text": "Applies to \"Peak\""
+   },
+   {
+    "line": 46,
+    "form": "S3",
+    "milestone": "M1",
+    "text": "The total read demand of \"IndexStore\" must not exceed its read budget"
+   }
   ]
  },
  "listings": {
@@ -1467,9 +1636,12 @@
   },
   "listings/04.txt": {
    "expect": "reject",
-   "class": "Incomplete",
-   "because": "Contract \"NetworkCapacity\" states no workload (correction 6). \"mean payload per request\" (correction 22) is not an operand of S6, but it stands in a Dependency block, whose forms come in M2, so its sentence is Unsupported and not NoParse (issue #74).",
-   "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nResource \"KVFabric\":\n  Sustained payload budget is 40 GiB/second."
+   "class": "NoParse",
+   "because": "\"mean payload per request\" is not an operand of S6 (correction 22). Contract \"NetworkCapacity\" states no workload (correction 6), which is Incomplete. In M1 the first was Unsupported, because the forms of a Dependency block came in M2 (issues #74 and #83).",
+   "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nResource \"KVFabric\":\n  Sustained payload budget is 40 GiB/second.",
+   "also": [
+    "Incomplete"
+   ]
   },
   "listings/16.txt": {
    "expect": "accept",

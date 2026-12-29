@@ -71,6 +71,8 @@ def _block(found: Derivation, ident: str) -> list[str]:
     out += [f"  assuming: {assumption}" for assumption in derived.assumptions]
     seen: set[str] = set()
 
+    pending = [(key, 1) for key in reversed(derived.inputs)]
+
     def add(key: str, depth: int) -> None:
         pad = "  " * depth
         if key in found.definitions:
@@ -92,13 +94,12 @@ def _block(found: Derivation, ident: str) -> list[str]:
         if given.stated is not None and given.source is not None:
             stands = f", and {given.symbol} is {given.value}" if given.symbol is not None else ""
             out.append(f"{pad}  {_line(given.stated, given.source)}: {given.source.text}{stands}")
-            return
-        out.append(f"{pad}  by the vocabulary: {given.formula}")
-        for below in given.inputs:
-            add(below, depth + 1)
+        else:
+            out.append(f"{pad}  by {given.by}: {given.formula}")
+        pending.extend((below, depth + 1) for below in reversed(given.inputs))
 
-    for key in derived.inputs:
-        add(key, 1)
+    while pending:  # not recursive, because a chain of edges can be long
+        add(*pending.pop())
     return out
 
 

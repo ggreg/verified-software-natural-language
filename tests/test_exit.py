@@ -47,13 +47,12 @@ def test_every_sentence_of_the_accept_corpus_has_one_parse(accepted):
     seen = Counter()
     for result in accepted.values():
         for parsed in result.parsed:
-            one_line = parsed.sentence.node.form == "declaration"
-            form = grammar.S2_ELIDED if one_line else grammar.SENTENCE
+            form = grammar.sentence_form(parsed.sentence.node)
             source = grammar.Input(parsed.sentence.terms, result.document.vocabulary)
             trees = grammar.parses(form, source)  # every parse, not the first
             assert len(trees) == (parsed.later is None), parsed.sentence.node.item.words()
             seen["modeled" if trees else "unsupported"] += 1
-    assert seen["modeled"] > 50 and seen["unsupported"] == 120
+    assert seen["modeled"] > 50 and seen["unsupported"] == 119
 
 
 def test_the_accept_corpus_has_every_form_of_m1():
@@ -75,5 +74,6 @@ def test_a_listing_is_decided_as_recorded(entry):
     result = snapshots.compile_listing(entry["file"])
     expected = FORMS["listings"][entry["file"]]
     assert expected["expect"] == entry["status"] and expected.get("class") == entry.get("class")
-    assert {d.cls for d in result.diagnostics} == ({entry["class"]} if "class" in entry else set())
+    classes = {expected["class"], *expected.get("also", ())} if "class" in expected else set()
+    assert {d.cls for d in result.diagnostics} == classes
     assert (result.model is None) == (entry["status"] == "reject")

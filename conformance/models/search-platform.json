@@ -1,0 +1,776 @@
+{
+ "hash": "7b1a11f7ca3a30d2708c2beee66d47e87bc5702945631a22b21df0baa73fa80c",
+ "schema": "0.1",
+ "layer": "specification",
+ "name": "SearchPlatform",
+ "evaluates": null,
+ "specification": null,
+ "modules": [
+  {
+   "name": "core",
+   "version": "0.4",
+   "digest": "208a37c42b826014d73e955065adb832c71a67dcb9d9a9dfca1907b80572a9aa"
+  },
+  {
+   "name": "performance",
+   "version": "0.4",
+   "digest": "96e9cfd48b14d966da9613b88b4e1873d266e3cae968fb4cc196b141b2432334"
+  },
+  {
+   "name": "systems",
+   "version": "0.4",
+   "digest": "984d36fac39e4e0219adc7e8c42a08e2fd2d19c7d603a50bf3eefb53164d07c3"
+  }
+ ],
+ "entities": [
+  {
+   "id": "system \"SearchPlatform\"",
+   "type": "system",
+   "name": "SearchPlatform",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 7,
+    "column": 1,
+    "end_line": 7,
+    "end_column": 24,
+    "text": "System \"SearchPlatform\""
+   }
+  },
+  {
+   "id": "service \"Gateway\"",
+   "type": "service",
+   "name": "Gateway",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 12,
+    "column": 1,
+    "end_line": 12,
+    "end_column": 18,
+    "text": "Service \"Gateway\""
+   }
+  },
+  {
+   "id": "service \"Coordinator\"",
+   "type": "service",
+   "name": "Coordinator",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 15,
+    "column": 1,
+    "end_line": 15,
+    "end_column": 22,
+    "text": "Service \"Coordinator\""
+   }
+  },
+  {
+   "id": "service \"Shard\"",
+   "type": "service",
+   "name": "Shard",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 18,
+    "column": 1,
+    "end_line": 18,
+    "end_column": 16,
+    "text": "Service \"Shard\""
+   }
+  },
+  {
+   "id": "service \"Analytics\"",
+   "type": "service",
+   "name": "Analytics",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 22,
+    "column": 1,
+    "end_line": 22,
+    "end_column": 20,
+    "text": "Service \"Analytics\""
+   }
+  },
+  {
+   "id": "database \"IndexStore\"",
+   "type": "database",
+   "name": "IndexStore",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 26,
+    "column": 1,
+    "end_line": 26,
+    "end_column": 22,
+    "text": "Database \"IndexStore\""
+   }
+  },
+  {
+   "id": "workload \"Peak\"",
+   "type": "workload",
+   "name": "Peak",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 29,
+    "column": 1,
+    "end_line": 29,
+    "end_column": 16,
+    "text": "Workload \"Peak\""
+   }
+  },
+  {
+   "id": "dependency \"Search\"",
+   "type": "dependency",
+   "name": "Search",
+   "parent": null,
+   "scope": null,
+   "binds": null,
+   "depends_on": [],
+   "source": {
+    "line": 33,
+    "column": 1,
+    "end_line": 33,
+    "end_column": 20,
+    "text": "Dependency \"Search\""
+   }
+  },
+  {
+   "id": "contract \"ReadCapacity\"",
+   "type": "contract",
+   "name": "ReadCapacity",
+   "parent": null,
+   "scope": "contract \"ReadCapacity\"/S16.1",
+   "binds": null,
+   "depends_on": [
+    "contract \"ReadCapacity\"/S16.1"
+   ],
+   "source": {
+    "line": 43,
+    "column": 1,
+    "end_line": 43,
+    "end_column": 24,
+    "text": "Contract \"ReadCapacity\""
+   }
+  }
+ ],
+ "attributes": [
+  {
+   "id": "service \"Shard\"/S1.1",
+   "attribute": {
+    "module": "systems",
+    "name": "partition count"
+   },
+   "owner": "service \"Shard\"",
+   "value": {
+    "quantity": {
+     "numerator": "8",
+     "denominator": "1",
+     "unit": "partitions",
+     "dimension": [
+      [
+       "partition",
+       1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "service \"Shard\""
+   ],
+   "source": {
+    "line": 19,
+    "column": 3,
+    "end_line": 19,
+    "end_column": 34,
+    "text": "Partition count is 8 partitions"
+   }
+  },
+  {
+   "id": "service \"Shard\"/S1.2",
+   "attribute": {
+    "module": "systems",
+    "name": "retry share"
+   },
+   "owner": "service \"Shard\"",
+   "value": {
+    "quantity": {
+     "numerator": "5",
+     "denominator": "1",
+     "unit": "percent",
+     "dimension": [],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "service \"Shard\""
+   ],
+   "source": {
+    "line": 20,
+    "column": 3,
+    "end_line": 20,
+    "end_column": 27,
+    "text": "Retry share is 5 percent"
+   }
+  },
+  {
+   "id": "service \"Analytics\"/S1.1",
+   "attribute": {
+    "module": "systems",
+    "name": "background read rate"
+   },
+   "owner": "service \"Analytics\"",
+   "value": {
+    "quantity": {
+     "numerator": "2000",
+     "denominator": "1",
+     "unit": "reads/second",
+     "dimension": [
+      [
+       "read",
+       1
+      ],
+      [
+       "second",
+       -1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "service \"Analytics\""
+   ],
+   "source": {
+    "line": 24,
+    "column": 3,
+    "end_line": 24,
+    "end_column": 45,
+    "text": "Background read rate is 2,000 reads / second"
+   }
+  },
+  {
+   "id": "database \"IndexStore\"/S1.1",
+   "attribute": {
+    "module": "systems",
+    "name": "read budget"
+   },
+   "owner": "database \"IndexStore\"",
+   "value": {
+    "quantity": {
+     "numerator": "15000",
+     "denominator": "1",
+     "unit": "reads/second",
+     "dimension": [
+      [
+       "read",
+       1
+      ],
+      [
+       "second",
+       -1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "database \"IndexStore\""
+   ],
+   "source": {
+    "line": 27,
+    "column": 3,
+    "end_line": 27,
+    "end_column": 37,
+    "text": "Read budget is 15,000 reads / second"
+   }
+  },
+  {
+   "id": "workload \"Peak\"/S1.1",
+   "attribute": {
+    "module": "performance",
+    "name": "arrival process"
+   },
+   "owner": "workload \"Peak\"",
+   "value": {
+    "symbol": "OpenLoopPoisson",
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"Peak\""
+   ],
+   "source": {
+    "line": 30,
+    "column": 3,
+    "end_line": 30,
+    "end_column": 37,
+    "text": "Arrival process is OpenLoopPoisson"
+   }
+  },
+  {
+   "id": "workload \"Peak\"/S1.2",
+   "attribute": {
+    "module": "performance",
+    "name": "arrival rate"
+   },
+   "owner": "workload \"Peak\"",
+   "value": {
+    "quantity": {
+     "numerator": "1200",
+     "denominator": "1",
+     "unit": "requests/second",
+     "dimension": [
+      [
+       "request",
+       1
+      ],
+      [
+       "second",
+       -1
+      ]
+     ],
+     "nature": null
+    },
+    "provenance": "declared"
+   },
+   "depends_on": [
+    "workload \"Peak\""
+   ],
+   "source": {
+    "line": 31,
+    "column": 3,
+    "end_line": 31,
+    "end_column": 40,
+    "text": "Arrival rate is 1,200 requests / second"
+   }
+  }
+ ],
+ "relations": [
+  {
+   "id": "service \"Gateway\"/S2.1",
+   "subject": {
+    "entities": [
+     "service \"Gateway\""
+    ]
+   },
+   "verb": {
+    "module": "core",
+    "name": "contain"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "4"
+    },
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "systems",
+      "name": "replica"
+     }
+    },
+    "kind": null
+   },
+   "arguments": [],
+   "depends_on": [
+    "service \"Gateway\""
+   ],
+   "source": {
+    "line": 13,
+    "column": 3,
+    "end_line": 13,
+    "end_column": 22,
+    "text": "Contains 4 replicas"
+   }
+  },
+  {
+   "id": "service \"Coordinator\"/S2.1",
+   "subject": {
+    "entities": [
+     "service \"Coordinator\""
+    ]
+   },
+   "verb": {
+    "module": "core",
+    "name": "contain"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "8"
+    },
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "systems",
+      "name": "replica"
+     }
+    },
+    "kind": null
+   },
+   "arguments": [],
+   "depends_on": [
+    "service \"Coordinator\""
+   ],
+   "source": {
+    "line": 16,
+    "column": 3,
+    "end_line": 16,
+    "end_column": 22,
+    "text": "Contains 8 replicas"
+   }
+  },
+  {
+   "id": "service \"Analytics\"/S2.1",
+   "subject": {
+    "entities": [
+     "service \"Analytics\""
+    ]
+   },
+   "verb": {
+    "module": "core",
+    "name": "contain"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "2"
+    },
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "systems",
+      "name": "replica"
+     }
+    },
+    "kind": null
+   },
+   "arguments": [],
+   "depends_on": [
+    "service \"Analytics\""
+   ],
+   "source": {
+    "line": 23,
+    "column": 3,
+    "end_line": 23,
+    "end_column": 22,
+    "text": "Contains 2 replicas"
+   }
+  }
+ ],
+ "definitions": [
+  {
+   "id": "dependency \"Search\"/S6.1",
+   "term": "total read demand",
+   "owner": "database \"IndexStore\"",
+   "expression": {
+    "operator": "plus",
+    "operands": [
+     {
+      "measure": {
+       "module": "systems",
+       "name": "read rate"
+      },
+      "owner": "database \"IndexStore\""
+     },
+     {
+      "attribute": {
+       "module": "systems",
+       "name": "background read rate"
+      },
+      "owner": "service \"Analytics\""
+     }
+    ]
+   },
+   "unit": "reads/second",
+   "dimension": [
+    [
+     "read",
+     1
+    ],
+    [
+     "second",
+     -1
+    ]
+   ],
+   "depends_on": [
+    "database \"IndexStore\"",
+    "dependency \"Search\"/S17.4",
+    "service \"Analytics\"",
+    "service \"Analytics\"/S1.1"
+   ],
+   "source": {
+    "line": 39,
+    "column": 3,
+    "end_line": 41,
+    "end_column": 42,
+    "text": "The total read demand of \"IndexStore\" equals read rate of \"IndexStore\" plus background read rate of \"Analytics\""
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "dependency \"Search\"/S17.1",
+   "kind": "configured",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [
+      {
+       "module": "performance",
+       "kind": "verb",
+       "name": "offer"
+      }
+     ],
+     "name": null,
+     "type": {
+      "module": "core",
+      "name": "request"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "systems",
+    "name": "call"
+   },
+   "passive": false,
+   "object": {
+    "entities": [
+     "service \"Gateway\""
+    ]
+   },
+   "arguments": [],
+   "to": "service \"Gateway\"",
+   "multiplicity": "1",
+   "each": null,
+   "conditions": [],
+   "depends_on": [
+    "service \"Gateway\""
+   ],
+   "source": {
+    "line": 34,
+    "column": 3,
+    "end_line": 34,
+    "end_column": 44,
+    "text": "Each offered request calls \"Gateway\" once"
+   }
+  },
+  {
+   "id": "dependency \"Search\"/S17.2",
+   "kind": "configured",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": "service \"Gateway\"",
+     "type": {
+      "module": "systems",
+      "name": "call"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "systems",
+    "name": "call"
+   },
+   "passive": false,
+   "object": {
+    "entities": [
+     "service \"Coordinator\""
+    ]
+   },
+   "arguments": [],
+   "to": "service \"Coordinator\"",
+   "multiplicity": "1",
+   "each": null,
+   "conditions": [],
+   "depends_on": [
+    "service \"Gateway\"",
+    "service \"Coordinator\"",
+    "dependency \"Search\"/S17.1"
+   ],
+   "source": {
+    "line": 35,
+    "column": 3,
+    "end_line": 35,
+    "end_column": 47,
+    "text": "Each \"Gateway\" call calls \"Coordinator\" once"
+   }
+  },
+  {
+   "id": "dependency \"Search\"/S17.3",
+   "kind": "configured",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": "service \"Coordinator\"",
+     "type": {
+      "module": "systems",
+      "name": "call"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "systems",
+    "name": "call"
+   },
+   "passive": false,
+   "object": {
+    "entities": [
+     "service \"Shard\""
+    ]
+   },
+   "arguments": [],
+   "to": "service \"Shard\"",
+   "multiplicity": "1",
+   "each": {
+    "module": "systems",
+    "name": "partition"
+   },
+   "conditions": [],
+   "depends_on": [
+    "service \"Coordinator\"",
+    "service \"Shard\"",
+    "service \"Shard\"/S1.1",
+    "dependency \"Search\"/S17.2"
+   ],
+   "source": {
+    "line": 36,
+    "column": 3,
+    "end_line": 36,
+    "end_column": 63,
+    "text": "Each \"Coordinator\" call calls each partition of \"Shard\" once"
+   }
+  },
+  {
+   "id": "dependency \"Search\"/S17.4",
+   "kind": "configured",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [],
+     "name": "service \"Shard\"",
+     "type": {
+      "module": "systems",
+      "name": "call"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "systems",
+    "name": "read"
+   },
+   "passive": false,
+   "object": {
+    "entities": [
+     "database \"IndexStore\""
+    ]
+   },
+   "arguments": [],
+   "to": "database \"IndexStore\"",
+   "multiplicity": "1",
+   "each": null,
+   "conditions": [],
+   "depends_on": [
+    "service \"Shard\"",
+    "database \"IndexStore\"",
+    "dependency \"Search\"/S17.3"
+   ],
+   "source": {
+    "line": 37,
+    "column": 3,
+    "end_line": 37,
+    "end_column": 44,
+    "text": "Each \"Shard\" call reads \"IndexStore\" once"
+   }
+  }
+ ],
+ "requirements": [
+  {
+   "id": "contract \"ReadCapacity\"/S3.1",
+   "force": "obligation",
+   "scope": "contract \"ReadCapacity\"/S16.1",
+   "under": null,
+   "predicate": {
+    "aggregate": null,
+    "quantity": {
+     "definition": "dependency \"Search\"/S6.1"
+    },
+    "over": null,
+    "comparison": "at most",
+    "bound": {
+     "attribute": {
+      "module": "systems",
+      "name": "read budget"
+     },
+     "owner": "database \"IndexStore\""
+    }
+   },
+   "depends_on": [
+    "dependency \"Search\"/S6.1",
+    "database \"IndexStore\"",
+    "database \"IndexStore\"/S1.1",
+    "contract \"ReadCapacity\"/S16.1"
+   ],
+   "source": {
+    "line": 46,
+    "column": 3,
+    "end_line": 47,
+    "end_column": 38,
+    "text": "The total read demand of \"IndexStore\" must not exceed its read budget"
+   }
+  }
+ ],
+ "scopes": [
+  {
+   "id": "contract \"ReadCapacity\"/S16.1",
+   "verb": "applies to",
+   "block": "contract \"ReadCapacity\"",
+   "class": null,
+   "workload": "workload \"Peak\"",
+   "depends_on": [
+    "workload \"Peak\""
+   ],
+   "source": {
+    "line": 44,
+    "column": 3,
+    "end_line": 44,
+    "end_column": 20,
+    "text": "Applies to \"Peak\""
+   }
+  }
+ ],
+ "unparsed": []
+}

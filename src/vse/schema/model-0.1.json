@@ -108,6 +108,12 @@
         "$ref": "#/$defs/definition"
       }
     },
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
     "requirements": {
       "type": "array",
       "items": {
@@ -139,6 +145,7 @@
     "attributes",
     "relations",
     "definitions",
+    "edges",
     "requirements",
     "scopes",
     "unparsed"
@@ -1009,6 +1016,166 @@
         "passive",
         "object",
         "arguments",
+        "depends_on",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "edge": {
+      "description": "Form S17. Each member of the subject uses `to` this many times, or each part of it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "description": "How the edge is known. A sentence gives a configured one.",
+          "enum": [
+            "configured",
+            "derived",
+            "empirical",
+            "hypothesis"
+          ]
+        },
+        "subject": {
+          "$ref": "#/$defs/argument"
+        },
+        "verb": {
+          "description": "A term of the vocabulary.",
+          "type": "object",
+          "properties": {
+            "module": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "passive": {
+          "type": "boolean"
+        },
+        "object": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/argument"
+            }
+          ]
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "description": "A preposition and what follows it.",
+            "type": "object",
+            "properties": {
+              "preposition": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "$ref": "#/$defs/argument"
+              }
+            },
+            "required": [
+              "preposition",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "to": {
+          "description": "The entity that is used.",
+          "type": "string",
+          "minLength": 1
+        },
+        "multiplicity": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "each": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "A term of the vocabulary.",
+              "type": "object",
+              "properties": {
+                "module": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "conditions": {
+          "description": "Qualifiers of the scenario that the edge assumes.",
+          "type": "array",
+          "items": {
+            "description": "A state or class of the members. The participle of a verb has the kind `verb`.",
+            "type": "object",
+            "properties": {
+              "module": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "qualifier",
+                  "verb"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "module",
+              "kind",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "subject",
+        "verb",
+        "passive",
+        "object",
+        "arguments",
+        "to",
+        "multiplicity",
+        "each",
+        "conditions",
         "depends_on",
         "source"
       ],

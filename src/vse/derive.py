@@ -12,11 +12,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from vse.edges import Link, links, ordered
 from vse.formula import Formula, Reference, combine, evaluate
-from vse.model import ABOVE, Definition, Expression, Model, Scope, Source, Total
+from vse.model import ABOVE, Definition, Expression, Load, Model, Scope, Source, Total
 from vse.modules import CLASS, CORE, REQUEST, WORKLOAD, Entry, Vocabulary
-from vse.relations import Population
-from vse.units import Quantity, Registry
+from vse.relations import Entities, Population
+from vse.units import Quantity, Registry, Unit
 from vse.values import Operand, Value, canonical
 
 # In bits. A short chain of definitions can square a number without end, and Python refuses to
@@ -28,6 +29,10 @@ CONDITIONAL = ("scenario", "regression")
 
 RESOURCE = ("core", "resource")
 PROBABILITY = ("performance", "probability")
+ARRIVALS = ("performance", "arrival rate")
+ADMITTED = ("performance", "admitted request rate")
+# Calls are repeated when they fail: the verb, and the attribute that says how many are.
+CALL, RETRIES = ("systems", "call"), ("systems", "retry share")
 # Populations of requests with known classes, by their qualifiers, and what that assumes. The
 # probability of a class is its share of the offered requests.
 POPULATIONS: dict[tuple[tuple[str, str, str], ...], str | None] = {
@@ -41,7 +46,8 @@ POPULATIONS: dict[tuple[tuple[str, str, str], ...], str | None] = {
 class Missing:
     """An input that an expression needs and the document does not give."""
 
-    kind: str  # "attribute", "class", "condition", "owner", "measure" or "population"
+    kind: str  # "attribute", "class", "condition", "owner", "measure", "edge", "times" or
+    # "population"
     name: str
     owner: str | None = None
 
@@ -50,6 +56,10 @@ class Missing:
             return f"the expression does not say whose '{self.name}' it means"
         if self.kind == "attribute":
             return f"nothing states '{self.name}' of {self.owner}"
+        if self.kind == "edge":
+            return f"no Dependency block says how often {self.owner} gets a '{self.name}'"
+        if self.kind == "times":
+            return f"a Dependency sentence does not say how often {self.owner} gets a '{self.name}'"
         if self.kind == "class":
             return f"an operand of the mean has no value for {self.owner}"
         if self.kind == "condition":
@@ -104,11 +114,12 @@ class Input:
     owner: str
     value: Result
     symbol: str | None = None  # what the document states, when that stands for the value
-    formula: str | None = None  # of the vocabulary; else the document states the value
+    formula: str | None = None  # how it is computed; else the document states the value
     assumes: str | None = None
     inputs: tuple[str, ...] = ()  # of the formula
     stated: str | None = None  # ID of the sentence
     source: Source | None = None
+    by: str = "the vocabulary"  # what gives the formula
 
 
 @dataclass(frozen=True)
@@ -165,6 +176,11 @@ class Evaluator:
         self.stated: dict[tuple[str, str, str], Value] = {}  # owner, module, attribute
         self.conditional: set[tuple[str, str, str]] = set()
         self.results: dict[str, Result] = {}
+        self.links = links(model)
+        # By file and workload: the input and the assumptions of each load.
+        self.loads: dict[tuple[str, str], dict[Load, tuple[Input, tuple[str, ...]]]] = {}
+        self.conditional_edges: set[str] = set()
+        self.uncounted: dict[Load, list[str]] = {}  # files with a relation that has no multiplicity
         for part, prefix in ((model.specification, ABOVE), (model, "")):
             if part is None:
                 continue
@@ -194,6 +210,18 @@ class Evaluator:
                 self.sources[key] = prefix + ident, sources[ident]
                 if under.get(ident.rpartition("/")[0] or None, False):
                     self.conditional.add(key)
+            for relation in part.relations:
+                block = prefix + relation.id.rpartition("/")[0]
+                if self.types.get(block) == "dependency":
+                    said = relation.statement
+                    ends = (said.object, *(argument for _, argument in said.arguments))
+                    for end in ends:
+                        for ident in end.ids if isinstance(end, Entities) else ():
+                            load = self.reference(prefix, ident), said.verb
+                            self.uncounted.setdefault(load, []).append(prefix)
+            for edge in part.edges:
+                if under.get(edge.id.rpartition("/")[0] or None, False):
+                    self.conditional_edges.add(prefix + edge.id)
 
     def enclosing(self, block: str | None, kind: tuple[str, str]) -> str | None:
         """The nearest block of a kind, the block itself included."""
@@ -385,6 +413,8 @@ class Evaluator:
         The formula is about all requests of a workload. One class or one part of the system has
         an unknown share of them.
         """
+        if "demand" in entry.fields:
+            return self.demand(entry, owner, at)
         whole = at.workload if at.request_class is None and not at.part else None
         workload = owner if owner is not None else whole
         found = self.by_formula(entry, workload) if workload in self.classes else None
@@ -392,6 +422,146 @@ class Evaluator:
             return Gap((Missing("measure", entry.id, owner),))
         self.used[entry.fields["assumes"]] = None
         return found
+
+    # Demand ----------------------------------------------------------------------------
+
+    def demand(self, entry: Entry, owner: str | None, at: Place) -> Result:
+        """The rate at which operations of one verb reach an entity, by the edges to it."""
+        if owner is None:
+            return Gap((Missing("owner", entry.id),))
+        if at.workload is None:
+            return Gap((Missing("owner", ARRIVALS[1]),))
+        if at.request_class is not None:  # the edges are about the requests of all classes
+            return Gap((Missing("measure", entry.id, owner),))
+        verb = self.vocabulary.resolve(entry.module, entry.fields["demand"], "verb")
+        load = owner, (verb.module, verb.id)
+        if any(prefix.startswith(at.prefix) for prefix in self.uncounted.get(load, ())):
+            return Gap((Missing("times", verb.id, owner),))
+        found = self.reached(at.prefix, at.workload).get(load)
+        if found is None:
+            return Gap((Missing("edge", verb.id, owner),))
+        given, used = found
+        value = self.record(given)
+        if isinstance(value, Quantity):
+            self.used.update(dict.fromkeys((*used, entry.fields["assumes"])))
+            return Quantity(value.base, self.vocabulary.value_unit(entry))
+        return value
+
+    def reached(self, prefix: str, workload: str) -> dict[Load, tuple[Input, tuple[str, ...]]]:
+        """Every load that the requests of a workload cause."""
+        key = (prefix, workload)
+        if key not in self.loads:
+            seen = [link for link in self.links if link.id.startswith(prefix)]
+            into: dict[Load, list[Link]] = {}
+            for link in seen:
+                into.setdefault(link.load, []).append(link)
+            known = self.loads[key] = {}
+            outer = self.trace, self.used
+            for load in ordered(seen)[0]:
+                self.trace, self.used = {}, {}
+                given = self.load(load, into[load], workload, known)
+                self.inputs[given.id] = given
+                known[load] = given, tuple(self.used)
+            self.trace, self.used = outer
+        return self.loads[key]
+
+    def load(self, load: Load, into: list[Link], workload: str, known: dict) -> Input:
+        """The sum over the edges to one entity. Repeated calls come on top."""
+        owner, (module, verb) = load
+        unit = self.vocabulary.rate_unit(module, verb)
+        parts = [self.edge(link, workload, known, unit) for link in into]
+        if any(prefix.startswith(into[0].prefix) for prefix in self.uncounted.get(load, ())):
+            gap = Gap((Missing("times", verb, owner),))
+            parts = [replace(part, value=gap) for part in parts]
+        retries = None
+        if load[1] == CALL:
+            entry = self.vocabulary.resolve(*RETRIES, "attribute")
+            if (owner, *RETRIES) in self.stated:
+                self.trace = {}
+                retries = self.attribute(entry, owner)
+                self.used[f"Calls are repeated as often as the retry share of {owner} permits."] = (
+                    None
+                )
+        if len(parts) == 1 and retries is None:
+            return parts[0]
+        for part in parts:
+            self.inputs[part.id] = part
+        total = self.apply("plus", [part.value for part in parts])
+        text = "the sum over its sentences" if len(parts) > 1 else "its sentence"
+        inputs = tuple(part.id for part in parts)
+        if retries is not None:
+            inputs += tuple(self.trace)
+            text += f" * (1 + {{{RETRIES[1]}}})"
+            if isinstance(retries, Quantity) and isinstance(total, Quantity):
+                total = bounded(Quantity(total.value * (1 + retries.base), unit))
+            elif isinstance(retries, Gap):
+                total = self.apply("plus", [total, retries])
+        name = f"{owner}/{module}:load:{verb}@{workload}"
+        by = "the Dependency blocks"
+        return Input(name, parts[0].name, owner, total, None, text, inputs=inputs, by=by)
+
+    def edge(self, link: Link, workload: str, known: dict, unit: Unit) -> Input:
+        """What one sentence adds: the rate of its subject, times how often each member acts."""
+        self.trace = {}
+        edge, owner = link.edge, link.load[0]
+        module, verb = link.load[1]
+        noun = unit.symbol.partition("/")[0] if unit.symbol != "times/second" else verb
+        if link.id in self.conditional_edges:
+            value: Result = Gap((Missing("condition", verb, owner),))
+        else:
+            value = self.arriving(link, workload, known)
+        factor = Quantity(edge.multiplicity)
+        parts: Result = Quantity(1)
+        if edge.each is not None:
+            each = self.vocabulary.resolve(*edge.each, "type")
+            counting = self.vocabulary.counting(each, self.types[owner])
+            assert counting is not None  # the model stage checked it
+            parts = self.attribute(counting, owner)
+        if isinstance(value, Quantity) and isinstance(parts, Quantity):
+            value = bounded(Quantity(value.base * factor.value * parts.base, unit))
+        else:
+            value = self.apply("plus", [v for v in (value, parts) if isinstance(v, Gap)])
+        if edge.conditions:
+            words = [self.vocabulary.resolve(m, i, k) for m, k, i in edge.conditions]
+            names = " and ".join(w.fields.get("past", w.id) for w in words)
+            self.used[f"The scenario is {names}."] = None
+        return Input(
+            f"{link.id}@{workload}",
+            noun,
+            owner,
+            value,
+            inputs=tuple(self.trace),
+            stated=link.id,
+            source=edge.source,
+        )
+
+    def arriving(self, link: Link, workload: str, known: dict) -> Result:
+        """The rate of the subject of an edge. Another workload than this one gives zero."""
+        of = link.edge.members
+        name = self.reference(link.prefix, of.name) if of.name is not None else None
+        if link.follows in known:
+            given, used = known[link.follows]
+            self.used.update(dict.fromkeys(used))
+            return self.record(given)
+        unknown = Gap((Missing("population", self.population(of), name),))
+        if of.type != REQUEST or of.qualifiers not in POPULATIONS:
+            return unknown
+        if "performance" not in self.vocabulary.modules:
+            return Gap((Missing("attribute", ARRIVALS[1], workload),))
+        is_class = name is not None and self.vocabulary.is_kind(self.types[name], *CLASS)
+        if name is not None and name not in self.classes and not is_class:
+            return unknown
+        if name is not None and workload != (self.enclosing(name, WORKLOAD) if is_class else name):
+            return Quantity(0)
+        rate = self.attribute(self.vocabulary.resolve(*ARRIVALS, "attribute"), workload)
+        if POPULATIONS[of.qualifiers] is not None:  # admitted requests
+            self.used[self.vocabulary.resolve(*ADMITTED, "measure").fields["assumes"]] = None
+        if not is_class:
+            return rate
+        share = self.attribute(self.vocabulary.resolve(*PROBABILITY, "attribute"), name)
+        if isinstance(rate, Quantity) and isinstance(share, Quantity):
+            return bounded(Quantity(rate.base * share.base, rate.unit))
+        return self.apply("plus", [v for v in (rate, share) if isinstance(v, Gap)])
 
     def by_class(self, entry: Entry, at: Place) -> Result | None:
         """The value for each class. None when the attribute is that of another entity here.

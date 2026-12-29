@@ -35,7 +35,7 @@ FUNCTION_WORDS = (
     "greater than", "fall below", "for each", "increase by", "every", "each", "any", "no",
     "exactly", "exceed", "exceeds", "below", "above", "equals", "and", "or", "unless", "when", "if",
     "while", "as", "before", "after", "concurrently", "within", "until", "eventually",
-    "assuming", "once", "twice", "under",
+    "assuming", "once", "twice", "times", "under",
 )  # fmt: skip
 CORE_UNITS = (
     "percentage points", "percentage point", "percent",

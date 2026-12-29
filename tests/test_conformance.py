@@ -137,7 +137,7 @@ def test_outcome_cases_are_well_formed():
 
 
 FORMS = json.loads((CORPUS / "forms.json").read_text(encoding="utf-8"))
-KNOWN_FORMS = {"root", "import", "header", "declaration", "note"} | {f"S{n}" for n in range(1, 17)}
+KNOWN_FORMS = {"root", "import", "header", "declaration", "note"} | {f"S{n}" for n in range(1, 18)}
 M1_FORMS = {
     "root",
     "import",

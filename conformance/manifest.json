@@ -12,6 +12,10 @@
     {
       "file": "../examples/inference-platform.eval.vse",
       "model": "models/inference-platform.eval.json"
+    },
+    {
+      "file": "../examples/search-platform.vse",
+      "model": "models/search-platform.json"
     }
   ],
   "listings": [
@@ -71,8 +75,8 @@
       },
       "status": "reject",
       "decided_in": "M1",
-      "class": "Incomplete",
-      "note": "Contract \"NetworkCapacity\" names no workload (correction 6). \"mean payload per request\" (correction 22) is in a Dependency block, so M1 reports its sentence as Unsupported (issue #74). M2 adds the forms of that block and will revise this entry."
+      "class": "NoParse",
+      "note": "\"mean payload per request\" does not say what the mean is taken over (correction 22). Contract \"NetworkCapacity\" names no workload (correction 6), which is Incomplete. Until M2 only the second was reported (issue #83)."
     },
     {
       "file": "listings/05.txt",

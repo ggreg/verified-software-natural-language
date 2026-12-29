@@ -2,7 +2,7 @@
 
 [PLAN.md](../PLAN.md) says what each milestone delivers and what evidence ends it. This file says how the software is built: the architecture, the design decisions, the order of work and the task issues.
 
-Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules, the document structure stage, term recognition, the parser for forms S1 to S6 and S16, and the model exist. Every other row in section 2 is planned, not built.
+Status: written 2026-12-15. The layout stage, the diagnostics core, `vse check`, the units module, the vocabulary modules, the document structure stage, term recognition, the parser for forms S1 to S6, S16 and S17, and the model exist. Every other row in section 2 is planned, not built.
 
 ## 1. Constraints the design must meet
 
@@ -30,7 +30,7 @@ Each stage is a pure function. Each takes the previous stage's output and return
 | 2 | Document structure | items → block tree with kinds and layer | 5.1, 5.2 | `vse.document` | Built, #32 |
 | 3 | Declarations | block tree → symbol table | 5.3 | `vse.names` | Built, #33 |
 | 4 | Term recognition | tokens → terms, by longest match | 5.3, 9 | `vse.terms` | Built, #33 |
-| 5 | Sentence parsing | terms → all parses per sentence | 6.3 | `vse.grammar` | Engine, S1 and S16 built, #34. S6 built, #36. S2 and S5 built, #37. S3 and S4 built, #38. |
+| 5 | Sentence parsing | terms → all parses per sentence | 6.3 | `vse.grammar` | Engine, S1 and S16 built, #34. S6 built, #36. S2 and S5 built, #37. S3 and S4 built, #38. S17 built, #83. |
 | 6 | Force | parse and block kind → force | 6.2 | `vse.force` | Built for the rows of M1, #39 |
 | 7 | Model building | parses → typed nodes, references resolved | 8 | `vse.model` | Built for S1 and S16, #35. S6 in `vse.definitions`, #36. S2 and S5 in `vse.relations`, #37. S3 and S4 in `vse.thresholds`, #38. |
 | 8 | Checks | model → type, completeness and conflict diagnostics | 7, 13 | `vse.checks` | Class probabilities built, #35. Others with each form. |
@@ -44,7 +44,7 @@ Each consumer is a separate package that imports `vse.model` and nothing from th
 
 | Package | Milestone | Reads | Produces |
 |---|---|---|---|
-| `vse.derive` (started, #79, #81), `vse.chains` (built, #82), `vse.formula` (built, #80) | M2 | Definitions, edges, requirements | Derived quantities with derivation chains, `Finding` diagnostics |
+| `vse.derive` (started, #79, #81, #83), `vse.edges` (built, #83), `vse.chains` (built, #82), `vse.formula` (built, #80) | M2 | Definitions, edges, requirements | Derived quantities with derivation chains, `Finding` diagnostics |
 | `vse.ledger`, `vse.agent` | M3 | Requirements, source text | Ledger file, tool interface, change explanations |
 | `vse.backends.quint` | M4 | Steps, transitions, invariants | A Quint model, rendered counterexamples, result records |
 | `vse.monitor`, `vse.stats`, `vse.evidence` | M5 | Measures, requirements, profile | Verdicts from event logs, statistical decisions, result records |
@@ -132,7 +132,7 @@ graph LR
 | #41 | Canonical formatter and `vse format`. | #36, #39 | #40 |
 | #42 | Exit: accept corpus, uniqueness test, report. Freezing also waits for #14 and #15. | all | — |
 
-**`Unsupported` against `NoParse`.** A sentence that matches no M1 form is `Unsupported` when it stands in a profile, when it sits in a block kind whose forms are frozen later (`Flow`, `On`, `Repeat`, `Policy`, `Termination`, `Concurrency`, `Invariant`, `Liveness`, `Scenario`, `Dependency`, `Regression`), when it begins with the fixed words of a later form ("As", "Increasing", "Preserve", "When", "If two", "Following", "Allow", "Require"), or when it begins with the base form of a vocabulary verb in a block that declares an entity. SPEC.md section 6.4 is the rule. Any other sentence that matches no M1 form is `NoParse`. So "Increase throughput." at the top level is `NoParse`, and "Schedule R on one worker." inside a `Flow` is `Unsupported`.
+**`Unsupported` against `NoParse`.** A sentence that matches no M1 form is `Unsupported` when it stands in a profile, when it sits in a block kind whose forms are frozen later (`Flow`, `On`, `Repeat`, `Policy`, `Termination`, `Concurrency`, `Invariant`, `Liveness`, `Scenario`, `Regression`), when it begins with the fixed words of a later form ("As", "Increasing", "Preserve", "When", "If two", "Following", "Allow", "Require"), or when it begins with the base form of a vocabulary verb in a block that declares an entity. SPEC.md section 6.4 is the rule. Any other sentence that matches no M1 form is `NoParse`. So "Increase throughput." at the top level is `NoParse`, and "Schedule R on one worker." inside a `Flow` is `Unsupported`.
 
 The longest chain is #28, #32, #33, #34, #35, a form task, #39, #40, #42: nine pull requests. PLAN.md estimates M1 at three to four weeks. That estimate is unverified.
 
@@ -163,7 +163,7 @@ Broken into issues #79 to #88 on 2026-12-25. The outline below did not have form
 
 1. Expression evaluator over Definition nodes with units. Reproduce the unit-only rows of `golden.json`.
 2. Derivation chain: each derived value records formula, inputs, assumptions and source sentences. `vse derive`.
-3. Dependency edges and demand propagation with multiplicity.
+3. Dependency edges and demand propagation with multiplicity. Built in #83 as form S17. A measure of the vocabulary names the verb whose operations it counts.
 4. Budget checks that report `Finding` with the chain. The two intended conflicts are the tests.
 5. Forms S7, S8 and S9.
 6. Scenario evaluation: apply a stated change, recompute, compare.

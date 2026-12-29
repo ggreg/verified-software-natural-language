@@ -278,7 +278,7 @@ def test_attributes_stand_in_a_block_that_can_have_them():
                 entry = next(t.entry for t in readings if t.cls == "ATTRIBUTE")
                 assert VOCABULARY.accepts(entry, "of", header_type(block)), child.words()
                 checked += 1
-    assert checked == 33
+    assert checked == 39
 
 
 def noun(segments):
@@ -572,3 +572,19 @@ def test_the_file_must_declare_its_own_name(tmp_path):
     (tmp_path / "one-1.0.toml").write_text('name = "two"\nversion = "1.0"\n', encoding="utf-8")
     with pytest.raises(InvalidModule, match="another name or version"):
         load(tmp_path, "one")
+
+
+def test_a_demand_names_a_verb_and_says_what_it_assumes(tmp_path):
+    entry = 'of = ["entity"], value = "requests/second", definition = "D."'
+    head = 'name = "mine"\nversion = "1.0"\n[measure]\n'
+    for fields, message in (
+        ('demand = "use"', "no 'assumes'"),
+        (
+            'demand = "use", formula = "1 request", assumes = "A."',
+            "both a 'formula' and a 'demand'",
+        ),
+        ('demand = "nothing", assumes = "A."', "'nothing' is not defined"),
+    ):
+        (tmp_path / "mine-1.0.toml").write_text(f"{head}rate = {{ {entry}, {fields} }}\n")
+        with pytest.raises(InvalidModule, match=message):
+            Vocabulary([("mine", "1.0")], tmp_path)

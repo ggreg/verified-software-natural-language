@@ -15,6 +15,7 @@ import re
 import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from fractions import Fraction
 from functools import cache
 from pathlib import Path
 from types import MappingProxyType
@@ -22,7 +23,17 @@ from typing import Any
 
 from vse import formula
 from vse.layout import TOKEN
-from vse.units import NUMBER_WORDS, ONE, PERCENT, Base, Quantity, Registry, Unit, UnitError
+from vse.units import (
+    NUMBER_WORDS,
+    ONE,
+    PERCENT,
+    SECOND,
+    Base,
+    Quantity,
+    Registry,
+    Unit,
+    UnitError,
+)
 
 SHIPPED = Path(__file__).parent
 # Types with a meaning in the language: (module, base form).
@@ -68,6 +79,7 @@ KINDS: dict[str, dict[str, tuple[type, bool]]] = {
         "value": (str, True),
         "plural": (str, False),
         "formula": (str, False),
+        "demand": (str, False),
         "assumes": (str, False),
     },
     "aggregate": {"plural": (str, False)},
@@ -235,7 +247,11 @@ def _entry(module: str, kind: str, ident: str, raw: object) -> Entry:
             raise InvalidModule(f"{where}: '{name}' is empty")
     if kind == "attribute" and ("value" in raw) == ("symbols" in raw):
         raise InvalidModule(f"{where} needs either 'value' or 'symbols'")
-    if kind == "measure" and ("formula" in raw) != ("assumes" in raw):
+    if "formula" in raw and "demand" in raw:
+        raise InvalidModule(f"{where} has both a 'formula' and a 'demand'")
+    if "demand" in raw and "assumes" not in raw:
+        raise InvalidModule(f"{where} has a 'demand' but no 'assumes'")
+    if kind == "measure" and "demand" not in raw and ("formula" in raw) != ("assumes" in raw):
         raise InvalidModule(f"{where} needs both 'formula' and 'assumes', or neither")
     if "formula" in raw and "value" not in raw:
         raise InvalidModule(f"{where} has a 'formula' but no 'value'")
@@ -428,6 +444,8 @@ class Vocabulary:
                     self.resolve(entry.module, ident, "type")
             if entry.kind == "type" and "is" in entry.fields:
                 self.resolve(entry.module, entry.fields["is"], "type")
+            if "demand" in entry.fields:
+                self.resolve(entry.module, entry.fields["demand"], "verb")
             for word, ident in entry.fields.get("prepositions", {}).items():
                 if word not in prepositions:
                     raise InvalidModule(f"{entry}: '{word}' is not a preposition of core")
@@ -659,6 +677,26 @@ class Vocabulary:
         if quantities is None:
             raise formula.FormulaError(f"the symbols of '{name}' have no 'quantities'")
         return next(iter(quantities.values())).unit
+
+    def counting(self, noun: Entry, owner: str) -> Entry | None:
+        """The attribute that says how many of a thing an entity has: partition count."""
+        found = [
+            entry
+            for module in self.modules.values()
+            for entry in module.entries
+            if entry.kind == "attribute"
+            and entry.fields.get("value") in (noun.id, noun.fields.get("plural"))
+            and (entry.module == noun.module or noun.module in dict(module.requires))
+            and any(self.accepts(entry, "of", own) for own in self.nouns(owner))
+        ]
+        return found[0] if len(found) == 1 else None
+
+    def rate_unit(self, module: str, verb: str) -> Unit:
+        """Operations of a verb for each second. `reads/second` when the module counts reads."""
+        try:
+            return self._units_of(self.modules[module]).lookup(f"{verb}/second")
+        except UnitError:
+            return Unit("times/second", Fraction(1), ((SECOND, -1),))
 
     def owner_types(self, entry: Entry) -> list[Entry]:
         return [self.resolve(entry.module, i, "type") for i in entry.fields["of"]]

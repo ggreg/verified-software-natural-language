@@ -1,18 +1,18 @@
 {
- "hash": "eaced5f86fdd45c2e8e343024c4f37e36c3065ce2de00a42e5f59029464c239c",
+ "hash": "d68287a0c1b8a7a018573d0e38d0f4115c1a7a3bde7baa1a98fd6ac4585d3648",
  "schema": "0.1",
  "layer": "profile",
  "name": "InferenceEvaluation",
  "evaluates": "InferencePlatform",
  "specification": {
   "name": "InferencePlatform",
-  "hash": "1c93e52ffae4cac9a61050fd9153982499f8a90178c8387eb837cb14432e97ab"
+  "hash": "a96718e262127a5adf98c58c47be6fd2a35b93586b2f2a1f68d74dcd078f2d87"
  },
  "modules": [
   {
    "name": "core",
    "version": "0.4",
-   "digest": "f40a4850283fa5dde646aa5d62e0f03e2a8e2250bed48e97508318dba815651e"
+   "digest": "208a37c42b826014d73e955065adb832c71a67dcb9d9a9dfca1907b80572a9aa"
   },
   {
    "name": "inference",
@@ -27,7 +27,7 @@
   {
    "name": "systems",
    "version": "0.4",
-   "digest": "9be247fd3a9a5ae63cf4c6a05391b87c0d494036b5511648c7dd9d3020f2ce3b"
+   "digest": "984d36fac39e4e0219adc7e8c42a08e2fd2d19c7d603a50bf3eefb53164d07c3"
   }
  ],
  "entities": [
@@ -198,6 +198,7 @@
  ],
  "relations": [],
  "definitions": [],
+ "edges": [],
  "requirements": [],
  "scopes": [],
  "unparsed": [

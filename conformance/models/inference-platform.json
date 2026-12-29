@@ -1,5 +1,5 @@
 {
- "hash": "1c93e52ffae4cac9a61050fd9153982499f8a90178c8387eb837cb14432e97ab",
+ "hash": "a96718e262127a5adf98c58c47be6fd2a35b93586b2f2a1f68d74dcd078f2d87",
  "schema": "0.1",
  "layer": "specification",
  "name": "InferencePlatform",
@@ -9,7 +9,7 @@
   {
    "name": "core",
    "version": "0.4",
-   "digest": "f40a4850283fa5dde646aa5d62e0f03e2a8e2250bed48e97508318dba815651e"
+   "digest": "208a37c42b826014d73e955065adb832c71a67dcb9d9a9dfca1907b80572a9aa"
   },
   {
    "name": "inference",
@@ -24,7 +24,7 @@
   {
    "name": "systems",
    "version": "0.4",
-   "digest": "9be247fd3a9a5ae63cf4c6a05391b87c0d494036b5511648c7dd9d3020f2ce3b"
+   "digest": "984d36fac39e4e0219adc7e8c42a08e2fd2d19c7d603a50bf3eefb53164d07c3"
   }
  ],
  "entities": [
@@ -2088,6 +2088,85 @@
    }
   }
  ],
+ "edges": [
+  {
+   "id": "dependency \"KVTransfer\"/S17.1",
+   "kind": "configured",
+   "subject": {
+    "count": null,
+    "of": {
+     "qualifiers": [
+      {
+       "module": "systems",
+       "kind": "verb",
+       "name": "admit"
+      }
+     ],
+     "name": null,
+     "type": {
+      "module": "core",
+      "name": "request"
+     }
+    },
+    "kind": null
+   },
+   "verb": {
+    "module": "systems",
+    "name": "transfer"
+   },
+   "passive": false,
+   "object": {
+    "count": {
+     "comparison": "exactly",
+     "number": "1"
+    },
+    "of": {
+     "qualifiers": [],
+     "name": null,
+     "type": {
+      "module": "systems",
+      "name": "payload"
+     }
+    },
+    "kind": null
+   },
+   "arguments": [
+    {
+     "preposition": "through",
+     "value": {
+      "entities": [
+       "resource \"KVFabric\""
+      ]
+     }
+    }
+   ],
+   "to": "resource \"KVFabric\"",
+   "multiplicity": "1",
+   "each": null,
+   "conditions": [
+    {
+     "module": "core",
+     "kind": "qualifier",
+     "name": "failure-free"
+    },
+    {
+     "module": "performance",
+     "kind": "qualifier",
+     "name": "analytical"
+    }
+   ],
+   "depends_on": [
+    "resource \"KVFabric\""
+   ],
+   "source": {
+    "line": 181,
+    "column": 3,
+    "end_line": 183,
+    "end_column": 38,
+    "text": "In the failure-free analytical scenario , each admitted request transfers the payload exactly once through \"KVFabric\""
+   }
+  }
+ ],
  "requirements": [
   {
    "id": "contract \"InteractiveServing\"/S4.1",
@@ -3252,18 +3331,6 @@
     "end_line": 148,
     "end_column": 50,
     "text": "Preserve absolute class attainment requirements"
-   }
-  },
-  {
-   "id": "dependency \"KVTransfer\"/unparsed.1",
-   "what": "sentence",
-   "text": "In the failure-free analytical scenario , each admitted request transfers the payload exactly once through \"KVFabric\"",
-   "source": {
-    "line": 181,
-    "column": 3,
-    "end_line": 183,
-    "end_column": 38,
-    "text": "In the failure-free analytical scenario , each admitted request transfers the payload exactly once through \"KVFabric\""
    }
   },
   {

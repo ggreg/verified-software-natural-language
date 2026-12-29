@@ -720,6 +720,76 @@
       "source": "new",
       "message": "its formula gives",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nModel \"M\":\n  Layer count is 80.\n  Key-value head count is 8.\n  Head dimension is 128.\n  KV-cache precision is BF16."
+    },
+    {
+      "id": "edge-without-a-destination",
+      "text": "Dependency \"D\":\n  Each request calls one service once.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 6.4, destination of S17",
+      "checked_by": "model",
+      "source": "new",
+      "message": "does not name what is used",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
+    },
+    {
+      "id": "edge-with-two-destinations",
+      "text": "Dependency \"D\":\n  Each request calls \"A\" and \"B\" once.",
+      "class": "Ambiguous",
+      "rule": "SPEC.md 6.4, destination of S17",
+      "checked_by": "model",
+      "source": "new",
+      "message": "several things",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
+    },
+    {
+      "id": "edge-in-a-circle",
+      "text": "Dependency \"D\":\n  Each \"A\" call calls \"B\" once.\n  Each \"B\" call calls \"A\" once.",
+      "class": "Conflict",
+      "rule": "SPEC.md 6.4, cycles of S17",
+      "checked_by": "model",
+      "source": "new",
+      "message": "cause themselves",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
+    },
+    {
+      "id": "edge-with-parts-that-nothing-counts",
+      "text": "Dependency \"D\":\n  Each request calls each session of \"A\" once.",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, parts of S17",
+      "checked_by": "model",
+      "source": "new",
+      "message": "no attribute says how many sessions",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
+    },
+    {
+      "id": "edge-outside-a-dependency",
+      "text": "Contract \"C\":\n  Each request calls \"A\" once.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, S17 stands in a Dependency block",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "found 'once'",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
+    },
+    {
+      "id": "broken-sentence-in-a-dependency",
+      "text": "Dependency \"D\":\n  Each request calls \"A\" often.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, no later form in a Dependency block",
+      "checked_by": "terms",
+      "source": "new",
+      "message": "'often' is not a word",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
+    },
+    {
+      "id": "edge-with-a-limit",
+      "text": "Dependency \"D\":\n  Each request calls \"A\" at most twice.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, multiplicity of S17",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "found 'at most'",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
     }
   ]
 }
