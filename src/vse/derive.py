@@ -47,8 +47,9 @@ POPULATIONS: dict[tuple[tuple[str, str, str], ...], str | None] = {
 class Missing:
     """An input that an expression needs and the document does not give."""
 
-    kind: str  # "attribute", "class", "condition", "owner", "measure", "edge", "times" or
-    # "population"
+    # "attribute", "class", "condition", "owner", "measure", "edge", "times" or "population".
+    # Only of a requirement: "share", "limit", "statistic", "requirement", "under" or "whole".
+    kind: str
     name: str
     owner: str | None = None
 
@@ -68,6 +69,18 @@ class Missing:
         if self.kind == "measure":
             of = f" of {self.owner}" if self.owner is not None else ""
             return f"'{self.name}'{of} is a measure, and no value is assumed for it"
+        if self.kind == "share":
+            return f"the share of {self.name} that meet the criteria is not derived"
+        if self.kind == "limit":
+            return f"the sentence sets no limit on a {self.name}"
+        if self.kind == "statistic":
+            return f"the {self.name} of a population is not derived"
+        if self.kind == "requirement":
+            return f"it holds only under {self.name}"
+        if self.kind == "under":
+            return f"'{self.name}' is computed for {self.owner}, where this does not hold"
+        if self.kind == "whole":
+            return f"'{self.name}' is about all requests, and this holds for {self.owner} only"
         of = f" of {self.owner}" if self.owner is not None else ""
         return f"the members of the population '{self.name}'{of} are not known"
 

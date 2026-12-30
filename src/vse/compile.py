@@ -2,8 +2,8 @@
 
 Stages that exist: layout (SPEC.md section 4), document structure (5.1 and 5.2), names and
 term recognition (5.3), sentence parsing (6.4) for the forms built so far, the semantic model
-(8) and the checks that need several sentences. Later stages are
-added here as they are built, so that every tool runs the same pipeline.
+(8), the checks that need several sentences, and the limits that a derived value breaks. Later
+stages are added here as they are built, so that every tool runs the same pipeline.
 
 The layout stage reports every violation. The later stages run only on a document without one.
 They report per item and do not stop.
@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from vse import checks, document, grammar, layout, names, terms
+from vse import budgets, chains, checks, document, grammar, layout, names, terms
 from vse import model as semantic
 from vse.diagnostics import Diagnostic, Span
 
@@ -30,6 +30,8 @@ class Result:
     parsed: list[grammar.Parsed] = field(default_factory=list)  # one for each sentence
     model: semantic.Model | None = None  # only of a document without diagnostics
     specification: Result | None = None  # of a profile
+    # One for each requirement that a derived value breaks. The document still has a model.
+    findings: list[Diagnostic] = field(default_factory=list)
 
     @property
     def pending(self) -> int:
@@ -63,8 +65,14 @@ def compile_text(text: str, path: Path | None = None) -> Result:
     diagnostics = [*result.diagnostics, *found]
     if not diagnostics:
         diagnostics = checks.check(built, result.document.vocabulary)
-    diagnostics.sort(key=lambda d: (d.span.line, d.span.column))
-    return replace(result, diagnostics=diagnostics, model=None if diagnostics else built)
+    if diagnostics:
+        diagnostics.sort(key=lambda d: (d.span.line, d.span.column))
+        return replace(result, diagnostics=diagnostics)
+    findings = []
+    if any(budgets.comparable(r) for r in built.requirements):  # else nothing needs a value
+        findings = chains.findings(budgets.judge(built, result.document.vocabulary))
+        findings.sort(key=lambda d: (d.span.line, d.span.column))
+    return replace(result, model=built, findings=findings)
 
 
 def parse_text(text: str, path: Path | None = None) -> Result:

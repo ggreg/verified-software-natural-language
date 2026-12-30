@@ -185,6 +185,7 @@ def test_check_json(tmp_path, capsys):
         "end_column": 17,
         "message": "a period must be followed by a space",
         "suggestion": None,
+        "chain": [],
     }
 
 

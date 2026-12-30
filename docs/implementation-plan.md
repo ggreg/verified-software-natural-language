@@ -44,7 +44,7 @@ Each consumer is a separate package that imports `vse.model` and nothing from th
 
 | Package | Milestone | Reads | Produces |
 |---|---|---|---|
-| `vse.derive` (started, #79, #81, #83), `vse.edges` (built, #83), `vse.chains` (built, #82), `vse.formula` (built, #80) | M2 | Definitions, edges, requirements | Derived quantities with derivation chains, `Finding` diagnostics |
+| `vse.derive` (started, #79, #81, #83), `vse.edges` (built, #83), `vse.chains` (built, #82), `vse.formula` (built, #80), `vse.budgets` (built, #84) | M2 | Definitions, edges, requirements | Derived quantities with derivation chains, `Finding` diagnostics |
 | `vse.ledger`, `vse.agent` | M3 | Requirements, source text | Ledger file, tool interface, change explanations |
 | `vse.backends.quint` | M4 | Steps, transitions, invariants | A Quint model, rendered counterexamples, result records |
 | `vse.monitor`, `vse.stats`, `vse.evidence` | M5 | Measures, requirements, profile | Verdicts from event logs, statistical decisions, result records |
@@ -164,7 +164,7 @@ Broken into issues #79 to #88 on 2026-12-25. The outline below did not have form
 1. Expression evaluator over Definition nodes with units. Reproduce the unit-only rows of `golden.json`.
 2. Derivation chain: each derived value records formula, inputs, assumptions and source sentences. `vse derive`.
 3. Dependency edges and demand propagation with multiplicity. Built in #83 as form S17. A measure of the vocabulary names the verb whose operations it counts.
-4. Budget checks that report `Finding` with the chain. The two intended conflicts are the tests.
+4. Budget checks that report `Finding` with the chain. Built in #84 for form S3. The two intended conflicts are the tests of #85 and #86, because their sentences need later forms.
 5. Forms S7, S8 and S9.
 6. Scenario evaluation: apply a stated change, recompute, compare.
 7. Stale marking: a changed definition marks dependents.

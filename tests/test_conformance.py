@@ -73,6 +73,7 @@ def test_reject_case_ids_are_unique_and_classes_known():
         "terms",
         "parser",
         "model",
+        "derivation",
         "sentence-forms",
     }
     assert all(c["decided_in"] in MILESTONES for c in REJECT if c["checked_by"] == "sentence-forms")
@@ -87,8 +88,10 @@ def test_reject_case(case):
         assert {d.cls for d in compile_text(case["text"]).diagnostics} == {case["class"]}
         return
     result = compile_text(case.get("context", "") + "\n" + case["text"])
-    found = result.diagnostics
-    if case["checked_by"] in ("structure", "terms", "parser", "model"):
+    found = result.diagnostics + result.findings
+    if case["checked_by"] in ("structure", "terms", "parser", "model", "derivation"):
+        # Only a Finding leaves the document with a model.
+        assert (result.model is not None) == (case["checked_by"] == "derivation")
         assert [d.cls for d in found] == [case["class"]]
         assert case["message"] in found[0].message
         assert case.get("suggestion", "") in (found[0].suggestion or "")

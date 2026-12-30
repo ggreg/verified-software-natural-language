@@ -7,9 +7,8 @@ import json
 import sys
 from pathlib import Path
 
-from vse import __version__, chains, highlight, layout, serialize
+from vse import __version__, budgets, chains, highlight, layout, serialize
 from vse.compile import Result, compile_text
-from vse.derive import derivation
 from vse.diagnostics import render
 from vse.format import format_text
 
@@ -42,7 +41,7 @@ def _layout(files: list[Path]) -> int:
 
 
 def _check(files: list[Path], as_json: bool, allow_unsupported: bool = False) -> int:
-    """Exit 0 when no file has a diagnostic, 1 when one has, 2 when a file cannot be read.
+    """Exit 0 when no file has a diagnostic or finding, 1 when one has, 2 when one is unreadable.
 
     With `allow_unsupported`, sentences of later milestones are counted and do not fail.
     """
@@ -59,22 +58,26 @@ def _check(files: list[Path], as_json: bool, allow_unsupported: bool = False) ->
         result = compile_text(text, path)
         unsupported = result.unsupported
         unchecked = result.pending - len(unsupported)
-        if result.diagnostics or unsupported and not allow_unsupported:
+        if result.diagnostics or result.findings or unsupported and not allow_unsupported:
             status = max(status, 1)
         if as_json:
             entry = {"file": str(path), "items": layout.count(result.items)}
             entry["not_checked"] = unchecked
             entry["unsupported"] = [d.to_json() for d in unsupported]
             entry["diagnostics"] = [d.to_json() for d in result.diagnostics]
+            entry["findings"] = [d.to_json() for d in result.findings]
             report.append(entry)
             continue
-        shown = result.diagnostics + ([] if allow_unsupported else unsupported)
+        shown = result.diagnostics + result.findings + ([] if allow_unsupported else unsupported)
         for diagnostic in sorted(shown, key=lambda d: (d.span.line, d.span.column)):
             print(render(diagnostic, text, str(path)))
         count = len(result.diagnostics)
         summary = f"{layout.count(result.items)} items"
         if count:
             summary = f"{count} {'problem' if count == 1 else 'problems'}"
+        elif result.findings:
+            count = len(result.findings)
+            summary += f", {count} {'finding' if count == 1 else 'findings'}"
         elif allow_unsupported or not unsupported:
             summary = f"ok, {summary}"
         for number, what in ((len(unsupported), "not supported yet"), (unchecked, "not checked")):
@@ -102,17 +105,20 @@ def _compiled(path: Path) -> Result | int:
 
 
 def _derive(path: Path, as_json: bool) -> int:
-    """Print the value of each definition. One without a value is no failure of the file."""
+    """Print the value of each definition and the result of each requirement.
+
+    A missing value or a requirement that fails is no failure of this command.
+    """
     result = _compiled(path)
     if isinstance(result, int):
         return result
     assert result.model is not None and result.document is not None
-    found = derivation(result.model, result.document.vocabulary)
+    found = budgets.judge(result.model, result.document.vocabulary)
     if as_json:
         digest = serialize.content_hash(result.model)
-        print(json.dumps({"hash": digest, **chains.to_json(found)}, indent=2))
+        print(json.dumps({"hash": digest, **chains.report_json(found)}, indent=2))
     else:
-        print(chains.to_text(found))
+        print(chains.report_text(found))
     return 0
 
 
@@ -178,7 +184,9 @@ def main(argv: list[str] | None = None) -> int:
     model = commands.add_parser("model", help="print the semantic model as JSON")
     model.add_argument("file", type=Path)
     model.add_argument("--hash", action="store_true", help="print only the content hash")
-    values = commands.add_parser("derive", help="print each derived value and what it comes from")
+    values = commands.add_parser(
+        "derive", help="print derived values and the requirements they decide"
+    )
     values.add_argument("file", type=Path)
     values.add_argument("--json", action="store_true", help="print the values as JSON")
     form = commands.add_parser("format", help="rewrite files in canonical form")

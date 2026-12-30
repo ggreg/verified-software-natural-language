@@ -477,7 +477,7 @@ The compiler produces one typed model. Every other tool reads it.
 Every node records the source sentence, its span and the IDs of the nodes it depends on. The model has a canonical serialization and a content hash. `vse model` prints both. `src/vse/schema/model-0.1.json` describes the output.
 
 - Built so far: Entity, Quantity, Attribute, Relation, Definition, Scope, Requirement and Edge. An edge that a sentence states has the kind configured. The other nodes come with the sentence forms that fill them. Until then the model lists each sentence it does not cover, with its text. The hash covers that text, with its numbers in canonical form.
-- Only a file without diagnostics has a model.
+- Only a file without diagnostics has a model. A `Finding` is the exception: the file has a model, and one of its requirements fails.
 - A node ID is the path of enclosing blocks, then the form and its ordinal in the block: `workload "ProductionMix"/S1.2`. In the model of a profile, the IDs of its specification begin with `specification/`.
 - The hash leaves out source spans, notes and layout. Two ways to write one value give one hash: `2 minutes` and `120 seconds`.
 - The hash covers the content of every vocabulary module that is used. The hash of a profile covers the hash of its specification.
@@ -501,6 +501,17 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 - A value stated in a `Scenario` or `Regression` block, or in a block with a scope, holds only there. No definition uses it until scenarios are evaluated (issue #86).
 - An expression has no value when an input is missing. The result names every missing input: a measure, an attribute that nothing states and no formula gives, an attribute stated only under a condition, an attribute without an owner, or the members of a population.
 - A division by zero is undefined. So is a number that is too long to compute.
+
+**Requirements and derived values.** The compiler compares the quantity of an S3 sentence with its limit when both have a derived or stated value.
+
+- The result is `Pass` or `Fail`, with the evidence kind `Derived` (section 12). A `Fail` is a `Finding` (section 13). It carries the assumptions and the whole chain of both values, down to the sentences that state them.
+- A requirement without a result is never reported as met. `vse derive` lists every requirement with its result, or with the reason why it has none.
+- The value must hold for the workload and the class of the requirement. A definition is computed where it stands. If it, or a definition that it uses, stands under another workload, under another class or in a `Scenario` or `Regression` block, the requirement has no result.
+- A quantity or a limit with one value for each class is compared for each class. One class that breaks the limit makes the requirement fail. The `Finding` names it.
+- A requirement for one class uses the value of that class. A definition with a mean or a measure is about the requests of all classes, so it decides nothing for one class. A mean over that class alone does.
+- A requirement for a scenario, or in a `Scenario` or `Regression` block, has no result until scenarios are evaluated (issue #86).
+- Statistics, shares of a population (S4) and sentences without a limit on a quantity have no derived result.
+- The compiler reports the findings of a specification with that file, and not again with its profile.
 
 Changing a definition marks every dependent requirement and result as stale.
 
@@ -645,7 +656,7 @@ The reference protocol for the inference example is `SPEC.html` L3. It is one pr
 
 ## 13. Diagnostics and conformance
 
-Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, `terms.json` gives the term classes of words from the 0.4 modules, and `golden.json` holds the reference calculations. The field `checked_by` of a reject case says which compiler stage decides it. The cases of sentence forms wait for their milestone. `manifest.json` also lists the accepted documents, and `models/` holds the model of each.
+Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.json` lists the 41 listings of `SPEC.html` and what the layout rules report for each, `reject.json` lists texts that must be rejected with their class, `forms.json` gives the expected sentence form of every item in `examples/`, `terms.json` gives the term classes of words from the 0.4 modules, and `golden.json` holds the reference calculations. The field `checked_by` of a reject case says which compiler stage decides it. A case with `derivation` has a model and a `Finding`. The cases of sentence forms wait for their milestone. `manifest.json` also lists the accepted documents, and `models/` holds the model of each.
 
 | Class | Condition | Example |
 |---|---|---|
@@ -657,7 +668,7 @@ Status: **Frozen** for the classes. The corpus is in `conformance/`: `manifest.j
 | `Finding` | The specification compiles, and a derived result fails a requirement. | Demand of 40.625 GiB/second against a 40 GiB/second budget. |
 | `Unsupported` | Valid, but outside what this compiler version evaluates. | A sentence form frozen in a later milestone. |
 
-Each diagnostic carries a span, a class, a message in plain English and, where possible, a suggested rewrite or question.
+Each diagnostic carries a span, a class, a message in plain English and, where possible, a suggested rewrite or question. A `Finding` also carries its derivation chain.
 
 The compiler does not stop at the first violation of a layout rule of section 4. It reads on and reports the others. It does not report what may be only a consequence of a reported one, such as the place of an item under a damaged header. The later stages wait until the file has no layout violation.
 
@@ -708,7 +719,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 
-Two conflicts in the example are intentional and stay: `ScalingEfficiency` needs 34 requests/s against a 32 requests/s network ceiling, and `TenantIsolation` drives fabric demand to 40.625 GiB/s against a 40 GiB/s budget. A conforming compiler reports both as `Finding`.
+Two conflicts in the example are intentional and stay: `ScalingEfficiency` needs 34 requests/s against a 32 requests/s network ceiling, and `TenantIsolation` drives fabric demand to 40.625 GiB/s against a 40 GiB/s budget. A conforming compiler reports both as `Finding`. This one does not yet: both sentences wait for their forms, S7 and S9 (issue #85), and for the evaluation of a stated change (issue #86).
 
 <!-- figure: capacity -->
 
