@@ -18,6 +18,7 @@ from vse.formula import Formula, Reference, combine, evaluate
 from vse.model import ABOVE, Definition, Expression, Load, Model, Scope, Source, Total
 from vse.modules import CLASS, CORE, REQUEST, WORKLOAD, Entry, Vocabulary
 from vse.relations import Entities, Population, Statement
+from vse.thresholds import Under
 from vse.units import Quantity, Registry, Unit
 from vse.values import Operand, Value, canonical
 
@@ -48,7 +49,8 @@ class Missing:
     """An input that an expression needs and the document does not give."""
 
     # "attribute", "class", "condition", "owner", "measure", "edge", "times" or "population".
-    # Only of a requirement: "share", "limit", "statistic", "requirement", "under" or "whole".
+    # Only of a requirement: "share", "limit", "statistic", "requirement", "under",
+    # "outside" or "whole".
     kind: str
     name: str
     owner: str | None = None
@@ -79,6 +81,8 @@ class Missing:
             return f"it holds only under {self.name}"
         if self.kind == "under":
             return f"'{self.name}' is computed for {self.owner}, where this does not hold"
+        if self.kind == "outside":
+            return f"'{self.name}' uses requests outside {self.owner}, which this is about"
         if self.kind == "whole":
             return f"'{self.name}' is about all requests, and this holds for {self.owner} only"
         of = f" of {self.owner}" if self.owner is not None else ""
@@ -222,7 +226,7 @@ class Evaluator:
                 key = (prefix + known.owner, known.module, known.name)
                 self.stated[key] = known.value
                 self.sources[key] = prefix + ident, sources[ident]
-                if under.get(ident.rpartition("/")[0] or None, False):
+                if under[self.inside(prefix, ident)]:
                     self.conditional.add(key)
             # Sentences of a Dependency block about a use, without how often it happens.
             said = [(r.id, r.statement) for r in part.relations]
@@ -232,8 +236,7 @@ class Evaluator:
                 if isinstance(r.predicate, Statement) and r.force != PROHIBITION
             ]
             for ident, statement in said:
-                block = prefix + ident.rpartition("/")[0]
-                if self.types.get(block) != "dependency":
+                if self.types.get(self.block(prefix + ident)) != "dependency":
                     continue
                 used = statement.subject if statement.passive else statement.object
                 for end in (used, *(argument for _, argument in statement.arguments)):
@@ -241,10 +244,32 @@ class Evaluator:
                         load = self.reference(prefix, name), statement.verb
                         self.uncounted.setdefault(load, []).append(prefix)
             for edge in part.edges:
-                block = prefix + edge.id.rpartition("/")[0]
+                block = self.block(prefix + edge.id)
                 inside = any(self.enclosing(block, kind) for kind in (WORKLOAD, CLASS))
-                if inside or under.get(edge.id.rpartition("/")[0] or None, False):
+                if inside or under[self.inside(prefix, edge.id)]:
                     self.conditional_edges.add(prefix + edge.id)
+
+    def block(self, ident: str) -> str | None:
+        """The nearest block with a name around a sentence. `On` and `Repeat` have none."""
+        ident = ident.rpartition("/")[0]
+        while ident and ident not in self.types:
+            ident = ident.rpartition("/")[0]
+        return ident or None
+
+    def inside(self, prefix: str, ident: str) -> str | None:
+        """The same, by the ID that the file itself gives to the block."""
+        block = self.block(prefix + ident)
+        return block.removeprefix(prefix) if block is not None else None
+
+    def in_part(self, block: str | None) -> bool:
+        """Whether a block is a part of the system, such as a pool, or stands in one."""
+        while block is not None:
+            if any(self.vocabulary.is_kind(self.types[block], *k) for k in (WORKLOAD, CLASS)):
+                return False
+            if self.is_part(block):
+                return True
+            block = self.blocks[block][0]
+        return False
 
     def enclosing(self, block: str | None, kind: tuple[str, str]) -> str | None:
         """The nearest block of a kind, the block itself included."""
@@ -258,11 +283,11 @@ class Evaluator:
         The nearest block decides that states a scope, or that is a workload or a class.
         """
         prefix = self.prefix(ident)
-        block: str | None = ident.rpartition("/")[0]
-        if block not in self.types:
+        block = self.block(ident)
+        if block is None:
             scope = self.scopes[prefix]
             return self.under(scope, prefix) if scope is not None else self.alone(prefix)
-        part = False
+        part = self.in_part(block)
         while block is not None:
             above, scope = self.blocks[block]
             if scope is not None and scope.block is not None and prefix + scope.block == block:
@@ -271,14 +296,17 @@ class Evaluator:
                 return Place(prefix, block, part=part)
             if self.vocabulary.is_kind(self.types[block], *CLASS):
                 return Place(prefix, self.enclosing(above, WORKLOAD), block, part)
-            part = part or self.is_part(block)
             block = above
         return replace(self.alone(prefix), part=part)
 
-    def under(self, scope: Scope, prefix: str) -> Place:
-        own = scope.request_class
-        own = self.reference(prefix, own) if own is not None else None
-        return Place(prefix, self.reference(prefix, scope.workload), own)
+    def under(self, scope: Scope | Under, prefix: str) -> Place:
+        workload, own = self.reference(prefix, scope.workload), scope.request_class
+        if own is None:
+            return Place(prefix, workload)
+        own = self.reference(prefix, own)
+        if workload in self.classes:  # a class belongs to the nearest workload around it
+            workload = self.enclosing(own, WORKLOAD)
+        return Place(prefix, workload, own)
 
     def alone(self, prefix: str) -> Place:
         """The only workload there is."""

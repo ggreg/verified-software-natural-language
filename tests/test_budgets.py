@@ -244,3 +244,74 @@ def test_a_profile_reports_only_its_own_findings(tmp_path):
         "S3.1": "Fail",
     }
     assert "rate is 100 requests/second" in report_text(found)
+
+
+# Findings of the review of pull request 95 -----------------------------------------------
+
+
+def test_a_definition_that_names_other_requests_does_not_decide():
+    size = 'The size equals input length of "A" multiplied by 2.\n'
+    assert reasons(f"{size}Under B, the size must be at most 50 tokens.") == [("outside", "size")]
+    assert outcome(f"{size}Under A, the size must be at most 50 tokens.") == "Pass"
+    assert outcome(f"{size}Under W, the size must be at most 10 tokens.") == "Fail"  # A is in W
+    limit = "the rate must be at most 50 requests/second."
+    for rate, under in (('arrival rate of "V"', "W"), ('admitted request rate of "W"', "V")):
+        text = f"{OTHER}The rate equals {rate}.\nUnder {under}, {limit}"
+        assert reasons(text) == [("outside", "rate")]
+    mean = 'The size equals the mean of input length over "W" requests.\n'
+    text = f"{OTHER}{mean}Under V, the size must be at most 5 tokens."
+    assert reasons(text) == [("outside", "size")]
+
+
+def test_a_mean_in_a_block_for_one_class_is_about_that_class():
+    text = 'Contract "C":\n  Applies to "A" in "W".\n'
+    text += "  The size equals the mean of input length over requests.\n"
+    assert outcome(f"{text}  The size must be at most 5 tokens.") == "Fail"
+    assert outcome(f"{text}  The size must be at most 10 tokens.") == "Pass"
+
+
+@pytest.mark.parametrize("target", ['"C" in "U"', '"C" in "N"'])
+def test_a_class_belongs_to_the_nearest_workload(target):
+    text = """Workload "U":
+  Arrival rate is 5 requests/second.
+  Workload "N":
+    Arrival rate is 7 requests/second.
+    Request class "C":
+      Input length is 9 tokens.
+  The rate equals arrival rate.
+"""
+    limit = "he rate must be at most 6 requests/second."
+    assert reasons(f"{text}  Under C, t{limit}") == [("under", "rate")]
+    block = f'Contract "K":\n  Applies to {target}.\n  T{limit}'
+    assert reasons(text + block) == [("under", "rate")]
+
+
+REPEAT = """  Flow "F" for each request R:
+    Repeat until the stopping condition of R:
+      """
+
+
+def test_a_repeat_block_keeps_the_scope_around_it():
+    text = f'Contract "X":\n  Applies to "A" in "W".\n{REPEAT}The size equals input length.\n'
+    assert reasons(f"{text}Under B, the size must be at most 5 tokens.") == [("under", "size")]
+
+
+def test_a_repeat_block_keeps_the_condition_around_it():
+    world = WORLD.replace("  Sustained payload budget is 40 GiB/second.\n", "  Type is Network.\n")
+    text = f'Scenario "Z":\n{REPEAT}Sustained payload budget of "Fabric" is 9 GiB/second.\n'
+    text += 'The load of "Fabric" equals 5 GiB/second.\n'
+    text += 'Under W, the load of "Fabric" must not exceed its sustained payload budget.'
+    assert reasons(text, world) == [("condition", "sustained payload budget")]
+
+
+def test_a_scoped_block_in_a_pool_is_in_a_part_of_the_system():
+    text = 'Pool "K":\n  Contract "X":\n    Applies to "W".\n'
+    text += "    The rate equals admitted request rate.\n"
+    text += "    The rate must be at most 5 requests/second."
+    assert reasons(text) == [("measure", "admitted request rate")]
+
+
+def test_the_arrival_rate_of_a_workload_does_not_decide_for_one_class():
+    assert reasons(f"{RATE.replace('Under W', 'Under A')} be at most 80 requests/second.") == [
+        ("whole", "rate")
+    ]

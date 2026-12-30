@@ -506,9 +506,9 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 
 - The result is `Pass` or `Fail`, with the evidence kind `Derived` (section 12). A `Fail` is a `Finding` (section 13). It carries the assumptions and the whole chain of both values, down to the sentences that state them.
 - A requirement without a result is never reported as met. `vse derive` lists every requirement with its result, or with the reason why it has none.
-- The value must hold for the workload and the class of the requirement. A definition is computed where it stands. If it, or a definition that it uses, stands under another workload, under another class or in a `Scenario` or `Regression` block, the requirement has no result.
+- The value must hold for the workload and the class of the requirement. A definition is computed where it stands. If it, or a definition that it uses, stands under another workload, under another class or in a `Scenario` or `Regression` block, the requirement has no result. The same holds when an expression names a class or a workload outside the scope of the requirement: `input length of "A"` decides nothing about another class.
 - A quantity or a limit with one value for each class is compared for each class. One class that breaks the limit makes the requirement fail. The `Finding` names it.
-- A requirement for one class uses the value of that class. A definition with a mean or a measure is about the requests of all classes, so it decides nothing for one class. A mean over that class alone does.
+- A requirement for one class uses the value of that class. A definition with a mean, a measure or an attribute that only a workload has, such as `arrival rate`, is about the requests of all classes, so it decides nothing for one class. A mean over that class alone does.
 - A requirement for a scenario, or in a `Scenario` or `Regression` block, has no result until scenarios are evaluated (issue #86).
 - Statistics, shares of a population (S4) and sentences without a limit on a quantity have no derived result.
 - The compiler reports the findings of a specification with that file, and not again with its profile.

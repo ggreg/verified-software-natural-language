@@ -138,26 +138,18 @@ class _Judge:
     def place(self, node: Requirement, prefix: str) -> Place | Gap:
         """The workload and the class of a requirement. None is known under a condition."""
         evaluator = self.evaluator
-        block = self.block(prefix + node.id)
+        block = evaluator.block(prefix + node.id)
         condition = self.condition(block)
         if condition is not None:
             return Gap((Missing("requirement", condition),))
-        if node.under is not None:
-            workload, own = node.under.workload, node.under.request_class
-            own = evaluator.reference(prefix, own) if own is not None else None
-            at = Place(prefix, evaluator.reference(prefix, workload), own)
-        else:
+        scope = node.under
+        if scope is None:
             assert node.scope is not None  # a threshold without a workload is Incomplete
-            at = evaluator.under(self.scopes[prefix + node.scope], prefix)
+            scope = self.scopes[prefix + node.scope]
+        at = evaluator.under(scope, prefix)
         if at.workload not in evaluator.classes:  # a scenario
             return Gap((Missing("requirement", at.workload),))
-        return Place(prefix, at.workload, at.request_class, self.in_part(block))
-
-    def block(self, ident: str) -> str | None:
-        """The nearest block with a name around a sentence."""
-        while ident and ident not in self.evaluator.types:  # `On` and `Repeat` have no name
-            ident = ident.rpartition("/")[0]
-        return ident or None
+        return Place(prefix, at.workload, at.request_class, evaluator.in_part(block))
 
     def condition(self, block: str | None) -> str | None:
         """The nearest block around, itself included, whose content holds under a condition."""
@@ -166,17 +158,6 @@ class _Judge:
                 return block
             block = self.evaluator.blocks[block][0]
         return None
-
-    def in_part(self, block: str | None) -> bool:
-        """Whether a sentence stands in a block for a part of the system, such as a pool."""
-        while block is not None:
-            kind = self.evaluator.types[block]
-            if any(self.vocabulary.is_kind(kind, *k) for k in (WORKLOAD, CLASS)):
-                return False
-            if self.evaluator.is_part(block):
-                return True
-            block = self.evaluator.blocks[block][0]
-        return False
 
     # Values ---------------------------------------------------------------------------------
 
@@ -207,37 +188,67 @@ class _Judge:
         while pending:
             ident = pending.pop()
             definition = evaluator.definitions[ident]
-            prefix = evaluator.prefix(ident)
             place = evaluator.place(ident)
-            condition = self.condition(self.block(ident))
+            condition = self.condition(evaluator.block(ident))
             if condition is not None:
                 missing[Missing("under", definition.term, condition)] = None
             elif place.workload is not None and place.workload != at.workload:
                 missing[Missing("under", definition.term, place.workload)] = None
             elif place.request_class is not None and place.request_class != at.request_class:
                 missing[Missing("under", definition.term, place.request_class)] = None
-            elif at.request_class is not None and self.about_all(
-                definition.expression, prefix, at.request_class
-            ):
+            elif (why := self.outside(definition.expression, place, at)) == "whole":
                 missing[Missing("whole", definition.term, at.request_class)] = None
+            elif why is not None:
+                missing[Missing("outside", definition.term, at.request_class or at.workload)] = None
             for below in evaluator.traces[ident]:
                 if below in evaluator.definitions and below not in seen:
                     seen.add(below)
                     pending.append(below)
         return Gap(tuple(missing)) if missing else None
 
-    def about_all(self, part: Expression, prefix: str, own: str) -> bool:
-        """Whether an expression has a mean or a measure, which is about more than one class."""
-        pending = [part]
+    def outside(self, part: Expression, place: Place, at: Place) -> str | None:
+        """Why an expression is about other requests than those of a requirement.
+
+        "under" when it names a class or a workload outside the scope, as in `input length of "A"`
+        for a requirement about B. "whole" when it is about the requests of all classes and the
+        requirement is about one.
+        """
+        evaluator = self.evaluator
+        scope = at.request_class or at.workload
+        pending = [(part, place.request_class)]
         while pending:
-            part = pending.pop()
+            part, own = pending.pop()
+            if isinstance(part, Operation):
+                pending += [(p, own) for p in part.operands]
+                continue
+            if isinstance(part, Value):
+                continue
+            name = part.over.name if isinstance(part, Total) else part.owner
+            name = evaluator.reference(place.prefix, name) if name is not None else None
+            scoped = name is not None and any(
+                self.vocabulary.is_kind(evaluator.types[name], *k) for k in (WORKLOAD, CLASS)
+            )
+            if scoped and name != scope and not name.startswith(f"{scope}/"):
+                return "under"
             if isinstance(part, Total):
-                name = part.over.name
-                if name is None or self.evaluator.reference(prefix, name) != own:
-                    return True
-                pending.append(part.operand)
-            elif isinstance(part, Operation):
-                pending += part.operands
-            elif isinstance(part, Operand) and part.kind == "measure":
-                return True
-        return False
+                own = name if scoped else own
+                if at.request_class is not None and own is None:
+                    return "whole"
+                pending.append((part.operand, own))
+            elif at.request_class is not None and self.about_all(part):
+                return "whole"
+        return None
+
+    def about_all(self, part: Operand) -> bool:
+        """A measure, or an attribute that a workload has and its classes do not: arrival rate."""
+        if part.kind != "attribute":
+            return part.kind == "measure"
+        entry = self.vocabulary.resolve(part.module, part.name, part.kind)
+
+        def fits(kind: tuple[str, str]) -> bool:
+            noun = self.vocabulary.resolve(*kind, "type")
+            return self.vocabulary.accepts(entry, "of", noun)
+
+        if part.owner is not None or not fits(WORKLOAD):
+            return False
+        return not (self.vocabulary.describes_class(entry) or fits(CLASS))
