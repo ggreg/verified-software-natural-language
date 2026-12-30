@@ -5,9 +5,12 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Any
 
-from vse.derive import ByClass, Derivation, Gap, Result
+from vse.budgets import Judged, Report
+from vse.derive import ByClass, Derivation, Derived, Gap, Result
+from vse.diagnostics import Diagnostic
 from vse.model import ABOVE, Source
 from vse.serialize import quantity_json, source_json
+from vse.thresholds import Threshold
 from vse.units import Quantity, format_number
 
 SCALES = {f"{letter}iB": 1024 ** (n + 1) for n, letter in enumerate("KMGTP")}
@@ -69,9 +72,16 @@ def _block(found: Derivation, ident: str) -> list[str]:
     out = _values(_title(found, ident), derived.value)
     out.append(f"  {_line(ident, source)}: {source.text}")
     out += [f"  assuming: {assumption}" for assumption in derived.assumptions]
-    seen: set[str] = set()
+    return out + _inputs(found, derived.inputs, 1)
 
-    pending = [(key, 1) for key in reversed(derived.inputs)]
+
+def _inputs(
+    found: Derivation, inputs: tuple[str, ...], depth: int, whole: bool = False
+) -> list[str]:
+    """What a value comes from. With `whole`, also what the definitions among it come from."""
+    out: list[str] = []
+    seen: set[str] = set()
+    pending = [(key, depth) for key in reversed(inputs)]
 
     def add(key: str, depth: int) -> None:
         pad = "  " * depth
@@ -80,9 +90,18 @@ def _block(found: Derivation, ident: str) -> list[str]:
             if isinstance(found.derived[key].value, Gap):  # the reasons are in its own block
                 out.append(f"{pad}{_title(found, key)} has no value: see {where}")
                 return
-            for line in _values(_title(found, key), found.derived[key].value):
-                out.append(f"{pad}{line}")
-            out.append(f"{pad}  defined on {where}")
+            lines = _values(_title(found, key), found.derived[key].value)
+            if whole and key in seen:
+                out.extend(f"{pad}{line} (see above)" for line in lines)
+                return
+            seen.add(key)
+            out.extend(pad + line for line in lines)
+            if whole:
+                out.append(f"{pad}  {where}: {found.definitions[key].source.text}")
+                below = found.derived[key].inputs
+                pending.extend((i, depth + 1) for i in reversed(below))
+            else:
+                out.append(f"{pad}  defined on {where}")
             return
         given = found.inputs[key]
         lines = _values(f"{given.name} of {given.owner}", given.value)
@@ -155,3 +174,107 @@ def to_json(found: Derivation) -> dict[str, Any]:
             for given in found.inputs.values()
         ],
     }
+
+
+# Requirements ------------------------------------------------------------------------------
+
+
+def _quantity(ident: str, rule: Threshold) -> str:
+    """The quantity that a requirement limits, as the report names it."""
+    name, owner = rule.quantity.name, rule.quantity.owner
+    if owner is None:
+        return name
+    above = ident.startswith(ABOVE) and not owner.startswith(ABOVE)
+    return f"{name} of {ABOVE if above else ''}{owner}"
+
+
+def _amounts(side: Derived, classes: tuple[str, ...]) -> list[Quantity]:
+    """The value of one side for each of the classes, or the only one."""
+    if isinstance(side.value, ByClass):
+        values = dict(side.value.values)
+        return [values[i] for i in classes]
+    assert isinstance(side.value, Quantity)
+    return [side.value] * max(len(classes), 1)
+
+
+def _comparison(ident: str, judged: Judged) -> str:
+    """The numbers that decide a requirement: of the classes that break it, if some do."""
+    rule = judged.requirement.predicate
+    assert isinstance(rule, Threshold) and judged.value is not None and judged.limit is not None
+    sides = [side.value for side in (judged.value, judged.limit)]
+    classes = judged.failing or next(
+        (tuple(i for i, _ in s.values) for s in sides if isinstance(s, ByClass)), ()
+    )
+    pairs = zip(_amounts(judged.value, classes), _amounts(judged.limit, classes), strict=True)
+    parts = [
+        f"{shown(value)}, and the limit is {rule.comparison} {shown(at)}" for value, at in pairs
+    ]
+    if classes:
+        parts = [f"{part}, for {i}" for part, i in zip(parts, classes, strict=True)]
+    return f"{_quantity(ident, rule)} is {'; '.join(parts)}"
+
+
+def _reasons(judged: Judged) -> list[str]:
+    undefined = [f"it contains {u}" for u in judged.gap.undefined]
+    return [str(m) for m in judged.gap.missing] + undefined
+
+
+def _used(judged: Judged) -> tuple[str, ...]:
+    sides = [side.inputs for side in (judged.value, judged.limit) if side is not None]
+    return tuple(dict.fromkeys(i for side in sides for i in side))
+
+
+def findings(report: Report) -> list[Diagnostic]:
+    """One for each requirement that a derived value breaks, with its whole chain."""
+    out = []
+    for ident, judged in report.findings().items():
+        chain = [f"assuming: {assumption}" for assumption in judged.assumptions]
+        chain += _inputs(report.values, _used(judged), 0, whole=True)
+        span = judged.requirement.source.span
+        out.append(Diagnostic("Finding", span, _comparison(ident, judged), chain=tuple(chain)))
+    return out
+
+
+def _judged(report: Report, ident: str, judged: Judged) -> list[str]:
+    source = judged.requirement.source
+    where = f"  {_line(ident, source)}: {source.text}"
+    if judged.outcome is None:
+        return [f"{ident} has no derived result: {why}" for why in _reasons(judged)] + [where]
+    out = [f"{ident}: {judged.outcome} (derived)", where, f"  {_comparison(ident, judged)}"]
+    out += [f"  assuming: {assumption}" for assumption in judged.assumptions]
+    return out + _inputs(report.values, _used(judged), 1)
+
+
+def report_text(report: Report) -> str:
+    """The definitions, and then every requirement, also one without a result."""
+    blocks = [to_text(report.values)]
+    blocks += ["\n".join(_judged(report, ident, j)) for ident, j in report.judged.items()]
+    return "\n\n".join(blocks)
+
+
+def _side(side: Derived | None) -> dict[str, Any] | None:
+    if side is None:
+        return None
+    return {"value": _value(side.value), **_gap(side.value), "inputs": list(side.inputs)}
+
+
+def report_json(report: Report) -> dict[str, Any]:
+    """`outcome` is null for a requirement without a derived result."""
+    requirements = [
+        {
+            "id": ident,
+            "outcome": judged.outcome,
+            "evidence": "Derived" if judged.outcome is not None else None,
+            "comparison": rule.comparison
+            if isinstance(rule := judged.requirement.predicate, Threshold)
+            else None,
+            "quantity": _side(judged.value),
+            "limit": _side(judged.limit),
+            "failing_classes": list(judged.failing),
+            **_gap(judged.gap),
+            "assumptions": list(judged.assumptions),
+            "source": source_json(judged.requirement.source),
+        }
+        for ident, judged in report.judged.items()
+    ]
+    return {**to_json(report.values), "requirements": requirements}

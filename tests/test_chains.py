@@ -34,7 +34,7 @@ def printed(capsys, *args):
 def test_the_demand_of_the_example_leads_to_its_sentences(capsys):
     status, out, _ = printed(capsys, EXAMPLE)
     assert status == 0
-    payload, demand = out.split("\n\n")
+    payload, demand = out.split("\n\n")[:2]
     value = "26,843,545,600 bytes/second (25 GiB/second)"
     assert demand.splitlines()[0] == f'sustained demand of resource "KVFabric" = {value}'
     assert "  assuming: Every offered request is admitted." in demand.splitlines()

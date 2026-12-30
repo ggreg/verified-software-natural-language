@@ -42,6 +42,7 @@ class Diagnostic:
     span: Span
     message: str
     suggestion: str | None = None
+    chain: tuple[str, ...] = ()  # of a Finding: lines that say where its numbers come from
 
     def __post_init__(self) -> None:
         if self.cls not in CLASSES:
@@ -61,6 +62,7 @@ class Diagnostic:
             "end_column": self.span.end_column,
             "message": self.message,
             "suggestion": self.suggestion,
+            "chain": list(self.chain),
         }
 
 
@@ -99,6 +101,7 @@ def render(diagnostic: Diagnostic, text: str, path: str = "<input>") -> str:
         marked = sum(_width(c) for c in shown[span.column - 1 : end - 1])
         out.append(f"  | {''.join(shown)}")
         out.append(f"  | {' ' * before}{'^' * max(marked, 1)}")
+    out += [f"  {_safe(line)}" for line in diagnostic.chain]
     if diagnostic.suggestion is not None:
         out.append(f"  suggestion: {_safe(diagnostic.suggestion)}")
     return "\n".join(out)

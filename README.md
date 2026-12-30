@@ -14,11 +14,11 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync                              # install
 uv run pytest                        # tests
 uv run ruff check . && uv run ruff format --check .
-uv run vse check FILE                # every diagnostic, and every sentence that belongs to a later milestone
+uv run vse check FILE                # every diagnostic, every requirement that a derived value breaks, and every sentence of a later milestone
 uv run vse check --allow-unsupported examples/*.vse   # count those sentences instead of failing on them
 uv run vse check --json FILE         # diagnostics as JSON
 uv run vse model FILE               # the semantic model as JSON, with its content hash; --hash prints only the hash
-uv run vse derive FILE              # each derived value, its assumptions and the sentences it comes from; --json for tools
+uv run vse derive FILE              # each derived value with the sentences it comes from, and the derived result of each requirement; --json for tools
 uv run vse format FILE              # rewrite in canonical form; --check changes nothing and fails when the file is not in it
 uv run vse highlight FILE            # print with syntax highlighting; --html for a <pre> element
 uv run --group docs python scripts/build_site.py   # build the website, PDF and EPUB into _site/

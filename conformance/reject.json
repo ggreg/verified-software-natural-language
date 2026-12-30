@@ -1,5 +1,5 @@
 {
-  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error), \"structure\", \"terms\", \"parser\" or \"model\" (checked today, with the same use of \"message\") or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
+  "about": "Texts a conforming compiler must reject, with the diagnostic class of SPEC.md section 13. checked_by is \"layout\" (checked today; \"message\" is a fragment of the error), \"structure\", \"terms\", \"parser\" or \"model\" or \"derivation\" (checked today, with the same use of \"message\"; a \"derivation\" case has a model and a Finding) or \"sentence-forms\" (checked once the milestone in \"decided_in\" freezes the forms involved). \"context\", when present, is text placed before the case so that it is rejected for the stated reason and not for an unknown word or name.",
   "cases": [
     {
       "id": "hyphenated-quantity",
@@ -810,6 +810,36 @@
       "source": "new",
       "message": "active form",
       "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nService \"A\":\n  Contains 2 replicas.\nService \"B\":\n  Contains 2 replicas."
+    },
+    {
+      "id": "demand-above-a-declared-budget",
+      "text": "Under W, the demand of \"D\" must not exceed its read budget.",
+      "class": "Finding",
+      "rule": "SPEC.md 12, a derived Fail",
+      "checked_by": "derivation",
+      "source": "new",
+      "message": "200 reads/second, and the limit is at most 150 reads/second",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nDatabase \"D\":\n  Read budget is 150 reads/second.\nWorkload \"W\":\n  Arrival rate is 100 requests/second.\nDependency \"E\":\n  Each request reads \"D\" twice.\n  The demand of \"D\" equals read rate of \"D\"."
+    },
+    {
+      "id": "demand-above-a-written-limit",
+      "text": "Under W, the demand of \"D\" must be below 200 reads/second.",
+      "class": "Finding",
+      "rule": "SPEC.md 6.1, below excludes equality",
+      "checked_by": "derivation",
+      "source": "new",
+      "message": "the limit is below 200 reads/second",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nDatabase \"D\":\n  Read budget is 150 reads/second.\nWorkload \"W\":\n  Arrival rate is 100 requests/second.\nDependency \"E\":\n  Each request reads \"D\" twice.\n  The demand of \"D\" equals read rate of \"D\"."
+    },
+    {
+      "id": "one-class-breaks-a-limit",
+      "text": "The payload equals input length multiplied by 2.\nUnder W, the payload must be at most 100 tokens.",
+      "class": "Finding",
+      "rule": "SPEC.md 8, a limit holds for each class",
+      "checked_by": "derivation",
+      "source": "new",
+      "message": "for workload \"W\"/request class \"B\"",
+      "context": "Import \"inference\" version \"0.4\".\nImport \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nWorkload \"W\":\n  Request class \"A\":\n    Input length is 10 tokens.\n  Request class \"B\":\n    Input length is 60 tokens."
     }
   ]
 }
