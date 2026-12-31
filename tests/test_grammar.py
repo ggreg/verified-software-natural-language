@@ -26,7 +26,7 @@ WORLD = (
 )
 
 
-BUILT = ("S1", "S2", "S3", "S4", "S5", "S6", "S16", "S17", "declaration")
+BUILT = (*(f"S{n}" for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17)), "declaration")
 
 
 def last(text, world=WORLD):

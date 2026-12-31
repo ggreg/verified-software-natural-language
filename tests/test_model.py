@@ -66,6 +66,8 @@ def test_every_item_of_the_examples_is_in_the_model(path):
         "S4": [],
         "S5": [],
         "S6": [],
+        "S7": [],
+        "S9": [],
         "S16": [],
         "S17": [],
         "named": [],
@@ -73,7 +75,7 @@ def test_every_item_of_the_examples_is_in_the_model(path):
     }
     for entry in FORMS["files"][path]:
         form = entry["form"]
-        if form in ("S1", "S2", "S3", "S4", "S5", "S6", "S16", "S17"):
+        if form in ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S9", "S16", "S17"):
             lines[form].append(entry["line"])
         elif form in ("root", "header", "declaration"):
             handler = entry["text"].startswith(("On ", "Repeat "))
@@ -90,7 +92,8 @@ def test_every_item_of_the_examples_is_in_the_model(path):
     assert at(built.definitions) == lines["S6"] and at(built.edges) == lines["S17"]
     states = {"examples/inference-platform.vse": [205]}.get(path, [])  # S2 in an Invariant
     assert at(built.relations) == [n for n in lines["S2"] if n not in states]
-    assert at(built.requirements) == sorted(lines["S3"] + lines["S4"] + lines["S5"] + states)
+    limits = [n for form in ("S3", "S4", "S5", "S7", "S9") for n in lines[form]]
+    assert at(built.requirements) == sorted(limits + states)
     assert at(built.entities) == lines["named"] and at(built.unparsed) == sorted(lines["later"])
     ids = [
         n.id

@@ -52,7 +52,7 @@ def test_every_sentence_of_the_accept_corpus_has_one_parse(accepted):
             trees = grammar.parses(form, source)  # every parse, not the first
             assert len(trees) == (parsed.later is None), parsed.sentence.node.item.words()
             seen["modeled" if trees else "unsupported"] += 1
-    assert seen["modeled"] > 50 and seen["unsupported"] == 119
+    assert seen["modeled"] > 50 and seen["unsupported"] == 117
 
 
 def test_the_accept_corpus_has_every_form_of_m1():

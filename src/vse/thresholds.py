@@ -1,6 +1,6 @@
-"""Thresholds and attainment: the meaning of forms S3 and S4 (SPEC.md 6.3 and 6.4).
+"""Limits: the meaning of forms S3, S4, S7, S8 and S9 (SPEC.md 6.3 and 6.4).
 
-Both need a workload, a population and a measure. A missing one is `Incomplete`, because the
+All need a workload, a population and a measure. A missing one is `Incomplete`, because the
 sentence cannot be evaluated without it. Limits are compared by dimension.
 """
 
@@ -11,11 +11,13 @@ from dataclasses import dataclass, replace
 
 from vse import grammar
 from vse.definitions import Definitions, a, misdescribed, unit_name
-from vse.modules import Entry, Vocabulary
+from vse.modules import CLASS, WORKLOAD, Entry, Vocabulary
 from vse.names import Declaration
 from vse.relations import Population, Problem, population
 from vse.units import PERCENT, Unit, UnitError
 from vse.values import Operand, Value, canonical
+
+SCENARIO = grammar.SCENARIO
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,52 @@ class Attainment:
 
 
 @dataclass(frozen=True)
+class Count:
+    """`the number of active players`."""
+
+    of: Population
+
+
+@dataclass(frozen=True)
+class Load:
+    """The rate at which a tenant, a class or a workload sends requests."""
+
+    of: str
+
+
+Cause = Operand | Count | Load
+
+
+@dataclass(frozen=True)
+class Effect:
+    """S7 and S9: what a measure does when something else changes.
+
+    Both changes are relative to the value before. A prohibition (S9) says what must not happen.
+    """
+
+    cause: tuple[Cause, ...]  # they change together, each by the same share
+    change: str  # increase or decrease
+    by: Value | None  # None for any amount
+    aggregate: tuple[str, str] | None
+    quantity: Operand
+    over: Population | None
+    direction: str  # increase or decrease
+    comparison: str
+    bound: Value
+    scenario: str | None  # the one that states the change
+
+
+@dataclass(frozen=True)
+class Growth:
+    """S8: when the quantities grow by a factor, the measure grows by at most that factor."""
+
+    aggregate: tuple[str, str] | None
+    quantity: Operand
+    over: Population | None
+    by: tuple[Cause, ...]
+
+
+@dataclass(frozen=True)
 class Place:
     """What the block of a sentence says about it."""
 
@@ -88,6 +136,7 @@ class Reader:
         under: Callable[[grammar.Ref], Under],
         operand: Callable[[grammar.Named, dict[str, None]], Operand],
         place: Place,
+        members: Callable[[Entry], list[Declaration]],
     ) -> None:
         self.vocabulary = vocabulary
         self.terms = terms
@@ -96,11 +145,12 @@ class Reader:
         self.under = under
         self.operand = operand
         self.place = place
+        self.members = members
         self.needs: dict[str, None] = {}
 
     def read(
-        self, tree: grammar.ThresholdSentence | grammar.AttainmentSentence
-    ) -> tuple[Under | None, Threshold | Attainment]:
+        self, tree: grammar.Limiting
+    ) -> tuple[Under | None, Threshold | Attainment | Effect | Growth]:
         """The scope that the sentence states itself, and what it says."""
         own = self._scope(tree)
         if own is None and not self.place.stated:
@@ -109,17 +159,32 @@ class Reader:
         holds = own or self.place.under
         if holds is None:
             message = "nothing says under which workload this holds"
-            hint = "Write `Applies to` and the workload in this block, or begin with `Under`."
+            hint = "Write `Applies to` and the workload in this block"
+            if isinstance(tree, grammar.IsolationSentence):
+                hint += ", or end with `under` and the workload."
+            elif isinstance(tree, grammar.ThresholdSentence | grammar.AttainmentSentence):
+                hint += ", or begin with `Under`."
+            else:
+                hint += "."
             raise Problem("Incomplete", tree.tokens, message, hint)
         if isinstance(tree, grammar.ThresholdSentence):
             return own, self._threshold(tree, holds)
+        if isinstance(tree, grammar.RelativeSentence):
+            return own, self._relative(tree, holds)
+        if isinstance(tree, grammar.GrowthSentence):
+            measured, _, _ = self._measured(tree.measure, holds)
+            return own, Growth(*measured, self._cause(tree.quantity, holds))
+        if isinstance(tree, grammar.IsolationSentence):
+            return own, self._isolation(tree, holds)
         return own, self._attainment(tree, holds)
 
-    def _scope(self, tree: grammar.ThresholdSentence | grammar.AttainmentSentence) -> Under | None:
+    def _scope(self, tree: grammar.Limiting) -> Under | None:
         if tree.under is None:
             return None
         own, around = self.under(tree.under), self.place.under
         if around is not None:
+            if isinstance(tree, grammar.IsolationSentence) and own.ids == (around.workload,):
+                own = around  # the workload of the class that the block is about
             if not _inside(own.request_class or own.workload, around):
                 message = f"{tree.under} is outside the scope of this block"
                 raise Problem("Conflict", tree.under.tokens, message, "Use a block of its own.")
@@ -135,7 +200,13 @@ class Reader:
     # S3 --------------------------------------------------------------------------------
 
     def _threshold(self, tree: grammar.ThresholdSentence, holds: Under) -> Threshold:
-        measure = tree.measure
+        measured, named, unit = self._measured(tree.measure, holds)
+        return Threshold(*measured, tree.comparison, self._bound(tree, named, unit))
+
+    def _measured(
+        self, measure: grammar.Measure, holds: Under
+    ) -> tuple[tuple[tuple[str, str] | None, Operand, Population | None], grammar.Named, Unit]:
+        """The statistic, the quantity and the population. Then the quantity as it is read."""
         named = self._owned(measure.quantity, holds)
         entry = named.entry
         unit = self._unit(named)
@@ -169,8 +240,7 @@ class Reader:
             raise Problem("Incomplete", measure.tokens, message, "Write one, such as p99.")
         quantity = self.operand(named, self.needs)
         aggregate = measure.aggregate and (measure.aggregate.module, measure.aggregate.id)
-        bound = self._bound(tree, named, unit)
-        return Threshold(aggregate, quantity, over, tree.comparison, bound)
+        return (aggregate, quantity, over), named, unit
 
     def _plural(self, entry: Entry, kind: str) -> str:
         noun = self.vocabulary.resolve(entry.module, kind, "type")
@@ -179,7 +249,8 @@ class Reader:
     def _owned(self, named: grammar.Named, holds: Under) -> grammar.Named:
         """The measure with its owner, also when the sentence does not write it."""
         entry = named.entry
-        if entry is not None and self._per_member(entry):
+        each = entry is not None and self._per_member(entry)
+        if each and entry.kind == "measure":
             return named
         if named.owner is not None:
             self._check_inside(named.owner, holds)
@@ -197,6 +268,8 @@ class Reader:
         scope = [self.declared(i) for i in holds.ids]
         near = [d for d in (around, *scope) if d is not None and self._has(entry, d)]
         found = list({self.ident(d): d for d in near}.values())
+        if each and not found:
+            return named  # an attribute of every request
         kinds = " or ".join(entry.fields["of"])
         hint = f"Write {entry.id} of and the name."
         if len(found) > 1:
@@ -339,6 +412,139 @@ class Reader:
         unit = self.vocabulary.value_unit(entry)
         bound = self._amount(f"'{entry.id}'", part.bound, unit)
         return Limit((entry.module, entry.id), part.comparison, bound)
+
+    # S7, S8 and S9 ----------------------------------------------------------------------
+
+    def _relative(self, tree: grammar.RelativeSentence, holds: Under) -> Effect:
+        cause = self._cause(tree.cause, holds)
+        by = self._change(tree.change)
+        measured, _, _ = self._measured(tree.measure, holds)
+        bound = self._percent(tree.bound, tree.direction)
+        change = tree.change.direction
+        return Effect(cause, change, by, *measured, tree.direction, tree.comparison, bound, None)
+
+    def _isolation(self, tree: grammar.IsolationSentence, holds: Under) -> Effect:
+        """Its force is a prohibition, so the comparison is the one that must not hold."""
+        load = Load(self._sender(tree.load))
+        self._check_inside(tree.load, replace(holds, request_class=None))  # it may be another class
+        by = self._change(tree.change)
+        measure = tree.measure
+        if tree.of is not None:
+            measure = self._belonging(measure, tree.of)
+        measured, _, _ = self._measured(measure, holds)
+        bound = self._percent(tree.bound, "increase")
+        scenario = self._scenario(tree) if tree.scenario is not None else None
+        change = tree.change.direction
+        return Effect((load,), change, by, *measured, "increase", "above", bound, scenario)
+
+    def _cause(
+        self, part: grammar.Varied | grammar.Number, holds: Under
+    ) -> tuple[Operand | Count, ...]:
+        """What changes: one quantity, or the same quantity of several entities.
+
+        It may be outside the class that the sentence holds for, but not outside the workload.
+        """
+        wide = replace(holds, request_class=None)
+        inner = self.declared(holds.request_class) if holds.request_class is not None else None
+        if isinstance(part, grammar.Number):
+            return (Count(self._population(part.of, wide)),)
+        named = part.quantity
+        if part.owners is None:
+            each = [named]
+        else:
+            each = [replace(named, owner=ref) for ref in self._owners(part.owners)]
+        out = []
+        for one in each:
+            entry = one.entry
+            if entry is not None and entry.kind == "measure" and self._per_member(entry):
+                message = f"'{entry.id}' has a value for each {' or '.join(entry.fields['of'])}"
+                hint = "Name a quantity with one value."
+                raise Problem("TypeError", part.tokens, f"{message}, not one that changes", hint)
+            own = inner is not None and entry is not None and self._has(entry, inner)
+            one = self._owned(one, holds if own and one.owner is None else wide)
+            self._unit(one)  # it is a quantity, and its owner has it
+            out.append(self.operand(one, self.needs))
+        return tuple(out)
+
+    def _owners(self, owners: grammar.Names | grammar.Both) -> list[grammar.Ref]:
+        if isinstance(owners, grammar.Names):
+            if len({self.ident(ref.declaration) for ref in owners.refs}) < len(owners.refs):
+                raise Problem("Conflict", owners.tokens, "this list names one entity twice")
+            return sorted(owners.refs, key=lambda ref: self.ident(ref.declaration))
+        found = self.members(owners.type)
+        if len(found) == 2:
+            return [grammar.Ref(owners.tokens, declared) for declared in found]
+        plural = owners.type.fields.get("plural", owners.type.id)
+        known = f"this document declares {len(found) or 'none'}"
+        cls = "Ambiguous" if len(found) > 2 else "Incomplete"
+        message = f"'{owners}' means two {plural}, and {known}"
+        raise Problem(cls, owners.tokens, message, "Write their names, joined with 'and'.")
+
+    def _sender(self, ref: grammar.Ref) -> str:
+        """A part of the requests: a tenant, a client, a class or a workload."""
+        kinds = (WORKLOAD, CLASS, ("systems", "tenant"), ("core", "client"))
+        if not any(self.vocabulary.is_kind(ref.declaration.type, *k) for k in kinds):
+            message = f"{ref} sends no requests"
+            hint = "Name a tenant, a request class or a workload."
+            raise Problem("TypeError", ref.tokens, message, hint)
+        ident = self.ident(ref.declaration)
+        self.needs[ident] = None
+        return ident
+
+    def _belonging(self, measure: grammar.Measure, of: grammar.Ref) -> grammar.Measure:
+        """`"InteractiveTenant" TTFT p99`: over its requests. `"Fabric" utilization`: of it."""
+        named = measure.quantity
+        if named.owner is not None or measure.over is not None:
+            message = f"this measure is that of {of} and of something else"
+            raise Problem("Conflict", measure.tokens, message, "Name one of them.")
+        entry = named.entry
+        each = entry is not None and self._per_member(entry)
+        if entry is None and measure.aggregate is not None or each and len(entry.fields["of"]) > 1:
+            what = " ".join(named.words)
+            message = f"nothing says over which members of {of} '{what}' is taken"
+            hint = f'Write `over`, the name and the members, such as: over "{of.declaration.name}" '
+            raise Problem("Incomplete", measure.tokens, message, f"{hint}requests.")
+        if not each:
+            return replace(measure, quantity=replace(named, owner=of))
+        noun = self.vocabulary.resolve(entry.module, entry.fields["of"][0], "type")
+        self._sender(of)
+        return replace(measure, over=grammar.Nouns(of.tokens, (), of, noun))
+
+    def _scenario(self, tree: grammar.IsolationSentence) -> str:
+        """The scenario with the change. `relative to` names the workload without it."""
+        found, before = tree.scenario, tree.under
+        if not self.vocabulary.is_kind(found.declaration.type, *SCENARIO):
+            message = f"{found} is not a scenario, which states a change"
+            raise Problem("TypeError", found.tokens, message, "Write `under` and the workload.")
+        if self.vocabulary.is_kind(before.declaration.type, *CLASS):
+            message = f"a scenario is compared with a workload, not with {before}"
+            raise Problem("TypeError", before.tokens, message)
+        ident = self.ident(found.declaration)
+        if ident == self.ident(before.declaration):
+            raise Problem("Conflict", before.tokens, f"this compares {found} with itself")
+        self.needs[ident] = None
+        return ident
+
+    def _change(self, change: grammar.Change) -> Value | None:
+        if change.by is None:
+            return None
+        found = self._percent(change.by, change.direction)
+        if found.quantity.value == 0:
+            message = "a change by 0 percent changes nothing"
+            raise Problem("TypeError", change.by.tokens, message)
+        return found
+
+    @staticmethod
+    def _percent(amount: grammar.Amount, direction: str) -> Value:
+        """A share of the value before the change (SPEC.md 6.1)."""
+        given = amount.quantity
+        if given.unit is not PERCENT:
+            message = f"a change is stated in percent of the value before it, not as {amount}"
+            raise Problem("TypeError", amount.tokens, message)
+        if direction == "decrease" and given.value > 100:
+            message = f"nothing decreases by more than 100 percent, and this says {amount}"
+            raise Problem("TypeError", amount.tokens, message)
+        return Value(canonical(given))
 
     # Populations -----------------------------------------------------------------------
 

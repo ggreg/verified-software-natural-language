@@ -49,8 +49,8 @@ class Missing:
     """An input that an expression needs and the document does not give."""
 
     # "attribute", "class", "condition", "owner", "measure", "edge", "times" or "population".
-    # Only of a requirement: "share", "limit", "statistic", "requirement", "under",
-    # "outside" or "whole".
+    # Only of a requirement: "share", "limit", "change", "statistic", "requirement",
+    # "under", "outside" or "whole".
     kind: str
     name: str
     owner: str | None = None
@@ -75,6 +75,8 @@ class Missing:
             return f"the share of {self.name} that meet the criteria is not derived"
         if self.kind == "limit":
             return f"the sentence sets no limit on a {self.name}"
+        if self.kind == "change":
+            return f"the {self.name} of a change is not derived until scenarios are evaluated"
         if self.kind == "statistic":
             return f"the {self.name} of a population is not derived"
         if self.kind == "requirement":

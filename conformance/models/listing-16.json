@@ -1,5 +1,5 @@
 {
- "hash": "44f2543c3163ed32c317c855800f6739a72088b6eb9861b72e6aeac8831dedb8",
+ "hash": "49e75c0a40688930f9c306dc4b0b3e9a44a170c420acb38fca134e601f711658",
  "schema": "0.1",
  "layer": "specification",
  "name": null,
@@ -9,7 +9,7 @@
   {
    "name": "core",
    "version": "0.4",
-   "digest": "208a37c42b826014d73e955065adb832c71a67dcb9d9a9dfca1907b80572a9aa"
+   "digest": "97fdb643e52b3a9c7c4facae858421e594a9b43be277d72a4d6d7aa6e1d8349f"
   },
   {
    "name": "inference",

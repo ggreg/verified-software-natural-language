@@ -1,18 +1,18 @@
 {
- "hash": "d68287a0c1b8a7a018573d0e38d0f4115c1a7a3bde7baa1a98fd6ac4585d3648",
+ "hash": "2e12404440cb4ca70c21db38fb2caad2e8d7d1bd7f9cc8150ff27de23da3e79d",
  "schema": "0.1",
  "layer": "profile",
  "name": "InferenceEvaluation",
  "evaluates": "InferencePlatform",
  "specification": {
   "name": "InferencePlatform",
-  "hash": "a96718e262127a5adf98c58c47be6fd2a35b93586b2f2a1f68d74dcd078f2d87"
+  "hash": "d420bb953b460624d12420284c6b0d4bca1392a92da9ca69a47d73538b487da0"
  },
  "modules": [
   {
    "name": "core",
    "version": "0.4",
-   "digest": "208a37c42b826014d73e955065adb832c71a67dcb9d9a9dfca1907b80572a9aa"
+   "digest": "97fdb643e52b3a9c7c4facae858421e594a9b43be277d72a4d6d7aa6e1d8349f"
   },
   {
    "name": "inference",

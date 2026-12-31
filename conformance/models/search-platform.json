@@ -1,5 +1,5 @@
 {
- "hash": "7b1a11f7ca3a30d2708c2beee66d47e87bc5702945631a22b21df0baa73fa80c",
+ "hash": "eedddbf1bbfefb17f6b2f5d0b8a141ed39fb4afd1a427d823eebaab628419c67",
  "schema": "0.1",
  "layer": "specification",
  "name": "SearchPlatform",
@@ -9,7 +9,7 @@
   {
    "name": "core",
    "version": "0.4",
-   "digest": "208a37c42b826014d73e955065adb832c71a67dcb9d9a9dfca1907b80572a9aa"
+   "digest": "97fdb643e52b3a9c7c4facae858421e594a9b43be277d72a4d6d7aa6e1d8349f"
   },
   {
    "name": "performance",

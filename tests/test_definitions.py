@@ -401,12 +401,15 @@ def test_a_general_count_takes_the_specific_one(expression, expected):
     assert to_json(result.model)["definitions"][0]["unit"] == found.unit.symbol
 
 
-@pytest.mark.parametrize(
-    "word", ["As", "Increasing", "Preserve", "When", "If two", "Following", "Allow", "Require"]
-)
+@pytest.mark.parametrize("word", ["Preserve", "When", "If two", "Following", "Allow", "Require"])
 def test_the_first_words_of_later_forms(word):
     result = compile_text(f"{WORLD}{word} load equals 5.")
     assert result.ok and result.pending == 1
+
+
+@pytest.mark.parametrize("word", ["As", "Increasing"])
+def test_the_first_words_of_s7_and_s9_begin_no_definition(word):
+    assert problem(f"{word} load equals 5.").cls == "NoParse"
 
 
 def test_a_base_verb_is_a_step_only_in_an_entity_block():

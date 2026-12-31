@@ -18,7 +18,7 @@ function = [
 fixed = [
   "applies to", "evaluate under", "multiplied by", "divided by", "plus", "minus", "sum", "mean",
   "relative to", "of type", "for each", "repeat", "including", "another", "only", "additional",
-  "increasing", "following", "preserve", "allow", "require", "permit",
+  "increasing", "grow", "linearly", "number of", "following", "preserve", "allow", "require", "permit",
 ]
 preposition = [
   "of", "to", "in", "on", "at", "by", "with", "for", "from", "over", "under", "through",
