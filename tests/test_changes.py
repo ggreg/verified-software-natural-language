@@ -182,9 +182,10 @@ def test_both_means_two():
     third = 'Pool "D":\n  Contains 2 workers.\n'
     text = "As the worker count of both pools doubles, goodput must increase by at least 5 percent."
     rejected(third + contract(text), "Ambiguous", "declares 3")
-    # A pool whose declaration has a diagnostic may be one of the two.
-    [found] = compile_text(contract(text) + '\nPool "A":\n  Contains 2 workers.').diagnostics
-    assert found.cls == "Conflict"
+    # A declaration with a diagnostic may be one of the two, so nothing is said about them.
+    broken = 'Queue "Q" 5:\n  Contains 2 workers.\n'
+    found = compile_text(broken + contract(text.replace("both pools", "both queues"))).diagnostics
+    assert found and not any("both queues" in d.message for d in found)
 
 
 def test_an_effect_that_is_wrong():
@@ -204,6 +205,51 @@ def test_an_effect_that_is_wrong():
 )
 def test_each_form_needs_a_workload(text):
     rejected(WORLD + text, "Incomplete", "under which workload")
+
+
+def test_an_attribute_that_requests_have_too_belongs_to_the_workload():
+    """Review of pull request 97: the owner was neither found nor checked."""
+    end = "doubles, goodput must increase by at least 5 percent."
+    plain = modeled(contract(f"As the request deadline {end}"))
+    owned = modeled(contract(f'As the request deadline of "Mix" {end}'))
+    assert plain.predicate == owned.predicate and plain.depends_on == owned.depends_on
+    assert plain.predicate.cause[0].owner == MIX
+    text = f'As the request deadline of "Other" {end}'
+    rejected(contract(text), "Conflict", "outside the scope")
+    text = f"As the request deadline of both workloads {end}"
+    rejected(contract(text), "Conflict", "outside the scope")
+    every = modeled(contract(f"As the input token count {end}"))
+    assert every.predicate.cause[0].owner is None
+
+
+def test_the_order_of_owners_does_not_change_the_hash():
+    text = "As the worker count of {} doubles, goodput must increase by at least 5 percent."
+    ways = ('"A" and "B"', '"B" and "A"', "both pools")
+    assert len({content_hash(compile_text(contract(text.format(w))).model) for w in ways}) == 1
+
+
+def test_both_counts_narrower_types():
+    """`capacity` is a kind of resource."""
+    room = 'Capacity "Room":\n  Type is Memory.\n'
+    text = "As the utilization of both resources doubles, goodput must increase by at least 5%."
+    found = modeled(contract(text).replace("Configuration", f"{room}Configuration", 1))
+    owners = [c.owner for c in found.predicate.cause]
+    assert owners == ['capacity "Room"', 'resource "Fabric"']
+
+
+def test_the_ends_of_the_range_of_a_change():
+    text = "As the arrival rate decreases by 100 percent, goodput must decrease by at most 100%."
+    found = modeled(contract(text)).predicate
+    assert percent(found.by) == percent(found.bound) == 100
+    text = "As the arrival rate doubles, TTFT p99 must increase by at most 0 percent."
+    assert percent(modeled(contract(text)).predicate.bound) == 0
+
+
+def test_a_document_may_define_the_term_number():
+    text = f'{WORLD}The number of "A" equals 5 workers.\nThe x equals number of "A" plus 2 workers.'
+    result = compile_text(text)
+    assert result.ok, result.diagnostics
+    assert [d.term for d in result.model.definitions][-2:] == ["number", "x"]
 
 
 # S8 ------------------------------------------------------------------------------------------
@@ -267,6 +313,8 @@ def test_a_limit_for_one_class_may_name_a_change_of_the_workload():
     other = f'As the input length of "Slow" doubles, {end}'
     assert modeled(contract(other, '"Fast" in "Mix"')).predicate.cause[0].owner == SLOW
     rejected(contract(other.replace("Slow", "Rare"), '"Fast" in "Mix"'), "Conflict", "outside")
+    count = f"As the number of Slow requests doubles, {end}"
+    assert modeled(contract(count, '"Fast" in "Mix"')).predicate.cause[0].of.name == SLOW
 
 
 def test_the_name_before_a_measure_is_its_population_or_its_owner():
@@ -289,6 +337,11 @@ def test_where_an_isolation_sentence_holds():
     assert under.predicate.scenario is None and scenario.predicate.scenario == 'scenario "Burst"'
     inside = modeled(contract(f'{start}, in scenario "Burst" relative to "Mix".'))
     assert inside.predicate == scenario.predicate
+    text = f'{start}, in "Burst" relative to "Mix".'
+    one = modeled(contract(text, '"Slow" in "Mix"'))
+    assert one.under == Under(SLOW, MIX) and one.predicate == scenario.predicate
+    rejected(contract(text, '"Burst"'), "Conflict", "outside the scope")
+    rejected(contract(text.replace("Mix", "Other"), '"Slow" in "Mix"'), "Conflict", "outside")
 
 
 @pytest.mark.parametrize(
@@ -305,7 +358,7 @@ def test_where_an_isolation_sentence_holds():
         ('"T" load must not increase "U" TTFT p99', "NoParse", "'by'"),
         ('"T" load must not increase "U" TTFT p99 by more than 5 seconds', "TypeError", "percent"),
         ('"T" load must not increase "U" TTFT by more than 5%', "Incomplete", "statistic"),
-        ('"T" load must not increase "U" latency p99 by more than 5%', "Incomplete", "over what"),
+        ('"T" load must not increase "U" latency p99 by more than 5%', "Incomplete", "over which"),
         (
             '"T" load must not increase "Fabric" TTFT p99 by more than 5%',
             "TypeError",

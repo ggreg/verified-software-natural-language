@@ -167,6 +167,8 @@ class Recognizer:
         if any(t.kind != "WORD" for t in run):
             return []
         written = tuple(t.text for t in run)
+        if lowered(written) == ("number", "of") and ("number",) in self.names.defined:
+            return []  # the term `number` of this document, with its owner
         forms = [written]
         if start and lowered(written) != written:
             forms.append(lowered(written))  # beside the written form (SPEC.md 4.1)

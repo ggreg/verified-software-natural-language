@@ -183,6 +183,8 @@ class Reader:
             return None
         own, around = self.under(tree.under), self.place.under
         if around is not None:
+            if isinstance(tree, grammar.IsolationSentence) and own.ids == (around.workload,):
+                own = around  # the workload of the class that the block is about
             if not _inside(own.request_class or own.workload, around):
                 message = f"{tree.under} is outside the scope of this block"
                 raise Problem("Conflict", tree.under.tokens, message, "Use a block of its own.")
@@ -247,7 +249,8 @@ class Reader:
     def _owned(self, named: grammar.Named, holds: Under) -> grammar.Named:
         """The measure with its owner, also when the sentence does not write it."""
         entry = named.entry
-        if entry is not None and self._per_member(entry):
+        each = entry is not None and self._per_member(entry)
+        if each and entry.kind == "measure":
             return named
         if named.owner is not None:
             self._check_inside(named.owner, holds)
@@ -265,6 +268,8 @@ class Reader:
         scope = [self.declared(i) for i in holds.ids]
         near = [d for d in (around, *scope) if d is not None and self._has(entry, d)]
         found = list({self.ident(d): d for d in near}.values())
+        if each and not found:
+            return named  # an attribute of every request
         kinds = " or ".join(entry.fields["of"])
         hint = f"Write {entry.id} of and the name."
         if len(found) > 1:
@@ -465,7 +470,7 @@ class Reader:
         if isinstance(owners, grammar.Names):
             if len({self.ident(ref.declaration) for ref in owners.refs}) < len(owners.refs):
                 raise Problem("Conflict", owners.tokens, "this list names one entity twice")
-            return list(owners.refs)
+            return sorted(owners.refs, key=lambda ref: self.ident(ref.declaration))
         found = self.members(owners.type)
         if len(found) == 2:
             return [grammar.Ref(owners.tokens, declared) for declared in found]
@@ -493,10 +498,14 @@ class Reader:
             message = f"this measure is that of {of} and of something else"
             raise Problem("Conflict", measure.tokens, message, "Name one of them.")
         entry = named.entry
-        if entry is None or not self._per_member(entry):
+        each = entry is not None and self._per_member(entry)
+        if entry is None and measure.aggregate is not None or each and len(entry.fields["of"]) > 1:
+            what = " ".join(named.words)
+            message = f"nothing says over which members of {of} '{what}' is taken"
+            hint = f'Write `over`, the name and the members, such as: over "{of.declaration.name}" '
+            raise Problem("Incomplete", measure.tokens, message, f"{hint}requests.")
+        if not each:
             return replace(measure, quantity=replace(named, owner=of))
-        if len(entry.fields["of"]) > 1:
-            return measure  # nothing says over which type
         noun = self.vocabulary.resolve(entry.module, entry.fields["of"][0], "type")
         self._sender(of)
         return replace(measure, over=grammar.Nouns(of.tokens, (), of, noun))
