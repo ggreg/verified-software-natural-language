@@ -153,7 +153,7 @@ def test_check_passes_the_examples(capsys):
     files = sorted(str(p) for p in (ROOT / "examples").glob("*.vse"))
     assert main(["check", "--allow-unsupported", *files]) == 0
     out = capsys.readouterr().out
-    assert "inference-platform.vse: ok, 179 items, 79 sentences not supported yet\n" in out
+    assert "inference-platform.vse: ok, 179 items, 77 sentences not supported yet\n" in out
     assert "inference-platform.eval.vse: ok, 49 items, 40 sentences not supported yet\n" in out
     assert "Unsupported" not in out and "not checked" not in out
 

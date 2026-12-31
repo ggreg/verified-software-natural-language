@@ -2,8 +2,8 @@
 
 The parser's trees become typed nodes that refer to each other by ID. Nodes are immutable.
 Every node knows the sentence it comes from. A kind of node is added with the sentence form
-that fills it: S1 gives Attribute, S2 gives Relation, S3, S4 and S5 give Requirement,
-S6 gives Definition, S16 gives Scope, S17 gives Edge.
+that fills it: S1 gives Attribute, S2 gives Relation, S3, S4, S5, S7, S8 and
+S9 give Requirement, S6 gives Definition, S16 gives Scope, S17 gives Edge.
 
 A node ID is the path of enclosing blocks, each as type and name, then the form and an ordinal
 among the sentences of that form in the block: `workload "Mix"/S1.2`. A name holds no double
@@ -32,7 +32,7 @@ from vse.relations import (
     Statement,
     population,
 )
-from vse.thresholds import Attainment, Place, Stop, Threshold, Under
+from vse.thresholds import Attainment, Effect, Growth, Place, Stop, Threshold, Under
 from vse.thresholds import Reader as Limits
 from vse.units import Unit, canonical_digits
 from vse.values import Operand, Value, canonical
@@ -182,7 +182,7 @@ class Equality:
 
 @dataclass(frozen=True)
 class Requirement:
-    """S3, S4 and S5, and S1 and S2 in a block about every reachable state (SPEC.md 6.2).
+    """S3 to S5 and S7 to S9, and S1 and S2 in a block about every reachable state (SPEC.md 6.2).
 
     `no X may` is stored as `every X must not`.
     """
@@ -191,7 +191,7 @@ class Requirement:
     force: str  # obligation, prohibition or permission
     scope: str | None  # the Scope that holds in its block
     under: Under | None  # a scope that no Scope node states: `Under X,` or the workload around
-    predicate: Statement | Equality | Threshold | Attainment
+    predicate: Statement | Equality | Threshold | Attainment | Effect | Growth
     depends_on: tuple[str, ...]
     source: Source = field(compare=False)
 
@@ -319,7 +319,7 @@ class _Builder:
         self.counted: dict[str, tuple[str, grammar.Entry]] = {}  # attributes that edges use
         self.loads: dict[Load, list[str]] = {}  # IDs of the edges, by what they use
         self.constraints: list[tuple[Node, str, str, Statement | Equality | None, list[str]]] = []
-        self.limits: dict[str, grammar.ThresholdSentence | grammar.AttainmentSentence] = {}
+        self.limits: dict[str, grammar.Limiting] = {}
         self.requirements: list[Requirement] = []
         self.stopped: list[Node] = []  # sentences that use something with a diagnostic
         # Blocks with a scope sentence that is wrong, or not parsed yet: then with its node.
@@ -348,7 +348,7 @@ class _Builder:
                 self.attribute(node, tree, parsed.sentence.terms[0].tokens)
             elif isinstance(tree, grammar.RelationSentence):
                 self.relation(node, tree)
-            elif isinstance(tree, grammar.ThresholdSentence | grammar.AttainmentSentence):
+            elif isinstance(tree, grammar.Limiting):
                 ident = self.sentence_id(node, tree.form)
                 self.limits[ident] = tree  # read when all scopes and definitions are known
                 self.constraints.append((node, ident, self.force(node, tree), None, []))
@@ -593,6 +593,7 @@ class _Builder:
                         part, self.terms.find(part) if part.entry is None else None, into
                     ),
                     place,
+                    self.members,
                 )
                 try:
                     under, predicate = reader.read(tree)
@@ -645,6 +646,13 @@ class _Builder:
             around = named_block(around)
             if around is None:
                 return Place(None, False, entity), None
+
+    def members(self, kind: grammar.Entry) -> list[Declaration]:
+        """The declared entities of a type, sorted by ID."""
+        if self.names.uncertain:
+            raise Stop  # a declaration with a diagnostic may be one of them
+        found = sorted(self.declared.items())
+        return [d for _, d in found if self.vocabulary.is_a(d.type, kind)]
 
     def class_alone(self, block: Node | None) -> str | None:
         """A class around a sentence, when no workload is around it."""

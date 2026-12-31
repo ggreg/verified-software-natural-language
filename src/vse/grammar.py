@@ -5,8 +5,9 @@ is tried first and nothing wins: `parses` returns all distinct trees, so a sente
 readings is found and not guessed. Two parses differ when their trees differ.
 
 Forms built so far: S1 (attribute), S2 (relation), S3 (threshold), S4 (attainment), S5 (state
-constraint), S6 (definition), S16 (scope) and S17 (edge). A sentence of another form is returned
-without a tree and without a diagnostic, because this stage cannot judge it yet.
+constraint), S6 (definition), S7 (relative change), S8 (growth bound), S9 (isolation), S16 (scope)
+and S17 (edge). A sentence of another form is returned without a tree and without a diagnostic,
+because this stage cannot judge it yet.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from vse.units import NUMBER_WORDS, PERCENT, Quantity, UnitError, parse_number
 
 # A type with a meaning in the language: (module, base form).
 SCENARIO = ("core", "scenario")
+LOAD = ("performance", "load")
 
 # ---------------------------------------------------------------------------
 # Engine
@@ -443,9 +445,112 @@ class EdgeSentence:
         return f"{self.relation} {self.times} times{each}"
 
 
+@dataclass(frozen=True)
+class Both:
+    """`both pools`: the two entities of a type."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    type: Entry
+
+    def __str__(self) -> str:
+        return f"both {self.type.fields.get('plural', self.type.id)}"
+
+
+@dataclass(frozen=True)
+class Varied:
+    """A quantity that changes, of one owner or of several: `the worker count of both pools`."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    quantity: Named
+    owners: Names | Both | None  # None when the quantity has one owner, or none is written
+
+    def __str__(self) -> str:
+        return str(self.quantity) + (f" of {self.owners}" if self.owners else "")
+
+
+@dataclass(frozen=True)
+class Number:
+    """`the number of active players`."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    of: Nouns
+
+    def __str__(self) -> str:
+        return f"the number of {self.of}"
+
+
+@dataclass(frozen=True)
+class Change:
+    """`doubles`, `increases by 50 percent`. Doubling is an increase by 100 percent."""
+
+    tokens: Tokens = field(compare=False, repr=False)
+    direction: str  # increase or decrease
+    by: Amount | None  # None for any increase
+
+    def __str__(self) -> str:
+        return self.direction + (f" by {self.by}" if self.by else "")
+
+
+@dataclass(frozen=True)
+class RelativeSentence:
+    """S7: how much a measure changes when a quantity does."""
+
+    form: ClassVar[str] = "S7"
+    under: ClassVar[None] = None  # its block says where it holds
+    tokens: Tokens = field(compare=False, repr=False)
+    cause: Varied | Number
+    change: Change
+    measure: Measure
+    direction: str
+    comparison: str
+    bound: Amount
+
+    def __str__(self) -> str:
+        effect = f"{self.direction} by {self.comparison} {self.bound}"
+        return f"as {self.cause} {self.change}, {self.measure} must {effect}"
+
+
+@dataclass(frozen=True)
+class GrowthSentence:
+    """S8: a measure grows at most in proportion to a quantity."""
+
+    form: ClassVar[str] = "S8"
+    under: ClassVar[None] = None
+    tokens: Tokens = field(compare=False, repr=False)
+    measure: Measure
+    quantity: Varied | Number
+
+    def __str__(self) -> str:
+        return f"{self.measure} must grow no faster than linearly with {self.quantity}"
+
+
+@dataclass(frozen=True)
+class IsolationSentence:
+    """S9: more load of one part must not raise a measure of another."""
+
+    form: ClassVar[str] = "S9"
+    tokens: Tokens = field(compare=False, repr=False)
+    under: Ref | None  # the workload before the change
+    scenario: Ref | None  # the one that states the change
+    load: Ref  # what sends the load
+    change: Change
+    of: Ref | None  # whose measure it is: `"InteractiveTenant" TTFT p99`
+    measure: Measure
+    bound: Amount
+
+    def __str__(self) -> str:
+        of = f"{self.of} " if self.of else ""
+        effect = f"increase {of}{self.measure} by more than {self.bound}"
+        return f"load of {self.load}, {self.change}, must not {effect}"
+
+
+# The sentences that need a workload and a measure. `under` is the workload they name.
+Limiting = (
+    ThresholdSentence | AttainmentSentence | RelativeSentence | GrowthSentence | IsolationSentence
+)
+
 Tree = (
-    ThresholdSentence
-    | AttainmentSentence
+    Limiting
     | AttributeSentence
     | RelationSentence
     | DefinitionSentence
@@ -936,7 +1041,104 @@ S17 = build(
     ),
     _edge,
 )
-SENTENCE = alt(S1, S2, S3, S4, S5, S6, S16)
+
+# S7, S8 and S9 compare two conditions.
+_owners = alt(
+    _ref_list,
+    build(seq(word("both"), entry_of("TYPE", "a type noun")), lambda tokens, _, t: Both(tokens, t)),
+)
+varied = alt(
+    build(seq(quantity_name), lambda tokens, found: Varied(tokens, found, None)),
+    build(
+        seq(
+            opt(word("the")),
+            alt(defined, _named("ATTRIBUTE", "an attribute"), _named("MEASURE", "a measure")),
+            word("of"),
+            _owners,
+        ),
+        lambda tokens, _, found, of, owners: Varied(tokens, Named(tokens, *found, None), owners),
+    ),
+    build(
+        seq(opt(word("the")), word("number of"), nouns),
+        lambda tokens, _, number, found: Number(tokens, found),
+    ),
+)
+DOUBLING = Quantity(100, PERCENT)
+
+
+def _verb(ident: str, *classes: str) -> Parser:
+    """One verb of `core`. The compiler does not check agreement, so S7 takes both numbers."""
+
+    def test(found: Recognized) -> str | None:
+        readings = [r for r in map(found.reading, classes) if r is not None]
+        named = any((r.entries[0].module, r.entries[0].id) == ("core", ident) for r in readings)
+        return ident if named else None
+
+    return term(test, f"'{ident}'" if classes == ("VERB-BASE",) else f"'{ident}s'")
+
+
+def _by(*classes: str) -> Parser:
+    """`increases by` or `decreases by`. `increase by` is one function word."""
+    changing = alt(_verb("increase", *classes), _verb("decrease", *classes))
+    return alt(
+        build(seq(changing, word("by")), lambda _, direction, by: direction),
+        build(seq(word("increase by")), lambda _, found: "increase"),
+    )
+
+
+change = alt(
+    build(
+        seq(_verb("double", "VERB", "VERB-BASE")),
+        lambda tokens, _: Change(tokens, "increase", Amount(tokens, DOUBLING)),
+    ),
+    build(seq(_by("VERB", "VERB-BASE"), amount), Change),
+)
+S7 = build(
+    seq(
+        word("as"), varied, change, _comma, measure,
+        word("must"), _by("VERB-BASE"), comparator, amount,
+    ),
+    lambda tokens, _, cause, found, comma, what, must, *effect: RelativeSentence(
+        tokens, cause, found, what, *effect
+    ),
+)  # fmt: skip
+S8 = build(
+    seq(
+        measure, word("must"), word("grow"), word("no faster than"), word("linearly"),
+        word("with"), varied,
+    ),
+    lambda tokens, what, *rest: GrowthSentence(tokens, what, rest[-1]),
+)  # fmt: skip
+
+
+def _is_load(found: Recognized) -> bool | None:
+    reading = found.reading("TYPE")
+    entry = reading.entries[0] if reading is not None else None
+    return True if entry is not None and (entry.module, entry.id) == LOAD else None
+
+
+_added = build(
+    seq(opt(seq(word("by"), amount))),
+    lambda tokens, by: Change(tokens, "increase", by[1] if by else None),
+)
+_compared = alt(  # (the workload before the change, the scenario with it)
+    build(seq(_comma, word("under"), ref), lambda _, comma, under, found: (found, None)),
+    build(
+        seq(_comma, word("in"), ref, word("relative to"), ref),
+        lambda _, comma, into, scenario, to, found: (found, scenario),
+    ),
+)
+S9 = build(
+    seq(
+        word("increasing"), ref, term(_is_load, "'load'"), _added,
+        word("must not"), _verb("increase", "VERB-BASE"), opt(ref), measure,
+        word("by"), word("more than"), amount, opt(_compared),
+    ),
+    lambda tokens, _, load, noun, added, no, verb, of, what, by, more, bound, compared: (
+        IsolationSentence(tokens, *(compared or (None, None)), load, added, of, what, bound)
+    ),
+)  # fmt: skip
+SENTENCE = alt(S1, S2, S3, S4, S5, S6, S7, S8, S9, S16)
 IN_DEPENDENCY = alt(SENTENCE, S17)
 
 
@@ -1108,6 +1310,10 @@ def _form(terms: list[Recognized]) -> Parser | None:
         return S6
     if first in ("applies to", "evaluate under"):
         return S16
+    if first in ("as", "increasing"):
+        return S7 if first == "as" else S9
+    if "grow" in texts:
+        return S8
     start = terms[1:] if first == "the" else terms
     if start and "ATTRIBUTE" in start[0].classes and ("is" in texts or "are" in texts):
         return S1

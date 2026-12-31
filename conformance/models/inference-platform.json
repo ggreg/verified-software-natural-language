@@ -1,5 +1,5 @@
 {
- "hash": "a96718e262127a5adf98c58c47be6fd2a35b93586b2f2a1f68d74dcd078f2d87",
+ "hash": "d420bb953b460624d12420284c6b0d4bca1392a92da9ca69a47d73538b487da0",
  "schema": "0.1",
  "layer": "specification",
  "name": "InferencePlatform",
@@ -9,7 +9,7 @@
   {
    "name": "core",
    "version": "0.4",
-   "digest": "208a37c42b826014d73e955065adb832c71a67dcb9d9a9dfca1907b80572a9aa"
+   "digest": "97fdb643e52b3a9c7c4facae858421e594a9b43be277d72a4d6d7aa6e1d8349f"
   },
   {
    "name": "inference",
@@ -2665,6 +2665,151 @@
     "end_column": 58,
     "text": "No GPU may belong to more than one exclusive allocation"
    }
+  },
+  {
+   "id": "contract \"TenantIsolation\"/S9.1",
+   "force": "prohibition",
+   "scope": null,
+   "under": {
+    "class": null,
+    "workload": "workload \"ProductionMix\""
+   },
+   "predicate": {
+    "cause": [
+     {
+      "load": "tenant \"BatchTenant\""
+     }
+    ],
+    "change": {
+     "direction": "increase",
+     "by": {
+      "quantity": {
+       "numerator": "100",
+       "denominator": "1",
+       "unit": "percent",
+       "dimension": [],
+       "nature": null
+      },
+      "provenance": "declared"
+     }
+    },
+    "aggregate": {
+     "module": "performance",
+     "name": "p99"
+    },
+    "quantity": {
+     "measure": {
+      "module": "inference",
+      "name": "TTFT"
+     },
+     "owner": null
+    },
+    "over": {
+     "qualifiers": [],
+     "name": "tenant \"InteractiveTenant\"",
+     "type": {
+      "module": "core",
+      "name": "request"
+     }
+    },
+    "direction": "increase",
+    "comparison": "above",
+    "bound": {
+     "quantity": {
+      "numerator": "10",
+      "denominator": "1",
+      "unit": "percent",
+      "dimension": [],
+      "nature": null
+     },
+     "provenance": "declared"
+    },
+    "scenario": "scenario \"BatchInterference\""
+   },
+   "depends_on": [
+    "workload \"ProductionMix\"",
+    "tenant \"BatchTenant\"",
+    "tenant \"InteractiveTenant\"",
+    "scenario \"BatchInterference\""
+   ],
+   "source": {
+    "line": 228,
+    "column": 3,
+    "end_line": 231,
+    "end_column": 66,
+    "text": "Increasing \"BatchTenant\" load by 100 percent must not increase \"InteractiveTenant\" TTFT p99 by more than 10 percent , in scenario \"BatchInterference\" relative to \"ProductionMix\""
+   }
+  },
+  {
+   "id": "contract \"ScalingEfficiency\"/S7.1",
+   "force": "obligation",
+   "scope": "contract \"ScalingEfficiency\"/S16.1",
+   "under": null,
+   "predicate": {
+    "cause": [
+     {
+      "attribute": {
+       "module": "inference",
+       "name": "worker count"
+      },
+      "owner": "pool \"Decode\""
+     },
+     {
+      "attribute": {
+       "module": "inference",
+       "name": "worker count"
+      },
+      "owner": "pool \"Prefill\""
+     }
+    ],
+    "change": {
+     "direction": "increase",
+     "by": {
+      "quantity": {
+       "numerator": "100",
+       "denominator": "1",
+       "unit": "percent",
+       "dimension": [],
+       "nature": null
+      },
+      "provenance": "declared"
+     }
+    },
+    "aggregate": null,
+    "quantity": {
+     "measure": {
+      "module": "performance",
+      "name": "sustainable capacity"
+     },
+     "owner": null
+    },
+    "over": null,
+    "direction": "increase",
+    "comparison": "at least",
+    "bound": {
+     "quantity": {
+      "numerator": "70",
+      "denominator": "1",
+      "unit": "percent",
+      "dimension": [],
+      "nature": null
+     },
+     "provenance": "declared"
+    },
+    "scenario": null
+   },
+   "depends_on": [
+    "pool \"Decode\"",
+    "pool \"Prefill\"",
+    "contract \"ScalingEfficiency\"/S16.1"
+   ],
+   "source": {
+    "line": 253,
+    "column": 3,
+    "end_line": 255,
+    "end_column": 29,
+    "text": "As the worker count of both pools doubles , sustainable capacity must increase by at least 70 percent"
+   }
   }
  ],
  "scopes": [
@@ -3394,18 +3539,6 @@
    }
   },
   {
-   "id": "contract \"TenantIsolation\"/unparsed.1",
-   "what": "sentence",
-   "text": "Increasing \"BatchTenant\" load by 100 percent must not increase \"InteractiveTenant\" TTFT p99 by more than 10 percent , in scenario \"BatchInterference\" relative to \"ProductionMix\"",
-   "source": {
-    "line": 228,
-    "column": 3,
-    "end_line": 231,
-    "end_column": 66,
-    "text": "Increasing \"BatchTenant\" load by 100 percent must not increase \"InteractiveTenant\" TTFT p99 by more than 10 percent , in scenario \"BatchInterference\" relative to \"ProductionMix\""
-   }
-  },
-  {
    "id": "policy \"PrefillAutoscaler\"/unparsed.1",
    "what": "sentence",
    "text": "Evaluate every 10 seconds",
@@ -3503,18 +3636,6 @@
   },
   {
    "id": "contract \"ScalingEfficiency\"/unparsed.1",
-   "what": "sentence",
-   "text": "As the worker count of both pools doubles , sustainable capacity must increase by at least 70 percent",
-   "source": {
-    "line": 253,
-    "column": 3,
-    "end_line": 255,
-    "end_column": 29,
-    "text": "As the worker count of both pools doubles , sustainable capacity must increase by at least 70 percent"
-   }
-  },
-  {
-   "id": "contract \"ScalingEfficiency\"/unparsed.2",
    "what": "sentence",
    "text": "Preserve all serving contracts",
    "source": {

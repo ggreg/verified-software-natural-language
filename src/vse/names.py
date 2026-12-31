@@ -19,10 +19,11 @@ Words = tuple[str, ...]
 
 # The fixed first words of later forms, with the milestone that adds them (SPEC.md 6.4).
 LATER_WORDS = {
-    "as": "M2", "increasing": "M2", "preserve": "M2",
+    "preserve": "M2",
     "when": "M4", "if two": "M4", "following": "M4",
     "allow": "M5", "require": "M5",
 }  # fmt: skip
+OPENING_WORDS = (*LATER_WORDS, "increasing")  # none of them begins a definition
 
 
 @dataclass(frozen=True, eq=False)
@@ -151,7 +152,7 @@ def _define(
         roles = {t.role for t in vocabulary.terms.get((word,), ()) if t.cls == "FUNCTION"}
         if roles & {"function", "modal"}:
             return
-    if words[0] in LATER_WORDS:
+    if words[0] in OPENING_WORDS:
         return
     if words in shipped_terms() and shipped_terms()[words][0] not in vocabulary.imported:
         return

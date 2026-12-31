@@ -21,8 +21,10 @@ def force(tree: grammar.Tree, kind: str | None) -> str | None:
 
     `kind` is that of the nearest block with a name, and None outside any block.
     """
-    if isinstance(tree, grammar.ThresholdSentence | grammar.AttainmentSentence):
-        return OBLIGATION  # both forms have `must`, and the limit contains any `not`
+    if isinstance(tree, grammar.IsolationSentence):
+        return PROHIBITION  # `must not increase`
+    if isinstance(tree, grammar.Limiting):
+        return OBLIGATION  # the others have `must`, and the limit contains any `not`
     if isinstance(tree, grammar.RelationSentence) and tree.modality is not None:
         return MODALS[tree.modality]
     if isinstance(tree, grammar.DefinitionSentence):

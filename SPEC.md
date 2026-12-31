@@ -14,7 +14,7 @@ Each rule here carries one of three statuses.
 | **Provisional** | The intent is fixed. Exact productions are frozen in the milestone named beside the rule (see [PLAN.md](PLAN.md)). |
 | **Deferred** | Out of scope for the first releases. `SPEC.html` is informative only. |
 
-The compiler builds a model (section 8). The sentence parser reads the seven forms of M1, S1 to S6 and S16, and form S17 of M2 (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The sentences of these forms in `examples/` have been parsed. Every other sentence there is reported as `Unsupported` (section 6.4).
+The compiler builds a model (section 8). The sentence parser reads the seven forms of M1, S1 to S6 and S16, and the forms S7 to S9 and S17 of M2 (section 6.4). The layout rules in section 4 are implemented in `src/vse/layout.py` and run on `examples/` in continuous integration. `tests/test_conformance.py` checks them against the 35 VSE listings in `SPEC.html`. Thirty-four listings pass (262 items). The L2 listing fails on one token, "120-second", which section 14 corrects. That check covers layout only. The sentences of these forms in `examples/` have been parsed. Every other sentence there is reported as `Unsupported` (section 6.4).
 
 "Must", "must not" and "may" in this file carry the meanings VSE itself gives them (sections 6.1 and 6.2).
 
@@ -366,6 +366,15 @@ operator   = "plus" | "minus" | "multiplied by" | "divided by" ;
 operand    = amount | [ "the" ] , ( TERM | ATTRIBUTE | MEASURE ) , [ owner ]
            | "(" , expression , ")"
            | "the" , ( "sum" | "mean" ) , "of" , operand , "over" , nouns ;
+S7  = "as" , varied , change , "," , measure , "must" , change-by , comparator , quantity , "." ;
+S8  = measure , "must" , "grow" , "no" , "faster" , "than" , "linearly" , "with" , varied , "." ;
+S9  = "increasing" , REF , "load" , [ "by" , quantity ] , "must" , "not" , "increase" , [ REF ] , measure
+      , "by" , "more" , "than" , quantity , [ "," , condition ] , "." ;
+varied    = [ "the" ] , ( TERM | ATTRIBUTE | MEASURE ) , [ "of" , ( reference | ref-list | "both" , TYPE ) ]
+          | [ "the" ] , "number" , "of" , nouns ;
+change    = "doubles" | ( "increases" | "decreases" ) , "by" , quantity ;     (* or the plural of the verb *)
+change-by = ( "increase" | "decrease" ) , "by" ;
+condition = "under" , REF | "in" , REF , "relative" , "to" , REF ;
 S16 = "applies" , "to" , [ reference , "in" ] , reference , "."
     | "evaluate" , "under" , reference , "." ;
 S17 = [ "in" , "the" , QUALIFIER , { QUALIFIER } , "scenario" , "," ]
@@ -415,16 +424,26 @@ Rules for these productions:
 - **`the` in S17.** `the payload` is the one payload that each member of the population has. It means the same as `one payload`. It does not mean a defined term.
 - **Clause in front of S17.** `In the failure-free analytical scenario,` names no `Scenario` block. Each of its qualifiers is an assumption of every value that uses the edge.
 - **Populations of S17.** An edge starts at requests, or at the operations of other edges. `Each "Shard" call` means the calls to Shard. The type noun has the base form of the verb and stands in the same module. Edges that cause themselves in a circle are a `Conflict`.
+- **Status of S7, S8 and S9.** Provisional, frozen in M2. The rules on the workload, the population, the statistic and the owner of a measure in S3 hold for them too.
+- **Workload of S7, S8 and S9.** It comes from the scope of the block, or else from the workload that the sentence stands in. S9 may name it itself: `under "Mix"`, or after `relative to`. Without any, the sentence is `Incomplete`.
+- **Changes in S7 and S9.** Every change is a percentage of the value before it. Any other quantity is a `TypeError`. `increase by at least 70 percent` means that the new value is at least 1.7 times the old one. `decrease by at most 5 percent` means that it is at least 0.95 times the old one. `doubles` is an increase by 100 percent. A decrease by more than 100 percent and a change by 0 percent are a `TypeError`.
+- **What changes in S7 and S8.** An attribute, a defined term, a measure with one value for a run, or a number of members: `the number of active players`. An attribute whose values are symbols is a `TypeError`. With several owners, the value of each one changes by the same share.
+- **`both`.** `both pools` means the two pools that the document declares. With fewer than two the sentence is `Incomplete`. With more it is `Ambiguous`.
+- **Meaning of S8.** When the quantity grows by a factor, the measure grows by at most that factor. The sentence does not state a range for the quantity. It holds for every two values of it.
+- **Load in S9.** `"BatchTenant" load` is the rate at which that tenant sends requests. A tenant, a client, a request class or a workload has a load. Anything else is a `TypeError`. Without `by`, the sentence holds for every increase.
+- **Name before the measure in S9.** `"InteractiveTenant" TTFT p99` is TTFT p99 over the requests of that tenant. Before a measure with one value for a run, the name is its owner. A measure that also states an owner or a population is a `Conflict`.
+- **Condition in S9.** `in scenario "S" relative to "W"` compares the scenario, which states the change, with the workload W without it. The first name must be a scenario, and the second a workload or another scenario.
+- **What changes and the class of a block.** In a block for one class, S7, S8 and S9 may name a change of another class or of the whole workload. The measure belongs to the class of the block. Everything must lie inside the workload.
 - **`no X may`** is stored as `every X must not`.
 - **Force in the model.** A sentence with a modal is a Requirement with its force of section 6.2. So is a sentence without one in an `Invariant`, `Termination` or `Concurrency` block. The nearest block with a name decides, so a `Pool` block inside an `Invariant` still states facts. An attribute value in an `Invariant` is an obligation, and the checks of section 7 and the definitions use it like any other value. A sentence without a modal in a `Liveness` block is `Unsupported` until M4.
 - **Rejected words.** The first one in a sentence is reported, with its replacement, in every block.
 - **`and` with `or`.** The check of section 6.1 also covers a sentence that M1 does not parse. A clause in front ends at a comma, and so does a phrase that begins with `as`, `under`, `following`, `after`, `before`, `until`, `within` or `between`. Where there are several commas, the sentence is rejected only if every choice of that comma leaves a mixture. A list that ends in `or` uses the operator. The `and` that belongs to `between` is no operator. In a sentence that M1 does not parse, some mixtures with several commas are not found yet. Such a sentence is counted as not parsed (issue #71).
 - **Members inside a block.** Which workers `Each worker` means inside a `Pool` block is not decided yet (issue #64). The ID of the node names the block.
 
-What M1 reports for other sentences. A sentence that matches none of S1 to S6, S16 and S17 is `Unsupported`, with the milestone that will decide it, when one of these holds:
+What M1 reports for other sentences. A sentence that matches none of S1 to S9, S16 and S17 is `Unsupported`, with the milestone that will decide it, when one of these holds:
 
 - It stands in a `Flow`, `On`, `Repeat`, `Policy`, `Termination`, `Concurrency`, `Invariant` or `Liveness` block (M4), a `Scenario` block (M2), a `Regression` block or a profile block (M5).
-- It begins with the fixed words of a later form: `as`, `increasing`, `preserve` (M2), `when`, `if two`, `following` (M4), `allow`, `require` (M5).
+- It begins with the fixed words of a later form: `preserve` (M2), `when`, `if two`, `following` (M4), `allow`, `require` (M5).
 - It begins with the base form of a vocabulary verb and stands in a block that declares an entity (S14, M4).
 
 The block decides before the first words, and the nearest block of these kinds decides before one further out. A document with `Unsupported` sentences has a model, which lists them as not parsed. `vse check` fails on them unless it has the option `--allow-unsupported`, which allows nothing else. Two cases differ. A declaration on one line that does not parse is `NoParse` in every block. A sentence without a modal that parses as an M1 form in a `Liveness` block (section 6.2) is a diagnostic of the model stage: the document has no model and the option does not allow it (issue #73).
@@ -470,7 +489,7 @@ The compiler produces one typed model. Every other tool reads it.
 | Measure | name, unit, event boundary, population, aggregation, weighting, window, missing-data rule |
 | Definition | term, owner, expression, inferred unit. Operating regime and assumptions follow with the forms that state them. |
 | Relation | subject, verb, object, prepositional arguments |
-| Requirement | ID, force, quantification, scope (workload, class, scenario), predicate, admissible evidence kinds, assumptions |
+| Requirement | ID, force, quantification, scope (workload, class, scenario), predicate, admissible evidence kinds, assumptions. The predicate of S7 and S9 has the causes, their change, the measure and its permitted or forbidden change. That of S8 has the measure and the quantities that bound its growth. |
 | Step / Transition | guard, effect, ordering constraints, owner, atomicity |
 | Edge | subject (the population it starts at), verb, object, destination, kind (configured, derived, empirical, hypothesis), multiplicity, parts of the destination, conditions. Dimensions follow with the forms that state them. |
 
@@ -510,6 +529,7 @@ Every node records the source sentence, its span and the IDs of the nodes it dep
 - A quantity or a limit with one value for each class is compared for each class. One class that breaks the limit makes the requirement fail. The `Finding` names it.
 - A requirement for one class uses the value of that class. A definition with a mean, a measure or an attribute that only a workload has, such as `arrival rate`, is about the requests of all classes, so it decides nothing for one class. A mean over that class alone does.
 - A requirement for a scenario, or in a `Scenario` or `Regression` block, has no result until scenarios are evaluated (issue #86).
+- A change and its effect (S7 and S9) and a growth bound (S8) have no result until scenarios are evaluated (issue #86).
 - Statistics, shares of a population (S4) and sentences without a limit on a quantity have no derived result.
 - The compiler reports the findings of a specification with that file, and not again with its profile.
 
@@ -719,7 +739,7 @@ Found while preparing this draft. `examples/inference-platform.vse` and `example
 
 The arithmetic in `SPEC.html` was recomputed for this draft and no errors were found. Values checked: 320 KiB/token, 1.25 GiB/request, 25, 40.625 and 50 GiB/s demand, the 32 requests/s ceiling, 130.39 GiB of weights, 24,414 blocks and 390,624 token slots, 34 long-context sequences, the 989/1,000 attainment case, the scaling efficiencies in §6 and G2, the regression percentages in §7, the autoscaler trace in §9, and the read-demand table in X2.
 
-Two conflicts in the example are intentional and stay: `ScalingEfficiency` needs 34 requests/s against a 32 requests/s network ceiling, and `TenantIsolation` drives fabric demand to 40.625 GiB/s against a 40 GiB/s budget. A conforming compiler reports both as `Finding`. This one does not yet: both sentences wait for their forms, S7 and S9 (issue #85), and for the evaluation of a stated change (issue #86).
+Two conflicts in the example are intentional and stay: `ScalingEfficiency` needs 34 requests/s against a 32 requests/s network ceiling, and `TenantIsolation` drives fabric demand to 40.625 GiB/s against a 40 GiB/s budget. A conforming compiler reports both as `Finding`. This one does not yet. The model has both sentences, as forms S7 and S9. Their results wait for the evaluation of a stated change (issue #86).
 
 <!-- figure: capacity -->
 

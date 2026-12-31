@@ -1182,7 +1182,7 @@
       "additionalProperties": false
     },
     "requirement": {
-      "description": "Forms S3, S4 and S5, and S1 and S2 in a block about every reachable state. `no X may` is stored as `every X must not`.",
+      "description": "Forms S3, S4, S5, S7, S8 and S9, and S1 and S2 in a block about every reachable state. `no X may` is stored as `every X must not`.",
       "type": "object",
       "properties": {
         "id": {
@@ -1245,6 +1245,12 @@
             },
             {
               "$ref": "#/$defs/equality"
+            },
+            {
+              "$ref": "#/$defs/effect"
+            },
+            {
+              "$ref": "#/$defs/growth"
             }
           ]
         },
@@ -1618,6 +1624,393 @@
         "attribute",
         "owner",
         "value"
+      ],
+      "additionalProperties": false
+    },
+    "cause": {
+      "description": "What changes in forms S7, S8 and S9.",
+      "oneOf": [
+        {
+          "description": "A term that another sentence defines.",
+          "type": "object",
+          "properties": {
+            "definition": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "definition"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "An attribute. Without an owner it stands for any entity that has it.",
+          "type": "object",
+          "properties": {
+            "attribute": {
+              "description": "A term of the vocabulary.",
+              "type": "object",
+              "properties": {
+                "module": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "owner": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            }
+          },
+          "required": [
+            "attribute",
+            "owner"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A measure.",
+          "type": "object",
+          "properties": {
+            "measure": {
+              "description": "A term of the vocabulary.",
+              "type": "object",
+              "properties": {
+                "module": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "owner": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            }
+          },
+          "required": [
+            "measure",
+            "owner"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "How many members a population has.",
+          "type": "object",
+          "properties": {
+            "number_of": {
+              "$ref": "#/$defs/population"
+            }
+          },
+          "required": [
+            "number_of"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "The rate at which this entity sends requests.",
+          "type": "object",
+          "properties": {
+            "load": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "load"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "effect": {
+      "description": "Forms S7 and S9. What a measure does when each cause changes by the same share. Changes are relative to the value before. S9 is a prohibition, so its comparison is the one that must not hold.",
+      "type": "object",
+      "properties": {
+        "cause": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/cause"
+          }
+        },
+        "change": {
+          "description": "Without `by`, any amount.",
+          "type": "object",
+          "properties": {
+            "direction": {
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "by": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/amount"
+                }
+              ]
+            }
+          },
+          "required": [
+            "direction",
+            "by"
+          ],
+          "additionalProperties": false
+        },
+        "aggregate": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "A term of the vocabulary.",
+              "type": "object",
+              "properties": {
+                "module": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "description": "A term that another sentence defines.",
+              "type": "object",
+              "properties": {
+                "definition": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "definition"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "description": "A measure.",
+              "type": "object",
+              "properties": {
+                "measure": {
+                  "description": "A term of the vocabulary.",
+                  "type": "object",
+                  "properties": {
+                    "module": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "module",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "owner": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "measure",
+                "owner"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "over": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/population"
+            }
+          ]
+        },
+        "direction": {
+          "enum": [
+            "increase",
+            "decrease"
+          ]
+        },
+        "comparison": {
+          "enum": [
+            "at most",
+            "at least",
+            "below",
+            "above",
+            "exactly"
+          ]
+        },
+        "bound": {
+          "$ref": "#/$defs/amount"
+        },
+        "scenario": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "required": [
+        "cause",
+        "change",
+        "aggregate",
+        "quantity",
+        "over",
+        "direction",
+        "comparison",
+        "bound",
+        "scenario"
+      ],
+      "additionalProperties": false
+    },
+    "growth": {
+      "description": "Form S8. When each quantity in `linear_in` grows by a factor, the measure grows by at most that factor.",
+      "type": "object",
+      "properties": {
+        "aggregate": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "A term of the vocabulary.",
+              "type": "object",
+              "properties": {
+                "module": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "description": "A term that another sentence defines.",
+              "type": "object",
+              "properties": {
+                "definition": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "definition"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "description": "A measure.",
+              "type": "object",
+              "properties": {
+                "measure": {
+                  "description": "A term of the vocabulary.",
+                  "type": "object",
+                  "properties": {
+                    "module": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "module",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "owner": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "measure",
+                "owner"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "over": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/population"
+            }
+          ]
+        },
+        "linear_in": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/cause"
+          }
+        }
+      },
+      "required": [
+        "aggregate",
+        "quantity",
+        "over",
+        "linear_in"
       ],
       "additionalProperties": false
     }

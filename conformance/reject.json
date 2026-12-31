@@ -840,6 +840,116 @@
       "source": "new",
       "message": "for workload \"W\"/request class \"B\"",
       "context": "Import \"inference\" version \"0.4\".\nImport \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nWorkload \"W\":\n  Request class \"A\":\n    Input length is 10 tokens.\n  Request class \"B\":\n    Input length is 60 tokens."
+    },
+    {
+      "id": "relative-change-without-a-limit",
+      "text": "Contract \"C\":\n  Applies to \"W\".\n  As the arrival rate doubles, goodput must increase.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.3, S7",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "'by' is expected",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "relative-change-in-absolute-units",
+      "text": "Contract \"C\":\n  Applies to \"W\".\n  As the arrival rate doubles, TTFT p99 must increase by at most 5 milliseconds.",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.1, increase by p",
+      "checked_by": "model",
+      "source": "new",
+      "message": "in percent of the value before it",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "relative-change-of-both-with-one",
+      "text": "Contract \"C\":\n  Applies to \"W\".\n  As the worker count of both pools doubles, goodput must increase by at least 70 percent.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 6.4, both",
+      "checked_by": "model",
+      "source": "new",
+      "message": "declares 1",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "relative-change-without-a-workload",
+      "text": "As the worker count of \"A\" doubles, sustainable capacity must increase by at least 70 percent.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 6.4, workload of a limit",
+      "checked_by": "model",
+      "source": "new",
+      "message": "under which workload",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "growth-without-a-quantity",
+      "text": "Contract \"C\":\n  Applies to \"W\".\n  Goodput must grow no faster than linearly.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.3, S8",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "'with' is expected",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "growth-of-every-request",
+      "text": "Contract \"C\":\n  Applies to \"W\".\n  TTFT must grow no faster than linearly with the arrival rate.",
+      "class": "Incomplete",
+      "rule": "SPEC.md 6.4, statistics",
+      "checked_by": "model",
+      "source": "new",
+      "message": "needs a statistic",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "growth-with-a-symbol",
+      "text": "Contract \"C\":\n  Applies to \"W\".\n  Goodput must grow no faster than linearly with the type of \"Fabric\".",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, what changes",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is not a quantity",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "isolation-with-at-most",
+      "text": "Contract \"C\":\n  Applies to \"W\".\n  Increasing \"T\" load must not increase TTFT p99 by at most 10 percent.",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.3, S9",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "expected 'more than'",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "isolation-from-something-that-sends-nothing",
+      "text": "Contract \"C\":\n  Applies to \"W\".\n  Increasing \"Fabric\" load must not increase TTFT p99 by more than 10 percent.",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, load",
+      "checked_by": "model",
+      "source": "new",
+      "message": "sends no requests",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "isolation-in-a-scenario-without-a-reference",
+      "text": "Contract \"C\":\n  Applies to \"W\".\n  Increasing \"T\" load must not increase TTFT p99 by more than 10 percent, in scenario \"S\".",
+      "class": "NoParse",
+      "rule": "SPEC.md 6.4, S9",
+      "checked_by": "parser",
+      "source": "new",
+      "message": "'relative to' is expected",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
+    },
+    {
+      "id": "isolation-in-a-workload",
+      "text": "Increasing \"T\" load must not increase TTFT p99 by more than 10 percent, in \"W\" relative to \"W\".",
+      "class": "TypeError",
+      "rule": "SPEC.md 6.4, S9",
+      "checked_by": "model",
+      "source": "new",
+      "message": "is not a scenario",
+      "context": "Import \"performance\" version \"0.4\".\nImport \"systems\" version \"0.4\".\nImport \"inference\" version \"0.4\".\nPool \"A\":\n  Contains 2 workers.\nWorkload \"W\":\n  Arrival rate is 5 requests/second.\n  Request class \"X\":\n    Input length is 4 tokens.\nScenario \"S\":\n  Goodput must be at least 1 request/second.\nTenant \"T\" uses request class \"X\".\nResource \"Fabric\":\n  Type is Network."
     }
   ]
 }

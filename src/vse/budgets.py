@@ -22,7 +22,7 @@ from vse.derive import (
 )
 from vse.model import ABOVE, Expression, Model, Operation, Requirement, Total
 from vse.modules import CLASS, WORKLOAD, Vocabulary
-from vse.thresholds import Attainment, Threshold
+from vse.thresholds import Attainment, Effect, Growth, Threshold
 from vse.values import Operand, Value
 
 PASS, FAIL = "Pass", "Fail"
@@ -100,6 +100,8 @@ class _Judge:
         rule = node.predicate
         if isinstance(rule, Attainment):
             return Judged(node, None, Gap((Missing("share", "requests"),)))
+        if isinstance(rule, Effect | Growth):
+            return Judged(node, None, Gap((Missing("change", "effect"),)))
         if not isinstance(rule, Threshold):
             return Judged(node, None, Gap((Missing("limit", "quantity"),)))
         if rule.aggregate is not None:

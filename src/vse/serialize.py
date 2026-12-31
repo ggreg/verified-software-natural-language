@@ -14,7 +14,17 @@ from typing import Any
 
 from vse.model import Entity, Equality, Expression, Model, Operation, Source, Total
 from vse.relations import Argument, Bound, Entities, Population, Same, Statement
-from vse.thresholds import Attainment, Limit, Outcome, Threshold
+from vse.thresholds import (
+    Attainment,
+    Cause,
+    Count,
+    Effect,
+    Growth,
+    Limit,
+    Load,
+    Outcome,
+    Threshold,
+)
 from vse.units import Quantity, Unit
 from vse.values import Value
 
@@ -90,7 +100,25 @@ def _criterion(part: Outcome | Limit) -> dict[str, Any]:
     }
 
 
-def _predicate(part: Statement | Equality | Threshold | Attainment) -> dict[str, Any]:
+def _measured(part: Threshold | Effect | Growth) -> dict[str, Any]:
+    return {
+        "aggregate": part.aggregate and {"module": part.aggregate[0], "name": part.aggregate[1]},
+        "quantity": _expression(part.quantity),
+        "over": _population(part.over) if part.over is not None else None,
+    }
+
+
+def _cause(part: Cause) -> dict[str, Any]:
+    if isinstance(part, Load):
+        return {"load": part.of}
+    if isinstance(part, Count):
+        return {"number_of": _population(part.of)}
+    return _expression(part)
+
+
+def _predicate(
+    part: Statement | Equality | Threshold | Attainment | Effect | Growth,
+) -> dict[str, Any]:
     if isinstance(part, Statement):
         return _statement(part)
     if isinstance(part, Equality):
@@ -105,11 +133,20 @@ def _predicate(part: Statement | Equality | Threshold | Attainment) -> dict[str,
             "of": _population(part.of),
             "criteria": [_criterion(c) for c in part.criteria],
         }
-    aggregate = part.aggregate and {"module": part.aggregate[0], "name": part.aggregate[1]}
+    if isinstance(part, Growth):
+        return {**_measured(part), "linear_in": [_cause(c) for c in part.by]}
+    if isinstance(part, Effect):
+        return {
+            "cause": [_cause(c) for c in part.cause],
+            "change": {"direction": part.change, "by": _value(part.by) if part.by else None},
+            **_measured(part),
+            "direction": part.direction,
+            "comparison": part.comparison,
+            "bound": _value(part.bound),
+            "scenario": part.scenario,
+        }
     return {
-        "aggregate": aggregate,
-        "quantity": _expression(part.quantity),
-        "over": _population(part.over) if part.over is not None else None,
+        **_measured(part),
         "comparison": part.comparison,
         "bound": _expression(part.bound),
     }
